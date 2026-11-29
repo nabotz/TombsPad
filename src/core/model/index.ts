@@ -38,3 +38,11 @@ export {
 export { cellAt, isInBounds } from './grid';
 
 export { isValidState } from './validate';
+
+export { createInitialState } from './state';
+export type { CreateInitialStateOptions } from './state';
+
+export { allocateCritterId } from './ids';
+export type { AllocateCritterIdResult } from './ids';
+
+export { stubMovementRule } from './stubMovement';

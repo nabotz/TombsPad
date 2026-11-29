@@ -7,12 +7,10 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GRID_SIZE,
-  DEFAULT_SCALE_ID,
-  DEFAULT_TEMPO,
-  FORMAT_VERSION,
   GRID_MAX_SIZE,
   GRID_MIN_SIZE,
   MAX_CRITTERS,
+  createInitialState,
   isValidState,
 } from '../../../src/core/model/index';
 import type { Cell, Critter, Grid, State } from '../../../src/core/model/index';
@@ -346,27 +344,6 @@ function checkDefaultDimensions<O extends GridArbOptions>(
   expect([...seenSizes.height]).toEqual(expect.arrayContaining(ends));
 }
 
-// Temporary stand-in for createInitialState() until task 7.1 adds src/core/model/state.ts;
-// replace with createInitialState() then.
-/** The State that Requirement 3.1 says createInitialState() returns. */
-function defaultInitialState(): State {
-  return {
-    version: FORMAT_VERSION,
-    grid: {
-      width: DEFAULT_GRID_SIZE,
-      height: DEFAULT_GRID_SIZE,
-      cells: Array.from({ length: DEFAULT_GRID_SIZE * DEFAULT_GRID_SIZE }, (): Cell => ({
-        colorIndex: null,
-      })),
-    },
-    critters: [],
-    scaleId: DEFAULT_SCALE_ID,
-    tempo: DEFAULT_TEMPO,
-    seed: 0,
-    nextCritterId: 0,
-  };
-}
-
 /**
  * `optionsArb`, or undefined in about one draw in four, which stands for a call with no
  * options at all.
@@ -651,7 +628,7 @@ describe('State_Generators properties', () => {
         }
         // A new object, so the generated grid and critter are used as they are.
         const state: State = {
-          ...defaultInitialState(),
+          ...createInitialState(),
           grid,
           critters: [critter],
           nextCritterId: critter.id + 1,

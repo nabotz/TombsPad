@@ -161,15 +161,15 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 10.4, 10.5_
 
-- [ ] 7. Pembuat State awal `createInitialState`
-  - [ ] 7.1 Implementasikan `src/core/model/state.ts`
+- [x] 7. Pembuat State awal `createInitialState`
+  - [x] 7.1 Implementasikan `src/core/model/state.ts`
     - Tulis `CreateInitialStateOptions` dan `createInitialState(options?)` sesuai design.md. Opsi yang tidak diisi atau bernilai `undefined` memakai default.
     - Validasi opsi dengan urutan `width`, `height`, `scaleId`, `tempo`, `seed`, memakai `isStrictInteger` dari `./validate` dan rentang dari konstanta. Opsi tidak valid yang pertama melempar `RangeError` yang pesannya memuat nama opsi itu.
     - `cells` berisi `width × height` objek `{ colorIndex: null }` tanpa field lain. `critters` kosong, `nextCritterId` 0, dan `version` sama dengan `FORMAT_VERSION`.
     - Re-export `createInitialState` dan tipe `CreateInitialStateOptions` dari `index.ts`.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7_
 
-  - [ ] 7.2 Tulis tes unit `tests/core/model/state.test.ts`
+  - [x] 7.2 Tulis tes unit `tests/core/model/state.test.ts`
     - Cek `createInitialState()`, `createInitialState(undefined)`, dan `createInitialState({})` memberi State default yang sama dan lolos `isValidState`.
     - Cek isi `cells` Deep_Equal dengan `{ colorIndex: null }` dan panjangnya `width × height`, termasuk untuk grid 1×1 dan 64×64.
     - Cek opsi yang diisi sebagian memakai default untuk sisanya.
@@ -177,70 +177,70 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Cek kalau beberapa opsi tidak valid sekaligus, pesannya menyebut opsi pertama menurut urutan `width`, `height`, `scaleId`, `tempo`, `seed`.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7_
 
-  - [ ] 7.3 Tulis property test Property 4 di `tests/core/model/state.prop.test.ts`
+  - [x] 7.3 Tulis property test Property 4 di `tests/core/model/state.prop.test.ts`
     - **Property 4: State awal selalu valid**
     - **Validates: Requirements 3.5**
     - Bangkitkan opsi dengan setiap field berupa nilai valid, tidak diisi, atau `undefined`.
 
-  - [ ] 7.4 Tulis property test Property 5 di `tests/core/model/state.prop.test.ts`
+  - [x] 7.4 Tulis property test Property 5 di `tests/core/model/state.prop.test.ts`
     - **Property 5: State awal mencerminkan opsi atau default**
     - **Validates: Requirements 3.6**
 
-  - [ ] 7.5 Tulis property test Property 19 (bagian State awal) di `tests/core/model/state.prop.test.ts`
+  - [x] 7.5 Tulis property test Property 19 (bagian State awal) di `tests/core/model/state.prop.test.ts`
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 10.3**
     - Cek objek opsi tetap Deep_Equal dengan salinannya, baik untuk opsi valid maupun opsi tidak valid yang membuat `createInitialState` melempar `RangeError`.
 
-- [ ] 8. Alokasi id `allocateCritterId`
-  - [ ] 8.1 Implementasikan `src/core/model/ids.ts`
+- [x] 8. Alokasi id `allocateCritterId`
+  - [x] 8.1 Implementasikan `src/core/model/ids.ts`
     - Tulis `AllocateCritterIdResult` dan `allocateCritterId(state)` sesuai design.md. Cek `nextCritterId` dengan `Number.isInteger` dan rentang `0..Number.MAX_SAFE_INTEGER − 1` sebelum membuat apa pun. Kalau gagal, lempar `RangeError` yang menyebut `nextCritterId`.
     - Kembalikan objek dengan tepat dua field, `id` dan `state`, dengan `state` berupa objek baru `{ ...state, nextCritterId: state.nextCritterId + 1 }`. Jangan ubah masukan.
     - Re-export `allocateCritterId` dan tipe `AllocateCritterIdResult` dari `index.ts`.
     - _Requirements: 5.1, 5.2, 5.3, 5.9_
 
-  - [ ] 8.2 Tulis tes unit `tests/core/model/ids.test.ts`
+  - [x] 8.2 Tulis tes unit `tests/core/model/ids.test.ts`
     - Pakai `createInitialState` untuk State dasar. Untuk State dengan 0 Critter dan dengan `MAX_CRITTERS` Critter, cek `id` sama dengan `nextCritterId`, `state` adalah objek baru dengan `nextCritterId + 1`, hasil punya tepat dua kunci, dan field lain Deep_Equal dengan masukan.
     - Cek `RangeError` yang menyebut `nextCritterId` untuk −1, 0.5, `NaN`, `Number.MAX_SAFE_INTEGER`, dan `Number.MAX_SAFE_INTEGER + 2`.
     - Cek State masukan tetap Deep_Equal dengan salinannya setelah panggilan yang berhasil dan yang melempar.
     - _Requirements: 5.1, 5.2, 5.3, 5.9_
 
-  - [ ] 8.3 Tulis property test Property 7 di `tests/core/model/ids.prop.test.ts`
+  - [x] 8.3 Tulis property test Property 7 di `tests/core/model/ids.prop.test.ts`
     - **Property 7: Id yang dialokasikan selalu baru**
     - **Validates: Requirements 5.4**
     - Selain State dari `stateArb()`, naikkan `nextCritterId` secara acak sampai di bawah `Number.MAX_SAFE_INTEGER` supaya nilai besar ikut teruji. Menaikkan `nextCritterId` tetap menghasilkan Valid_State.
 
-  - [ ] 8.4 Tulis property test Property 8 di `tests/core/model/ids.prop.test.ts`
+  - [x] 8.4 Tulis property test Property 8 di `tests/core/model/ids.prop.test.ts`
     - **Property 8: Rantai alokasi menaikkan id berurutan**
     - **Validates: Requirements 5.5**
     - Ambil n dari 1 sampai 100, dan atur `nextCritterId` awal paling besar `Number.MAX_SAFE_INTEGER − n`, termasuk tepat di batas itu.
 
-  - [ ] 8.5 Tulis property test Property 9 di `tests/core/model/ids.prop.test.ts`
+  - [x] 8.5 Tulis property test Property 9 di `tests/core/model/ids.prop.test.ts`
     - **Property 9: Menambahkan critter hasil alokasi tetap valid**
     - **Validates: Requirements 5.6**
     - Batasi State ke kurang dari `MAX_CRITTERS` Critter. Bangun Critter baru dari `critterTypeArb`, `directionArb`, `positionArb(grid)`, dan `counters` sah yang boleh tidak ada, lalu tambahkan ke akhir `critters`.
 
-  - [ ] 8.6 Tulis property test Property 10 di `tests/core/model/ids.prop.test.ts`
+  - [x] 8.6 Tulis property test Property 10 di `tests/core/model/ids.prop.test.ts`
     - **Property 10: State hasil alokasi selalu valid**
     - **Validates: Requirements 5.1, 5.2, 5.7**
 
-  - [ ] 8.7 Tulis property test Property 11 di `tests/core/model/ids.prop.test.ts`
+  - [x] 8.7 Tulis property test Property 11 di `tests/core/model/ids.prop.test.ts`
     - **Property 11: Alokasi deterministik**
     - **Validates: Requirements 5.8**
 
-  - [ ] 8.8 Tulis property test Property 19 (bagian alokasi id) di `tests/core/model/ids.prop.test.ts`
+  - [x] 8.8 Tulis property test Property 19 (bagian alokasi id) di `tests/core/model/ids.prop.test.ts`
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 5.9, 10.3**
     - Sertakan State valid dengan `nextCritterId = Number.MAX_SAFE_INTEGER`, yang membuat alokasi melempar `RangeError`.
 
-- [ ] 9. Aturan gerak sementara `stubMovementRule`
-  - [ ] 9.1 Implementasikan `src/core/model/stubMovement.ts`
+- [x] 9. Aturan gerak sementara `stubMovementRule`
+  - [x] 9.1 Implementasikan `src/core/model/stubMovement.ts`
     - Tulis `stubMovementRule: MovementRule` sesuai design.md. Hitung Position maju satu cell (`up` y − 1, `down` y + 1, `left` x − 1, `right` x + 1). Kalau Position itu lolos `isInBounds`, kembalikan Position itu dan Direction yang sama. Kalau tidak, coba Position mundur satu cell dengan Opposite_Direction. Kalau Position mundur juga keluar grid, kembalikan salinan `{ x, y }` Position sekarang dan Opposite_Direction.
     - Sertakan `counters` yang Deep_Equal dengan milik Critter hanya kalau Critter punya field itu. Kalau tidak, hasilnya hanya punya `position` dan `direction`.
     - Hasil `position` dan `direction` hanya bergantung pada `position`, `direction`, `grid.width`, dan `grid.height`. Jangan ubah masukan, dan jangan melempar untuk Position yang tidak In_Bounds.
     - Re-export `stubMovementRule` dari `index.ts`.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.8, 7.9_
 
-  - [ ] 9.2 Tulis tes unit `tests/core/model/stubMovement.test.ts`
+  - [x] 9.2 Tulis tes unit `tests/core/model/stubMovement.test.ts`
     - Cek gerak maju satu cell di tengah grid untuk keempat Direction.
     - Cek pantulan di keempat tepi, termasuk contoh grid selebar 16: Critter di (15, y) yang menghadap `right` mendapat (14, y) dan `left`.
     - Cek grid 1×N dan N×1: Critter tetap di cell-nya dan berbalik arah. Cek juga grid 1×1 untuk keempat Direction.
@@ -249,16 +249,16 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Cek Critter dan Grid masukan tetap Deep_Equal dengan salinannya.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.8, 7.9_
 
-  - [ ] 9.3 Tulis property test Property 13 di `tests/core/model/stubMovement.prop.test.ts`
+  - [x] 9.3 Tulis property test Property 13 di `tests/core/model/stubMovement.prop.test.ts`
     - **Property 13: Gerak stub hanya bergantung pada posisi, arah, dan dimensi**
     - **Validates: Requirements 7.6**
     - Bangkitkan dimensi, lalu dua Grid lewat `gridArb({ width, height })`, satu Position dan satu Direction, serta dua set `id`, `type`, dan `counters` yang berbeda.
 
-  - [ ] 9.4 Tulis property test Property 14 di `tests/core/model/stubMovement.prop.test.ts`
+  - [x] 9.4 Tulis property test Property 14 di `tests/core/model/stubMovement.prop.test.ts`
     - **Property 14: Gerak stub tetap In_Bounds dan hanya berubah di sumbu arah**
     - **Validates: Requirements 7.7**
 
-  - [ ] 9.5 Tulis property test Property 19 (bagian stub) di `tests/core/model/stubMovement.prop.test.ts`
+  - [x] 9.5 Tulis property test Property 19 (bagian stub) di `tests/core/model/stubMovement.prop.test.ts`
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 7.9, 10.3**
 
