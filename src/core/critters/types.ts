@@ -1,5 +1,6 @@
 ﻿// TEMP: Replace with shared model from src/core/model/
-// These types are placeholders until Part C delivers the shared data model on Day 1
+// These types are placeholders until Part C locks the core-model spec
+// Updated to reflect shared model decisions (numeric color indices, flat grid, critter IDs)
 
 /**
  * Type of Halloween creature
@@ -23,6 +24,7 @@ export interface Position {
  * A single critter with its state
  */
 export interface Critter {
+  id: number; // Unique numeric ID assigned from state counter
   type: CritterType;
   position: Position;
   direction: Direction;
@@ -39,9 +41,11 @@ export interface Critter {
 
 /**
  * A single cell in the grid
+ * TEMP: Color is numeric index 0-7 (not hex). Null means empty/unpainted.
+ * This representation may change when Part C delivers the shared model.
  */
 export interface Cell {
-  color: string | null; // null = unpainted, string = hex color like '#ff0000'
+  colorIndex: number | null; // 0-7 = painted color index, null = empty/unpainted
   /**
    * Special cell properties (stretch goals)
    */
@@ -50,11 +54,34 @@ export interface Cell {
 
 /**
  * The game grid
+ * TEMP: Flat array representation with helper function
  */
 export interface Grid {
-  width: number;
-  height: number;
-  cells: Cell[][]; // cells[y][x]
+  width: number; // default 16
+  height: number; // default 16
+  cells: Cell[]; // Flat array: index = y * width + x
+}
+
+/**
+ * TEMP helper: Access cell at (x, y) in flat array
+ * Will be replaced by shared model's grid accessor
+ */
+export function cellAt(grid: Grid, x: number, y: number): Cell | null {
+  if (x < 0 || x >= grid.width || y < 0 || y >= grid.height) {
+    return null;
+  }
+  return grid.cells[y * grid.width + x];
+}
+
+/**
+ * TEMP helper: Set cell at (x, y) in flat array
+ * Will be replaced by shared model's grid mutator
+ */
+export function setCellAt(grid: Grid, x: number, y: number, cell: Cell): void {
+  if (x < 0 || x >= grid.width || y < 0 || y >= grid.height) {
+    return;
+  }
+  grid.cells[y * grid.width + x] = cell;
 }
 
 /**
@@ -63,15 +90,21 @@ export interface Grid {
 export interface GameState {
   grid: Grid;
   critters: Critter[];
+  nextCritterId: number; // Counter for assigning unique critter IDs
+  scaleId: string; // Musical scale identifier (e.g., 'harmonic-minor', 'phrygian')
+  tempo: number; // Beats per minute
 }
 
 /**
  * Event emitted when a critter triggers a note
+ * Only emitted when the cell is painted (colorIndex !== null)
  */
 export interface NoteEvent {
+  critterId: number;
   critterType: CritterType;
-  position: Position;
-  color: string; // hex color from the cell
+  x: number;
+  y: number;
+  colorIndex: number; // 0-7, never null (only painted cells emit events)
 }
 
 /**
@@ -79,7 +112,7 @@ export interface NoteEvent {
  */
 export interface MovementResult {
   nextState: GameState;
-  noteEvents: NoteEvent[];
+  noteEvents: NoteEvent[]; // In deterministic order (by position in critters array)
 }
 
 /**
@@ -88,5 +121,7 @@ export interface MovementResult {
 export interface PlacementResult {
   success: boolean;
   state: GameState;
+  critterId?: number; // ID of the placed critter
   error?: string;
 }
+

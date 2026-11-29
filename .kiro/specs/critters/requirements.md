@@ -37,10 +37,12 @@ only .kiro/specs/critters/design.md.**Note:** This spec covers movement rules, c
 1. WHEN a critter moves, THE Movement_Rules SHALL advance the critter exactly one cell in its current direction
 2. THE Movement_Rules SHALL be implemented as pure TypeScript in `src/core/critters/` with no Three.js, Web Audio, DOM, Math.random(), Date, setTimeout, or setInterval
 3. FOR ALL valid states, calling the movement logic with identical state parameters SHALL produce identical output state and note events (deterministic behavior)
-4. WHEN a critter moves to a new cell, THE Movement_Rules SHALL generate a note event containing the critter type and cell position
-5. THE Movement_Rules SHALL ensure critters remain within grid bounds at all times
-6. THE Movement_Rules SHALL be called by the Step_Function from Part C once per beat
-7. UNTIL Part C delivers the shared data model, THE Movement_Rules MAY use temporary local types clearly marked with comments like `// TEMP: Replace with shared model from src/core/model/`
+4. WHEN a critter moves to a new cell, THE Movement_Rules SHALL generate a note event containing the critter ID, critter type, cell position (x, y), and color index (0-7)
+5. WHEN a critter moves to a painted cell (colorIndex 0-7), THE Movement_Rules SHALL generate a note event; WHEN a critter moves to an empty cell (colorIndex null), THE Movement_Rules SHALL NOT generate a note event
+6. WHEN multiple critters occupy the same cell, THE Movement_Rules SHALL generate note events for all critters in deterministic order (by position in the critters array)
+7. THE Movement_Rules SHALL ensure critters remain within grid bounds at all times
+8. THE Movement_Rules SHALL be called by the Step_Function from Part C once per beat
+9. UNTIL Part C delivers the shared data model, THE Movement_Rules MAY use temporary local types clearly marked with comments like `// TEMP: Replace with shared model from src/core/model/`
 
 ### Requirement 2: Boundary Handling
 
@@ -48,11 +50,12 @@ only .kiro/specs/critters/design.md.**Note:** This spec covers movement rules, c
 
 #### Acceptance Criteria
 
-1. WHEN a critter at position (x, y) with direction D would move outside the grid, THE Boundary_Handler SHALL prevent the out-of-bounds movement
-2. WHEN a critter reaches a vertical edge (left or right), THE Boundary_Handler SHALL reverse the critter's horizontal direction component (left becomes right, right becomes left)
-3. WHEN a critter reaches a horizontal edge (top or bottom), THE Boundary_Handler SHALL reverse the critter's vertical direction component (up becomes down, down becomes up)
-4. WHEN a critter is at a corner, THE Boundary_Handler SHALL reverse only the one direction component that hit the edge (not both components)
-5. THE Boundary_Handler SHALL execute all logic as pure TypeScript with no randomness or side effects
+1. WHEN a critter at position (x, y) with direction D would move outside the grid, THE Boundary_Handler SHALL reverse the critter's direction AND move the critter one cell back in the reversed direction in the same beat
+2. WHEN a critter reaches a vertical edge (left or right), THE Boundary_Handler SHALL reverse the critter's horizontal direction component (left becomes right, right becomes left) AND move the critter one cell in the reversed direction
+3. WHEN a critter reaches a horizontal edge (top or bottom), THE Boundary_Handler SHALL reverse the critter's vertical direction component (up becomes down, down becomes up) AND move the critter one cell in the reversed direction
+4. WHEN a critter would move outside a grid with width=1 or height=1, THE Boundary_Handler SHALL keep the critter at its current position and reverse the direction without moving
+5. THE Boundary_Handler SHALL ensure the critter never pauses at the edge (reverse and move back happen in the same beat)
+6. THE Boundary_Handler SHALL execute all logic as pure TypeScript with no randomness or side effects
 
 ### Requirement 3: Critter Placement Logic
 
@@ -62,10 +65,11 @@ only .kiro/specs/critters/design.md.**Note:** This spec covers movement rules, c
 
 1. WHEN Part A's pointer/raycast system emits a Cell_Clicked_Event with coordinates (x, y), THE Critter_Placement_Logic SHALL receive the event
 2. WHEN a Cell_Clicked_Event is received with a selected critter type and direction, THE Critter_Placement_Logic SHALL add a critter of that type at position (x, y) with the specified direction to the game state
-3. WHEN a Cell_Clicked_Event is received for a cell already occupied by a critter, THE Critter_Placement_Logic SHALL replace the existing critter with the new critter type and direction
-4. WHEN a Cell_Clicked_Event is received in critter removal mode, THE Critter_Placement_Logic SHALL remove the critter at position (x, y) from the game state
-5. THE Critter_Placement_Logic SHALL validate that position (x, y) is within grid bounds before adding or removing a critter
-6. THE Critter_Placement_Logic SHALL validate that the direction is one of four valid values (up, down, left, right) before adding a critter
+3. WHEN placing a critter, THE Critter_Placement_Logic SHALL assign a unique numeric ID from the state.nextCritterId counter and increment the counter
+4. WHEN a Cell_Clicked_Event is received for a cell already occupied by a critter, THE Critter_Placement_Logic SHALL add the new critter to the same cell (critters may stack)
+5. WHEN a Cell_Clicked_Event is received in critter removal mode, THE Critter_Placement_Logic SHALL remove the critter at position (x, y) from the game state; if multiple critters occupy the cell, remove the first one in the array
+6. THE Critter_Placement_Logic SHALL validate that position (x, y) is within grid bounds before adding or removing a critter
+7. THE Critter_Placement_Logic SHALL validate that the direction is one of four valid values (up, down, left, right) before adding a critter
 
 **Note:** Visual controls for critter type selection and direction selection are owned by the ui-onboarding spec. This spec covers only the placement logic (state validation and modification).
 
@@ -104,12 +108,11 @@ only .kiro/specs/critters/design.md.**Note:** This spec covers movement rules, c
 
 #### Acceptance Criteria
 
-1. THE Movement_Rules SHALL implement movement logic that can be tested using fast-check generators for random states
-2. FOR ALL randomly generated valid states, after calling the movement logic, all critters SHALL have positions (x, y) where 0 ≤ x < grid.width and 0 ≤ y < grid.height
-3. FOR ALL randomly generated valid states S, calling the movement logic with S SHALL produce identical next state S' and identical note events every time (determinism property)
-4. THE Movement_Rules SHALL handle edge cases (empty grid, single-cell grid, all cells occupied, critters at boundaries) without throwing exceptions
-5. THE test suite SHALL include property tests in `tests/core/critters/*.prop.test.ts` that verify the grid bounds invariant and determinism property
-6. WHERE the Movement_Rules use seeded pseudo-random generation (stretch goals only), FOR ALL seeds, the same seed SHALL produce the same sequence of states
+1. FOR ALL randomly generated valid states, after calling the movement logic, all critters SHALL have positions (x, y) where 0 ≤ x < grid.width and 0 ≤ y < grid.height
+2. FOR ALL randomly generated valid states S, calling the movement logic with S SHALL produce identical next state S' and identical note events in the same order every time (determinism property)
+3. THE Movement_Rules SHALL handle edge cases (empty grid, single-cell grid, all cells occupied, critters at boundaries, multiple critters on same cell) without throwing exceptions
+4. THE test suite SHALL include property tests in `tests/core/critters/*.prop.test.ts` that verify the grid bounds invariant and determinism property
+5. WHERE the Movement_Rules use seeded pseudo-random generation (stretch goals only), FOR ALL seeds, the same seed SHALL produce the same sequence of states
 
 ### Requirement 7: Scene Lighting and Effects
 

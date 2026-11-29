@@ -56,14 +56,13 @@ function moveCritters(state):
     
     # Check boundary collision
     if nextPos is out of bounds:
-      # Reverse the direction component that hit the edge
-      newDirection = handleBoundaryCollision(
-        nextPos,
-        critter.direction,
-        state.grid.size
-      )
-      # Keep position inside bounds
-      nextPos = clampToGrid(nextPos, state.grid.size)
+      # Reverse direction AND move one cell back in the same beat
+      newDirection = reverseDirection(critter.direction)
+      nextPos = calculateNextPosition(critter.position, newDirection)
+      
+      # Special case: 1-cell grid dimension - stay in place
+      if nextPos is still out of bounds:
+        nextPos = critter.position
     else:
       newDirection = critter.direction
     
@@ -75,41 +74,30 @@ function moveCritters(state):
     }
     nextCritters.push(updatedCritter)
     
-    # Generate note event if cell has color
-    cell = state.grid.cells[nextPos.y][nextPos.x]
-    if cell.color is not null:
+    # Generate note event if cell is painted (colorIndex 0-7, not null)
+    cell = cellAt(state.grid, nextPos.x, nextPos.y)
+    if cell is not null AND cell.colorIndex is not null:
       noteEvents.push({
+        critterId: critter.id,
         critterType: critter.type,
-        position: nextPos,
-        color: cell.color
+        x: nextPos.x,
+        y: nextPos.y,
+        colorIndex: cell.colorIndex
       })
   
   return {
     nextState: { ...state, critters: nextCritters },
-    noteEvents
+    noteEvents  # In deterministic order (by critters array position)
   }
 ```
 
-**Algorithm: handleBoundaryCollision()**
+**Algorithm: reverseDirection()**
 ```
-function handleBoundaryCollision(position, direction, gridSize):
-  newDirection = direction
-  
-  # Hit left or right edge
-  if position.x < 0 or position.x >= gridSize.width:
-    if direction == 'left':
-      newDirection = 'right'
-    else if direction == 'right':
-      newDirection = 'left'
-  
-  # Hit top or bottom edge
-  if position.y < 0 or position.y >= gridSize.height:
-    if direction == 'up':
-      newDirection = 'down'
-    else if direction == 'down':
-      newDirection = 'up'
-  
-  return newDirection
+function reverseDirection(direction):
+  if direction == 'up': return 'down'
+  if direction == 'down': return 'up'
+  if direction == 'left': return 'right'
+  if direction == 'right': return 'left'
 ```
 
 ### 2. Critter Placement Logic (`src/core/critters/placement.ts`)
@@ -135,35 +123,33 @@ function placeCritter(state, position, type, direction):
   if not isValidDirection(direction):
     return { state, success: false, error: 'Invalid direction' }
   
-  # Check if critter already exists at position
-  existingIndex = findCritterAtPosition(state.critters, position)
-  
+  # Assign unique ID from counter
   newCritter = {
-    id: generateId(),
+    id: state.nextCritterId,
     type,
     position,
     direction
   }
   
-  if existingIndex >= 0:
-    # Replace existing critter
-    newCritters = [...state.critters]
-    newCritters[existingIndex] = newCritter
-  else:
-    # Add new critter
-    newCritters = [...state.critters, newCritter]
+  # Add critter (stacking is allowed)
+  newCritters = [...state.critters, newCritter]
   
   return {
-    state: { ...state, critters: newCritters },
-    success: true
+    state: { 
+      ...state, 
+      critters: newCritters,
+      nextCritterId: state.nextCritterId + 1
+    },
+    success: true,
+    critterId: newCritter.id
   }
 ```
 
 **Algorithm: removeCritter()**
 ```
 function removeCritter(state, position):
-  # Find critter at position
-  index = findCritterAtPosition(state.critters, position)
+  # Find first critter at position
+  index = findFirstCritterAtPosition(state.critters, position)
   
   if index < 0:
     return { state, success: false, error: 'No critter at position' }
@@ -465,51 +451,63 @@ export interface Position {
 }
 
 export interface Critter {
-  id: string // Unique identifier
+  id: number // Unique numeric ID assigned from state.nextCritterId counter
   type: CritterType
   position: Position
   direction: Direction
   // For stretch goals:
   counters?: {
-    slowBeat?: number // For spider web effect
+    slowBeatCounter?: number // For spider web effect
     zigzagStep?: number // For bat zig-zag
   }
 }
 
 export interface Cell {
-  color: number | null // Three.js color (0xRRGGBB) or null if empty
+  colorIndex: number | null // TEMP: 0-7 = painted color index, null = empty/unpainted (Part C will finalize)
   // For stretch goals:
   special?: 'tombstone' | 'web' | 'candle' | 'portal'
   portalPair?: string // ID of paired portal
 }
 
 export interface Grid {
-  width: number
-  height: number
-  cells: Cell[][] // [row][col]
+  width: number // Default 16
+  height: number // Default 16
+  cells: Cell[] // TEMP: Flat array representation, index = y * width + x (Part C will finalize)
+}
+
+// TEMP: Helper function for flat array access (Part C will provide grid accessor)
+export function cellAt(grid: Grid, x: number, y: number): Cell | null {
+  if (x < 0 || x >= grid.width || y < 0 || y >= grid.height) {
+    return null
+  }
+  return grid.cells[y * grid.width + x]
 }
 
 export interface GameState {
   grid: Grid
   critters: Critter[]
-  tempo: number // BPM
-  scale: number[] // Note intervals
+  nextCritterId: number // Counter for assigning unique critter IDs
+  scaleId: string // Musical scale identifier (e.g., 'harmonic-minor', 'phrygian')
+  tempo: number // Beats per minute
 }
 
 export interface NoteEvent {
+  critterId: number // ID of the critter that triggered the note
   critterType: CritterType
-  position: Position
-  color: number
+  x: number // Grid column where note was triggered
+  y: number // Grid row where note was triggered
+  colorIndex: number // 0-7 (never null; only painted cells emit note events)
 }
 
 export interface MovementResult {
   nextState: GameState
-  noteEvents: NoteEvent[]
+  noteEvents: NoteEvent[] // In deterministic order (by position in critters array)
 }
 
 export interface PlacementResult {
   state: GameState
   success: boolean
+  critterId?: number // ID of the placed critter (when success=true)
   error?: string
 }
 ```
@@ -526,37 +524,40 @@ export interface PlacementResult {
 *For any* valid game state S, calling moveCritters(S) multiple times always produces identical next state and note events.
 **Validates: Requirements 1.3**
 
-### Property 3: Boundary Direction Reversal
-*For any* critter at a grid boundary facing outward, after moveCritters(), the critter's direction is reversed for the component that hit the edge.
-**Validates: Requirements 2.2, 2.3**
+### Property 3: Boundary Direction Reversal and Bounce-Back
+*For any* critter at a grid boundary facing outward, after moveCritters(), the critter's direction is reversed AND the critter has moved one cell back in the same beat (never pauses at edge).
+**Validates: Requirements 2.1, 2.2, 2.3, 2.5**
 
 ### Property 4: Note Event Generation
-*For any* game state where a critter moves onto a cell with non-null color, moveCritters() generates a note event with that critter's type and cell position.
-**Validates: Requirements 1.4**
+*For any* game state where a critter moves onto a cell with painted colorIndex (0-7, not null), moveCritters() generates a note event with that critter's ID, type, position, and colorIndex.
+**Validates: Requirements 1.4, 1.5**
 
-### Property 5: Placement Adds Critter
-*For any* valid position within grid bounds, valid critter type, and valid direction, placeCritter() results in a critter at that position with specified type and direction.
-**Validates: Requirements 3.2**
+### Property 5: Note Event Order Determinism
+*For any* game state with multiple critters on the same painted cell, moveCritters() generates note events in the same order as the critters appear in the critters array.
+**Validates: Requirements 1.6**
 
-### Property 6: Placement Replaces Existing Critter
-*For any* game state with an existing critter at position P, placeCritter() at position P results in exactly one critter at P with the new type and direction.
-**Validates: Requirements 3.3**
+### Property 6: Placement Adds Critter with ID
+*For any* valid position within grid bounds, valid critter type, and valid direction, placeCritter() results in a critter at that position with specified type and direction, assigned a unique ID from state.nextCritterId counter.
+**Validates: Requirements 3.2, 3.3**
 
-### Property 7: Removal Deletes Critter
-*For any* game state with a critter at position P, removeCritter(P) results in no critter at P and critter count decreased by one.
+### Property 7: Placement Allows Stacking
+*For any* game state with an existing critter at position P, placeCritter() at position P results in both critters at P (stacking is allowed).
 **Validates: Requirements 3.4**
 
-### Property 8: Invalid Input Rejection
+### Property 8: Removal Deletes First Critter
+*For any* game state with one or more critters at position P, removeCritter(P) results in one fewer critter at P (removes the first critter at that position in the array).
+**Validates: Requirements 3.5**
+
+### Property 9: Invalid Input Rejection
 *For any* position outside grid bounds OR invalid direction string, placeCritter() returns success=false and leaves state unchanged.
-**Validates: Requirements 3.5, 3.6**
+**Validates: Requirements 3.6, 3.7**
 
 ## Error Handling
 
 **Movement Edge Cases**:
 - Empty grid: no note events generated
-- Single-cell grid: critter bounces in place
-- Critters at corners: only component hitting edge reverses
-- Multiple critters at same position: allowed (overlap)
+- Single-cell grid (width=1 or height=1): critter stays in place and reverses direction, never leaves bounds
+- Multiple critters at same position: allowed (stacking), all emit notes in deterministic order
 
 **Placement Validation**:
 - Invalid position: return `{state, success: false, error}`

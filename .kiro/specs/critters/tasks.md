@@ -14,6 +14,11 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Create `src/core/critters/types.ts` with temporary type definitions
   - Include clear `// TEMP: Replace with shared model from src/core/model/` comments
   - Define: `CritterType`, `Direction`, `Position`, `Critter`, `Cell`, `Grid`, `GameState`, `NoteEvent`, `MovementResult`, `PlacementResult`
+  - **Cell colorIndex**: 0-7 for painted cells, null for empty (TEMP: Part C will finalize)
+  - **Grid cells**: Flat array representation with `cellAt(grid, x, y)` helper function (index = y * width + x)
+  - **Critter id**: Numeric ID assigned from state.nextCritterId counter (no randomness)
+  - **GameState**: Include nextCritterId counter, scaleId string, tempo number
+  - **NoteEvent**: { critterId, critterType, x, y, colorIndex }, only emitted when colorIndex is not null
   - **BLOCKER**: Wait for Part C to deliver shared model in `src/core/model/` on Day 1, then replace these types with imports from the shared model
   - _Requirements: 1.7, 5.6_
 
@@ -21,22 +26,24 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Create `src/core/critters/movement.ts` with core movement functions
   - Implement `moveCritters(state: GameState): MovementResult` for ghost type only
   - Implement `getNextPosition(critter, gridSize)` to calculate next position
-  - Implement `handleBoundaryCollision(position, direction, gridSize)` for edge bouncing
+  - Implement boundary handling: when critter would leave grid, reverse direction AND move one cell back in the same beat (never pause at edge)
+  - Special case: on 1-cell grid dimension (width=1 or height=1), critter stays in place and reverses direction
   - Use only pure TypeScript (no Three.js, Web Audio, DOM, Math.random(), Date, setTimeout, setInterval)
-  - Generate note events when critter lands on colored cells
+  - Generate note events when critter lands on painted cells (colorIndex 0-7, not null)
+  - Support critter stacking: multiple critters may occupy same cell, all emit notes in deterministic order (by critters array position)
   - Ensure deterministic behavior (same input always produces same output)
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5_
 
 - [ ] 3. Write unit tests for ghost movement
   - Create `tests/core/critters/movement.test.ts`
   - Test forward movement in all four directions
-  - Test boundary bouncing at all four edges
-  - Test corner behavior (only one direction component reverses)
-  - Test note event generation on colored cells
-  - Test empty grid (no note events)
-  - Test single-cell grid (critter bounces in place)
-  - Test overlapping critters (should be allowed)
-  - _Requirements: 1.3, 2.1, 2.2, 2.3_
+  - Test boundary bounce: reverse direction AND move one cell back in same beat (never pause at edge)
+  - Test 1-cell grid: critter stays in place and reverses direction
+  - Test critter stacking: multiple critters on same cell, all emit notes in deterministic order
+  - Test note event generation only on painted cells (colorIndex 0-7, not null)
+  - Test empty grid (colorIndex null everywhere): no note events
+  - Test note event fields: critterId, critterType, x, y, colorIndex
+  - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5_
 
 - [ ] 4. Write property test for grid bounds invariant
   - Create `tests/core/critters/movement.prop.test.ts`
@@ -122,26 +129,28 @@ This implementation follows a vertical slice approach: build a minimal working s
 - [ ] 13. Implement critter placement and removal logic
   - Create `src/core/critters/placement.ts` with pure functions
   - Implement `placeCritter(state, position, type, direction): PlacementResult`
-  - Implement `removeCritter(state, position): PlacementResult`
+  - Assign unique numeric ID from state.nextCritterId counter and increment counter after placement
+  - Allow critter stacking: add new critter to critters array even if position is occupied
+  - Implement `removeCritter(state, position): PlacementResult` - removes first critter at position
   - Implement `isValidPlacement(position, gridSize): boolean`
   - Implement `isValidDirection(direction): direction is Direction`
   - Validate position is within grid bounds
   - Validate direction is one of four valid values
-  - Replace existing critter if position is occupied
   - Return success=false with error message for invalid inputs
   - Use only pure TypeScript (no DOM, UI, side effects)
-  - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6_
+  - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
 - [ ] 14. Write unit tests for placement logic
   - Create `tests/core/critters/placement.test.ts`
-  - Test adding critter to empty cell
-  - Test replacing existing critter at same position
-  - Test removing critter from occupied cell
+  - Test adding critter to empty cell: assigns ID from counter, increments counter
+  - Test critter stacking: add critter to occupied cell, both critters present at same position
+  - Test removing critter from cell with single critter
+  - Test removing critter from cell with multiple stacked critters (removes first in array)
   - Test invalid position (out of bounds) returns error
   - Test invalid direction string returns error
   - Test removing from empty cell returns error
   - Verify state remains unchanged on error
-  - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6_
+  - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
 - [ ] 15. Integrate placement logic with Cell_Clicked_Event
   - Connect placement functions to Part A's Cell_Clicked_Event from pointer/raycast system
@@ -194,33 +203,36 @@ This implementation follows a vertical slice approach: build a minimal working s
 
 - [ ]* 20. Write property test for boundary behavior
   - Add to `tests/core/critters/movement.prop.test.ts`
-  - **Property 3: Boundary Direction Reversal**
-  - **Validates: Requirements 2.2, 2.3**
-  - Property: For all critters at a grid boundary facing outward, after moveCritters(), the critter's direction is reversed for the component that hit the edge
+  - **Property 3: Boundary Direction Reversal and Bounce-Back**
+  - **Validates: Requirements 2.1, 2.2, 2.3, 2.5**
+  - Property: For all critters at a grid boundary facing outward, after moveCritters(), the critter's direction is reversed AND the critter has moved one cell back in the same beat
   - Run 100 iterations with random boundary states
   - _Requirements: 6.2_
 
 - [ ]* 21. Write property test for note event generation
   - Add to `tests/core/critters/movement.prop.test.ts`
   - **Property 4: Note Event Generation**
-  - **Validates: Requirements 1.4**
-  - Property: For all states where a critter moves onto a cell with non-null color, moveCritters() generates a note event with that critter's type and cell position
+  - **Validates: Requirements 1.4, 1.5**
+  - Property: For all states where a critter moves onto a cell with painted colorIndex (0-7, not null), moveCritters() generates a note event with that critter's ID, type, position, and colorIndex
   - Run 100 iterations with random colored grids
   - _Requirements: 6.2_
 
 - [ ]* 22. Write property tests for placement logic
   - Create `tests/core/critters/placement.prop.test.ts`
-  - **Property 5: Placement Adds Critter**
-  - **Validates: Requirements 3.2**
-  - Property: For all valid positions, types, and directions, placeCritter() results in a critter at that position with specified properties
-  - **Property 6: Placement Replaces Existing Critter**
-  - **Validates: Requirements 3.3**
-  - Property: For all states with existing critter at position P, placeCritter() at P results in exactly one critter at P with new properties
-  - **Property 7: Removal Deletes Critter**
+  - **Property 5: Note Event Order Determinism**
+  - **Validates: Requirements 1.6**
+  - Property: For all states with multiple critters on the same painted cell, moveCritters() generates note events in the same order as the critters appear in the critters array
+  - **Property 6: Placement Adds Critter with ID**
+  - **Validates: Requirements 3.2, 3.3**
+  - Property: For all valid positions, types, and directions, placeCritter() results in a critter at that position with specified properties and a unique ID from state.nextCritterId counter
+  - **Property 7: Placement Allows Stacking**
   - **Validates: Requirements 3.4**
-  - Property: For all states with critter at P, removeCritter(P) results in no critter at P and count decreased by one
-  - **Property 8: Invalid Input Rejection**
-  - **Validates: Requirements 3.5, 3.6**
+  - Property: For all states with existing critter at position P, placeCritter() at P results in both critters at P (stacking is allowed)
+  - **Property 8: Removal Deletes First Critter**
+  - **Validates: Requirements 3.5**
+  - Property: For all states with one or more critters at position P, removeCritter(P) results in one fewer critter at P (removes the first critter at that position in the array)
+  - **Property 9: Invalid Input Rejection**
+  - **Validates: Requirements 3.6, 3.7**
   - Property: For all invalid positions or directions, placeCritter() returns success=false and state unchanged
   - Run 100 iterations per property
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
