@@ -1,0 +1,405 @@
+{
+  "pbtResults": {
+    "5.1 Tulis property test Property 1 di `tests/core/model/types.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938225100
+    },
+    "5.2 Tulis property test Property 2 di `tests/core/model/grid.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938273579
+    },
+    "5.5 Tulis property test Property 6 di `tests/core/model/validate.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938536742
+    },
+    "4.4 Tulis property test Property 21 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938623909
+    },
+    "5.3 Tulis property test Property 3 di `tests/core/model/grid.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938805936
+    },
+    "4.5 Tulis property test Property 22 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938873098
+    },
+    "5.6 Tulis property test Property 19 (bagian validator) di `tests/core/model/validate.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795938928657
+    },
+    "5.4 Tulis property test Property 19 (bagian grid) di `tests/core/model/grid.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795939061445
+    },
+    "4.6 Tulis property test Property 23 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795939140856
+    },
+    "4.7 Tulis property test Property 24 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795939309310
+    },
+    "4.8 Tulis property test Property 25 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795939691910
+    },
+    "4.9 Tulis property test Property 26 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795939882313
+    },
+    "4.10 Tulis property test Property 27 di `tests/core/model/arbitraries.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795940132759
+    }
+  },
+  "executionHistory": {
+    "1.1 Buat `types.ts`, `constants.ts`, dan `index.ts` di `src/core/model/`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933092627
+      },
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933235729
+      }
+    ],
+    "1.2 Tulis tes unit `tests/core/model/constants.test.ts` dan hapus smoke test toolchain": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933242857
+      },
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933826682
+      }
+    ],
+    "1.3 Tulis pengecekan tipe di `tests/core/model/types.test.ts`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933243259
+      },
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933827257
+      }
+    ],
+    "2.1 Implementasikan `src/core/model/grid.ts`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795933847812
+      },
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795934111635
+      }
+    ],
+    "1.4 Tulis pemeriksaan sumber di `tests/core/model/index.test.ts`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795934119568
+      },
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795935297080
+      }
+    ],
+    "2.2 Tulis tes unit `tests/core/model/grid.test.ts`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795934119653
+      },
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795935297219
+      }
+    ],
+    "1. Tipe bersama, konstanta, dan pintu masuk `index.ts`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795935297131
+      }
+    ],
+    "2. Helper grid `cellAt` dan `isInBounds`": [
+      {
+        "executionId": "ad287abd-4a4f-4eaa-b5d8-ae9025d598d2",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795935297276
+      }
+    ],
+    "3.1 Implementasikan `src/core/model/validate.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795935970848
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795936360715
+      }
+    ],
+    "3.2 Tulis tes unit `tests/core/model/validate.test.ts` untuk State, Grid, dan field tingkat atas": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795936366562
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795937153231
+      }
+    ],
+    "4.1 Implementasikan arbitrary dasar, Cell, Grid, Position, dan Critter": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795936367125
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795937152329
+      }
+    ],
+    "3.3 Tambahkan tes unit Cell dan Critter ke `tests/core/model/validate.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795937159652
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938124388
+      }
+    ],
+    "4.2 Implementasikan `stateArb` dan `StateArbOptions`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795937159954
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938124271
+      }
+    ],
+    "3. Validator `isValidState`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938124448
+      }
+    ],
+    "4.3 Tulis tes unit dan cakupan `tests/core/model/arbitraries.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938130937
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938649422
+      }
+    ],
+    "4.4 Tulis property test Property 21 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938132426
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938650247
+      }
+    ],
+    "5.1 Tulis property test Property 1 di `tests/core/model/types.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938133431
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938651260
+      }
+    ],
+    "5.2 Tulis property test Property 2 di `tests/core/model/grid.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938134935
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938652766
+      }
+    ],
+    "5.5 Tulis property test Property 6 di `tests/core/model/validate.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938135336
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938653586
+      }
+    ],
+    "4.5 Tulis property test Property 22 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938659431
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938951961
+      }
+    ],
+    "5.3 Tulis property test Property 3 di `tests/core/model/grid.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938660424
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938954144
+      }
+    ],
+    "5.6 Tulis property test Property 19 (bagian validator) di `tests/core/model/validate.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938661227
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938953442
+      }
+    ],
+    "4.6 Tulis property test Property 23 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938960522
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939191831
+      }
+    ],
+    "5.4 Tulis property test Property 19 (bagian grid) di `tests/core/model/grid.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795938960937
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939191383
+      }
+    ],
+    "5. Property test tipe, grid, dan validator dengan generator bersama": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939191450
+      }
+    ],
+    "4.7 Tulis property test Property 24 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939197927
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939329207
+      }
+    ],
+    "4.8 Tulis property test Property 25 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939334266
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939709516
+      }
+    ],
+    "4.9 Tulis property test Property 26 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939715025
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939918594
+      }
+    ],
+    "4.10 Tulis property test Property 27 di `tests/core/model/arbitraries.prop.test.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795939923498
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795940167862
+      }
+    ],
+    "4. Generator fast-check bersama di `tests/core/model/arbitraries.ts`": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795940167923
+      }
+    ],
+    "6. Checkpoint: validator dan generator": [
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795940178822
+      },
+      {
+        "executionId": "9ab33232-922e-4442-a07f-21269fdd72ca",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1795940304309
+      }
+    ]
+  }
+}

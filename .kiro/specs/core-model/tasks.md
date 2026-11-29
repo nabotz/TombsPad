@@ -10,28 +10,28 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
 
 ## Tasks
 
-- [ ] 1. Tipe bersama, konstanta, dan pintu masuk `index.ts`
-  - [ ] 1.1 Buat `types.ts`, `constants.ts`, dan `index.ts` di `src/core/model/`
+- [x] 1. Tipe bersama, konstanta, dan pintu masuk `index.ts`
+  - [x] 1.1 Buat `types.ts`, `constants.ts`, dan `index.ts` di `src/core/model/`
     - `types.ts`: semua tipe di bagian Data Models design.md dengan bentuk persis sama, yaitu `ColorIndex`, `CellSpecial`, `Direction`, `CritterType`, `ScaleId`, `CritterId`, `Position`, `Cell`, `Grid`, `CritterCounters`, `Critter`, `NoteEvent`, `CritterMove`, `State`, `MovementRule`, `StepFunction`, dan `StepResult`. Semua field `readonly`, semua array `ReadonlyArray`, dan warna hanya ada di `Cell.colorIndex`.
     - `constants.ts`: konstanta dengan nilai persis dari design.md. `DEFAULT_SCALE_ID` bertipe `ScaleId`, dan `SCALE_IDS` memakai `as const satisfies ReadonlyArray<ScaleId>`. Semua variabel tingkat modul dideklarasikan `const`.
     - `index.ts`: re-export semua tipe dengan `export type { ... } from './types'` (wajib karena `verbatimModuleSyntax`) dan semua konstanta dari `./constants`. Modul berikutnya ditambahkan ke `index.ts` oleh task modulnya masing-masing.
     - Ketiga file hanya mengimpor file lain di `src/core/model/`.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.11, 1.12, 1.13, 6.1, 6.2, 8.1, 9.1, 10.6_
 
-  - [ ] 1.2 Tulis tes unit `tests/core/model/constants.test.ts` dan hapus smoke test toolchain
+  - [x] 1.2 Tulis tes unit `tests/core/model/constants.test.ts` dan hapus smoke test toolchain
     - Impor dari `src/core/model/index.ts`. Cek nilai persis setiap konstanta, termasuk `SEED_MAX === 2 ** 32 - 1`.
     - Cek `SCALE_IDS` berisi tepat `'pentatonic_minor'`, `'harmonic_minor'`, dan `'phrygian'` dengan urutan itu tanpa duplikat, dan `DEFAULT_SCALE_ID` ada di dalamnya.
     - Ini file tes unit core-model pertama. Hapus `tests/core/model/toolchain.test.ts` di task yang sama lewat `git rm tests/core/model/toolchain.test.ts`, supaya user bisa meng-commit keduanya bersama.
     - _Requirements: 1.7, 1.8, 12.4_
 
-  - [ ] 1.3 Tulis pengecekan tipe di `tests/core/model/types.test.ts`
+  - [x] 1.3 Tulis pengecekan tipe di `tests/core/model/types.test.ts`
     - Impor ke-17 tipe dari Requirement 1 kriteria 1 dengan `import type` dari `src/core/model/index.ts`.
     - Pakai `expectTypeOf` dari Vitest untuk mengunci bentuk persis `State`, `Grid`, `Cell`, `Position`, `Critter`, `CritterCounters`, `NoteEvent`, `CritterMove`, `StepResult`, `MovementRule`, `StepFunction`, `CritterId`, dan union `ColorIndex`, `CellSpecial`, `Direction`, `CritterType`, `ScaleId`. Bentuk itu mencakup `readonly`, field opsional, dan `NoteEvent.colorIndex` yang tidak menerima `null`.
     - Tambahkan `// @ts-expect-error` untuk penugasan ke field inti dan untuk `push`, `pop`, `splice`, dan `sort` pada `cells`, `critters`, dan `SCALE_IDS`. Tulis pengecekan ini di dalam fungsi yang dirujuk tetapi tidak dipanggil, supaya tidak mengubah data saat runtime dan tetap lolos `noUnusedLocals`.
     - Pengecekan ini ditegakkan `tsc` di `npm run build`, karena `tsconfig.json` memasukkan `tests/`. Di Vitest, tes ini cukup berjalan dan lolos tanpa skip.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.11, 1.12, 1.13, 6.1, 6.2, 8.1, 9.1, 10.6_
 
-  - [ ] 1.4 Tulis pemeriksaan sumber di `tests/core/model/index.test.ts`
+  - [x] 1.4 Tulis pemeriksaan sumber di `tests/core/model/index.test.ts`
     - Baca file lewat `node:fs` dan `node:path`.
     - Setiap `src/core/model/*.ts` hanya mengimpor specifier berawalan `./`, termasuk `import type`, `export ... from`, dan `import()` dinamis. Satu-satunya pengecualian adalah `../critters/` di `defaultStep.ts`. File lain tidak boleh mengimpor dari `../critters/`.
     - Tidak ada `let` atau `var` di tingkat modul pada `src/core/model/*.ts`.
@@ -39,53 +39,53 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Setiap file di `tests/core/model/` hanya mengimpor `vitest`, `fast-check`, modul berawalan `node:`, dan path relatif.
     - _Requirements: 1.9, 6.5, 10.6, 12.2, 12.5_
 
-- [ ] 2. Helper grid `cellAt` dan `isInBounds`
-  - [ ] 2.1 Implementasikan `src/core/model/grid.ts`
+- [x] 2. Helper grid `cellAt` dan `isInBounds`
+  - [x] 2.1 Implementasikan `src/core/model/grid.ts`
     - `isInBounds(grid, x, y)`: `Number.isInteger(x) && Number.isInteger(y)`, lalu `0 ≤ x < width` dan `0 ≤ y < height`. `-0` lolos sebagai 0.
     - `cellAt(grid, x, y)`: cek `isInBounds` lebih dulu, lalu kembalikan `grid.cells[y * grid.width + x]` apa adanya (bukan salinan). Selain itu kembalikan `undefined`.
     - Re-export `cellAt` dan `isInBounds` dari `index.ts`.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6_
 
-  - [ ] 2.2 Tulis tes unit `tests/core/model/grid.test.ts`
+  - [x] 2.2 Tulis tes unit `tests/core/model/grid.test.ts`
     - Impor dari `src/core/model/index.ts`. Susun Grid kecil secara manual (misalnya 3×2) dengan Cell yang bisa dibedakan.
     - Cek urutan baris demi baris untuk indeks 0, `width − 1`, `width`, dan `width × height − 1`, dengan hasil `cellAt` identik `===` dengan elemen `cells`.
     - Cek `undefined` dan `false` tanpa melempar untuk koordinat negatif, pecahan, `NaN`, `Infinity`, `-Infinity`, `x = width`, `y = height`, dan kasus `x = width, y = 0`. Cek juga `-0` dihitung sebagai 0.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6_
 
-- [ ] 3. Validator `isValidState`
-  - [ ] 3.1 Implementasikan `src/core/model/validate.ts`
+- [x] 3. Validator `isValidState`
+  - [x] 3.1 Implementasikan `src/core/model/validate.ts`
     - Tulis helper `isStrictInteger(v)` sesuai design.md: `typeof v === 'number'`, `Number.isInteger(v)`, dan bukan `-0`. Ekspor dari `validate.ts` supaya bisa dipakai `state.ts`, tetapi jangan di-re-export dari `index.ts`.
     - Tulis `isValidState(value: unknown): value is State` mengikuti langkah 1 sampai 7 di design.md: whitelist kunci per tipe lewat `Object.keys`, field wajib harus own property yang bukan `undefined`, panjang `cells` dan jumlah `critters` dicek sebelum loop, loop memakai indeks sehingga celah array bercelah terbaca `undefined` lalu ditolak, In_Bounds memakai integer ketat, dan `id` harus unik serta lebih kecil dari `nextCritterId`.
     - Telusuri hanya field yang dikenal dan jangan rekursi ke struktur lain, supaya referensi melingkar serta nilai `bigint` dan `symbol` tidak membuatnya melempar atau berputar.
     - Re-export `isValidState` dari `index.ts`.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21_
 
-  - [ ] 3.2 Tulis tes unit `tests/core/model/validate.test.ts` untuk State, Grid, dan field tingkat atas
+  - [x] 3.2 Tulis tes unit `tests/core/model/validate.test.ts` untuk State, Grid, dan field tingkat atas
     - `createInitialState` belum ada, jadi susun State valid dasar secara manual di file tes (misalnya grid 2×2 dengan satu Critter), lalu turunkan variasi yang ditolak darinya.
     - Cek State dasar diterima, dan `isValidState` mempersempit tipe ke `State` (cek dengan `expectTypeOf` di dalam cabang `if`).
     - Cek penolakan untuk: nilai bukan objek (primitif, `null`, `undefined`, array); field wajib yang hilang atau `undefined`; `version` `'1'` dan `2`; `width` atau `height` 0, 65, pecahan, `-0`, `'16'`, `new Number(16)`, `16n`, `NaN`, dan `Infinity`; panjang `cells` yang salah; `critters` bukan array; 65 Critter; `scaleId`, `tempo`, `seed`, dan `nextCritterId` di luar rentang atau bukan integer ketat; serta kunci asing di State dan Grid.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.10, 4.14, 4.15, 4.16, 4.17, 4.18, 4.21_
 
-  - [ ] 3.3 Tambahkan tes unit Cell dan Critter ke `tests/core/model/validate.test.ts`
+  - [x] 3.3 Tambahkan tes unit Cell dan Critter ke `tests/core/model/validate.test.ts`
     - Cek penolakan untuk: `colorIndex` 8, −1, pecahan, dan `-0`; `special` bernilai `null` atau `'Portal'`; `portalPair` tanpa `special: 'portal'` atau di luar grid; Critter dengan `type`, `direction`, atau `position` yang tidak valid, termasuk koordinat `-0`; `id` ganda atau `≥ nextCritterId`; `counters` bernilai `null`, array, atau berisi nilai negatif atau pecahan; kunci asing dan field opsional bernilai `undefined` di Cell, Position, Critter, dan Critter_Counters; serta celah di `cells` yang bercelah.
     - Cek kasus batas yang diterima: 64 Critter, dua Critter di Position yang sama, `critters` kosong, `id` yang tidak urut, Cell `'portal'` tanpa `portalPair`, dan `counters` berupa objek kosong.
     - Cek beberapa contoh referensi melingkar (di field yang dikenal dan di kunci asing) serta nilai `bigint` dan `symbol` mengembalikan boolean tanpa melempar.
     - _Requirements: 4.3, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.18, 4.19, 4.20_
 
-- [ ] 4. Generator fast-check bersama di `tests/core/model/arbitraries.ts`
-  - [ ] 4.1 Implementasikan arbitrary dasar, Cell, Grid, Position, dan Critter
+- [x] 4. Generator fast-check bersama di `tests/core/model/arbitraries.ts`
+  - [x] 4.1 Implementasikan arbitrary dasar, Cell, Grid, Position, dan Critter
     - Tulis `colorIndexArb`, `scaleIdArb` (dari `SCALE_IDS`), `directionArb`, dan `critterTypeArb` lewat `fc.constantFrom`.
     - Tulis `cellArb(width, height, options?)`, `gridArb(options?)`, `positionArb(grid)`, `critterArb(grid, options?)`, dan tipe `GridArbOptions` sesuai strategi di design.md: field opsional dirakit lewat `map` sehingga tidak pernah bernilai `undefined`, `portalPair` hanya menyertai `special: 'portal'`, dimensi dibangkitkan lebih dulu lewat `fc.chain`, dimensi yang tidak diisi diambil dari `GRID_MIN_SIZE..DEFAULT_GRID_SIZE`, dan `stretchFields` default `true`.
     - Validasi `width` dan `height` (argumen `cellArb` dan opsi `gridArb`) sebagai integer ketat `GRID_MIN_SIZE..GRID_MAX_SIZE`. Kalau tidak valid, lempar `RangeError` yang menyebut nama opsinya saat fungsi dipanggil.
     - Impor hanya dari `fast-check` dan `src/core/model/index.ts`. Semua nilai acak berasal dari fast-check, tanpa `Math.random`, `Date`, atau `performance.now`.
     - _Requirements: 11.1, 11.2, 11.4, 11.6, 11.7, 11.8, 11.10, 11.12_
 
-  - [ ] 4.2 Implementasikan `stateArb` dan `StateArbOptions`
+  - [x] 4.2 Implementasikan `stateArb` dan `StateArbOptions`
     - Ikuti design.md: `fc.chain` dari `gridArb(opts)`, jumlah Critter di `minCritters..maxCritters`, id unik lewat `fc.uniqueArray`, `nextCritterId = max(ids) + 1` (atau 0 kalau tidak ada Critter) dihitung di `map`, Position setiap Critter dibangkitkan terpisah tanpa syarat unik, `scaleId` dari `scaleIdArb`, `tempo` di `TEMPO_MIN..TEMPO_MAX`, `seed` di `0..SEED_MAX`, dan `version = FORMAT_VERSION`.
     - Default `minCritters = 0`, `maxCritters = 8`, dan `stretchFields = true`. Lempar `RangeError` yang menyebut nama opsinya kalau `minCritters` atau `maxCritters` bukan integer `0..MAX_CRITTERS`, atau kalau `minCritters > maxCritters` setelah default diterapkan.
     - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 11.8, 11.12_
 
-  - [ ] 4.3 Tulis tes unit dan cakupan `tests/core/model/arbitraries.test.ts`
+  - [x] 4.3 Tulis tes unit dan cakupan `tests/core/model/arbitraries.test.ts`
     - Cek semua fungsi di Requirement 11 kriteria 2 diekspor. Tipe `GridArbOptions` dan `StateArbOptions` diimpor dengan `import type`.
     - Cakupan: `fc.sample(stateArb(), { seed: <seed tetap>, numRuns: 1000 })` memuat paling sedikit satu dari setiap kasus di Requirement 11 kriteria 9. Pakai `isInBounds` untuk kasus "Position satu cell ke arah Direction berada di luar grid". Kalau ada kasus yang tidak muncul, perbaiki bias generator, bukan seed-nya. Cek juga semua sampel default punya 0 sampai 8 Critter.
     - Cek `RangeError` yang menyebut nama opsi untuk `width` dan `height` di luar 1..64, pecahan, `-0`, dan `NaN`; `minCritters` dan `maxCritters` di luar 0..64; dan `{ minCritters: 9 }` yang lebih besar dari default `maxCritters`. Error harus dilempar saat fungsi arbitrary dipanggil, sebelum sampling.
@@ -93,71 +93,71 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Baca teks `arbitraries.ts` lewat `node:fs` dan pastikan impornya hanya `fast-check` dan `src/core/model/`, tanpa `Math.random`, `Date`, atau `performance`.
     - _Requirements: 11.1, 11.2, 11.8, 11.9, 11.10, 11.12, 11.13_
 
-  - [ ] 4.4 Tulis property test Property 21 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.4 Tulis property test Property 21 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 21: Generator State selalu menghasilkan State valid**
     - **Validates: Requirements 11.3**
     - Bangkitkan opsi `stateArb` yang valid secara acak (setiap opsi boleh tidak diisi), lalu cek `isValidState` untuk nilainya.
     - Untuk nilai hasil shrinking, jalankan juga `fc.check` dengan predikat yang selalu gagal, catat setiap nilai yang dicoba shrinker, dan pastikan semuanya valid.
 
-  - [ ] 4.5 Tulis property test Property 22 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.5 Tulis property test Property 22 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 22: Dimensi grid mengikuti opsi**
     - **Validates: Requirements 11.4**
     - Uji `gridArb` dan `stateArb` dengan `width` saja, `height` saja, dan keduanya diisi.
 
-  - [ ] 4.6 Tulis property test Property 23 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.6 Tulis property test Property 23 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 23: Jumlah critter dalam rentang opsi**
     - **Validates: Requirements 11.5**
     - Sertakan `minCritters = 0` dan `minCritters = maxCritters`.
 
-  - [ ] 4.7 Tulis property test Property 24 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.7 Tulis property test Property 24 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 24: stretchFields false menghilangkan field stretch**
     - **Validates: Requirements 11.6**
     - Uji keempat arbitrary: `cellArb`, `gridArb`, `critterArb`, dan `stateArb`.
 
-  - [ ] 4.8 Tulis property test Property 25 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.8 Tulis property test Property 25 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 25: Dimensi default dalam rentang yang benar**
     - **Validates: Requirements 11.7**
     - Uji `gridArb()` dan `stateArb()` tanpa opsi `width` dan `height`.
 
-  - [ ] 4.9 Tulis property test Property 26 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.9 Tulis property test Property 26 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 26: Komposisi generator menghasilkan State valid**
     - **Validates: Requirements 11.11**
 
-  - [ ] 4.10 Tulis property test Property 27 di `tests/core/model/arbitraries.prop.test.ts`
+  - [x] 4.10 Tulis property test Property 27 di `tests/core/model/arbitraries.prop.test.ts`
     - **Property 27: Sampling generator deterministik**
     - **Validates: Requirements 11.13**
     - Pilih arbitrary dan opsi dari daftar tetap, seed dan `numRuns` dari fast-check, lalu bandingkan dua `fc.sample`.
 
-- [ ] 5. Property test tipe, grid, dan validator dengan generator bersama
-  - [ ] 5.1 Tulis property test Property 1 di `tests/core/model/types.prop.test.ts`
+- [x] 5. Property test tipe, grid, dan validator dengan generator bersama
+  - [x] 5.1 Tulis property test Property 1 di `tests/core/model/types.prop.test.ts`
     - **Property 1: Round-trip JSON untuk State valid**
     - **Validates: Requirements 1.10**
 
-  - [ ] 5.2 Tulis property test Property 2 di `tests/core/model/grid.prop.test.ts`
+  - [x] 5.2 Tulis property test Property 2 di `tests/core/model/grid.prop.test.ts`
     - **Property 2: cellAt sepadan dengan isInBounds**
     - **Validates: Requirements 2.4, 2.5**
     - Ambil x dari `fc.oneof` atas integer −1 sampai `width`, integer negatif, pecahan dari `fc.double`, dan konstanta `-0`, `NaN`, `Infinity`, dan `-Infinity`. Ambil y dengan cara yang sama. Pastikan tidak ada yang melempar.
 
-  - [ ] 5.3 Tulis property test Property 3 di `tests/core/model/grid.prop.test.ts`
+  - [x] 5.3 Tulis property test Property 3 di `tests/core/model/grid.prop.test.ts`
     - **Property 3: Setiap cell terbaca lewat tepat satu posisi In_Bounds**
     - **Validates: Requirements 2.7**
 
-  - [ ] 5.4 Tulis property test Property 19 (bagian grid) di `tests/core/model/grid.prop.test.ts`
+  - [x] 5.4 Tulis property test Property 19 (bagian grid) di `tests/core/model/grid.prop.test.ts`
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 10.3**
     - Cek `cellAt` dan `isInBounds` membiarkan Grid Deep_Equal dengan salinan dalam yang diambil sebelum panggilan, untuk koordinat di dalam dan di luar grid.
 
-  - [ ] 5.5 Tulis property test Property 6 di `tests/core/model/validate.prop.test.ts`
+  - [x] 5.5 Tulis property test Property 6 di `tests/core/model/validate.prop.test.ts`
     - **Property 6: Validator tidak pernah melempar**
     - **Validates: Requirements 4.20**
     - Sumber nilai: `fc.anything` dengan `withBigInt` dan `withSparseArray`, nilai `symbol` dan `undefined`, serta State dari `stateArb` yang satu field dikenalnya diganti nilai sembarang atau diberi referensi melingkar. Cek hasilnya bertipe `boolean`.
 
-  - [ ] 5.6 Tulis property test Property 19 (bagian validator) di `tests/core/model/validate.prop.test.ts`
+  - [x] 5.6 Tulis property test Property 19 (bagian validator) di `tests/core/model/validate.prop.test.ts`
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 10.3**
     - Buat salinan dalam dengan `structuredClone`, yang mendukung `bigint`, celah array, dan siklus. Karena `structuredClone` tidak mendukung `symbol`, nilai di property ini dibangkitkan tanpa `symbol`. Nilai `symbol` sudah dicakup Property 6.
 
-- [ ] 6. Checkpoint: validator dan generator
+- [x] 6. Checkpoint: validator dan generator
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 10.4, 10.5_
 
