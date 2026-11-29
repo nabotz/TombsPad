@@ -1,5 +1,7 @@
 // Source checks for the core model. They read the files as text through node:fs, so they also
-// see type-only imports, which disappear at runtime.
+// see type-only imports, which disappear at runtime. The last block locks the public API of
+// index.ts: its exact runtime export names, their identity with the source modules, and its
+// type re-exports, which tsc checks in `npm run build`.
 //
 // @types/node is not installed, and tsconfig.json lists only vite/client in "types", so tsc
 // cannot resolve node: modules. Each directive below hides that one error. Once @types/node is
@@ -11,7 +13,38 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 // @ts-expect-error -- no @types/node, see the note above
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import * as constantsModule from '../../../src/core/model/constants';
+import * as defaultStepModule from '../../../src/core/model/defaultStep';
+import * as gridModule from '../../../src/core/model/grid';
+import * as idsModule from '../../../src/core/model/ids';
+import * as indexModule from '../../../src/core/model/index';
+import type {
+  AllocateCritterIdResult,
+  Cell,
+  CellSpecial,
+  ColorIndex,
+  CreateInitialStateOptions,
+  Critter,
+  CritterCounters,
+  CritterId,
+  CritterMove,
+  CritterType,
+  Direction,
+  Grid,
+  MovementRule,
+  NoteEvent,
+  Position,
+  ScaleId,
+  State,
+  StepFunction,
+  StepResult,
+} from '../../../src/core/model/index';
+import * as stateModule from '../../../src/core/model/state';
+import * as stepModule from '../../../src/core/model/step';
+import * as stubMovementModule from '../../../src/core/model/stubMovement';
+import type * as typesModule from '../../../src/core/model/types';
+import * as validateModule from '../../../src/core/model/validate';
 
 const TESTS_DIR: string = dirname(fileURLToPath(import.meta.url));
 const SRC_DIR: string = join(TESTS_DIR, '..', '..', '..', 'src', 'core', 'model');
@@ -227,5 +260,108 @@ describe('the source checks themselves', () => {
     expect(isAllowedTestFileName('grid.prop.test.ts', ['grid.ts'])).toBe(true);
     expect(isAllowedTestFileName('scale.test.ts', ['grid.ts'])).toBe(false);
     expect(isAllowedTestFileName('grid.spec.ts', ['grid.ts'])).toBe(false);
+  });
+});
+
+interface ExportPair {
+  readonly name: string;
+  readonly fromIndex: unknown;
+  readonly fromSource: unknown;
+}
+
+type IndexExportName = keyof typeof indexModule;
+
+/**
+ * Pairs each named export of index.ts with the export of the same name in `source`. A name that
+ * either module lacks is a tsc error, so these lists can only name real public exports.
+ */
+function exportPairs<M extends object, K extends keyof M & IndexExportName>(
+  source: M,
+  names: readonly K[],
+): ExportPair[] {
+  return names.map((name) => ({ name, fromIndex: indexModule[name], fromSource: source[name] }));
+}
+
+// Together these lists are the locked runtime API of index.ts. Adding or removing a public
+// export means editing them.
+
+/** The 11 constants of Requirement 1.8, plus SCALE_IDS (Requirement 1.7). */
+const CONSTANT_EXPORTS = exportPairs(constantsModule, [
+  'FORMAT_VERSION',
+  'COLOR_COUNT',
+  'GRID_MIN_SIZE',
+  'GRID_MAX_SIZE',
+  'DEFAULT_GRID_SIZE',
+  'TEMPO_MIN',
+  'TEMPO_MAX',
+  'DEFAULT_TEMPO',
+  'DEFAULT_SCALE_ID',
+  'SEED_MAX',
+  'MAX_CRITTERS',
+  'SCALE_IDS',
+]);
+
+/** Every exported function, grouped by the module that defines it. */
+const FUNCTION_EXPORTS = [
+  ...exportPairs(gridModule, ['cellAt', 'isInBounds']),
+  ...exportPairs(validateModule, ['isValidState']),
+  ...exportPairs(stateModule, ['createInitialState']),
+  ...exportPairs(idsModule, ['allocateCritterId']),
+  ...exportPairs(stubMovementModule, ['stubMovementRule']),
+  ...exportPairs(stepModule, ['createStep', 'stepWith']),
+  ...exportPairs(defaultStepModule, ['step']),
+];
+
+describe('src/core/model/index.ts public API', () => {
+  it('exports exactly the listed runtime names, with nothing extra', () => {
+    const expected = [...CONSTANT_EXPORTS, ...FUNCTION_EXPORTS].map(({ name }) => name).sort();
+    expect(Object.keys(indexModule).sort()).toEqual(expected);
+  });
+
+  it('re-exports each constant unchanged from constants.ts', () => {
+    for (const { name, fromIndex, fromSource } of CONSTANT_EXPORTS) {
+      expect(fromSource, name).toBeDefined();
+      expect(fromIndex, name).toBe(fromSource);
+    }
+  });
+
+  it('re-exports each function unchanged from its source module', () => {
+    for (const { name, fromIndex, fromSource } of FUNCTION_EXPORTS) {
+      expect(typeof fromIndex, name).toBe('function');
+      expect(fromIndex, name).toBe(fromSource);
+    }
+  });
+
+  it('does not re-export isStrictInteger, which stays internal to validate.ts', () => {
+    expect(typeof validateModule.isStrictInteger).toBe('function');
+    expect(Object.keys(indexModule)).not.toContain('isStrictInteger');
+    expect('isStrictInteger' in indexModule).toBe(false);
+  });
+
+  it('re-exports the public types unchanged, including the option and result types', () => {
+    expectTypeOf<State>().toEqualTypeOf<typesModule.State>();
+    expectTypeOf<Grid>().toEqualTypeOf<typesModule.Grid>();
+    expectTypeOf<Cell>().toEqualTypeOf<typesModule.Cell>();
+    expectTypeOf<ColorIndex>().toEqualTypeOf<typesModule.ColorIndex>();
+    expectTypeOf<CellSpecial>().toEqualTypeOf<typesModule.CellSpecial>();
+    expectTypeOf<Position>().toEqualTypeOf<typesModule.Position>();
+    expectTypeOf<Direction>().toEqualTypeOf<typesModule.Direction>();
+    expectTypeOf<CritterType>().toEqualTypeOf<typesModule.CritterType>();
+    expectTypeOf<CritterId>().toEqualTypeOf<typesModule.CritterId>();
+    expectTypeOf<CritterCounters>().toEqualTypeOf<typesModule.CritterCounters>();
+    expectTypeOf<Critter>().toEqualTypeOf<typesModule.Critter>();
+    expectTypeOf<ScaleId>().toEqualTypeOf<typesModule.ScaleId>();
+    expectTypeOf<NoteEvent>().toEqualTypeOf<typesModule.NoteEvent>();
+    expectTypeOf<CritterMove>().toEqualTypeOf<typesModule.CritterMove>();
+    expectTypeOf<MovementRule>().toEqualTypeOf<typesModule.MovementRule>();
+    expectTypeOf<StepResult>().toEqualTypeOf<typesModule.StepResult>();
+    expectTypeOf<StepFunction>().toEqualTypeOf<typesModule.StepFunction>();
+
+    expectTypeOf<CreateInitialStateOptions>().toEqualTypeOf<stateModule.CreateInitialStateOptions>();
+    expectTypeOf<AllocateCritterIdResult>().toEqualTypeOf<idsModule.AllocateCritterIdResult>();
+    expectTypeOf(indexModule.createInitialState)
+      .parameter(0)
+      .toEqualTypeOf<CreateInitialStateOptions | undefined>();
+    expectTypeOf(indexModule.allocateCritterId).returns.toEqualTypeOf<AllocateCritterIdResult>();
   });
 });

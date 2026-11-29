@@ -46,3 +46,7 @@ export { allocateCritterId } from './ids';
 export type { AllocateCritterIdResult } from './ids';
 
 export { stubMovementRule } from './stubMovement';
+
+export { createStep, stepWith } from './step';
+
+export { step } from './defaultStep';

@@ -262,8 +262,8 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 7.9, 10.3**
 
-- [ ] 10. Mesin step `stepWith` dan `createStep`
-  - [ ] 10.1 Implementasikan `src/core/model/step.ts`
+- [x] 10. Mesin step `stepWith` dan `createStep`
+  - [x] 10.1 Implementasikan `src/core/model/step.ts`
     - Tulis `stepWith(rule, state)` mengikuti flowchart di design.md. Kalau `critters` kosong, kembalikan `{ state, notes: [] }` tanpa memanggil `rule`.
     - Untuk setiap Critter sesuai urutan daftar, panggil `rule(critter, state.grid)` tepat sekali. Susun Critter berikutnya dengan `id` dan `type` dari masukan, `position` dan `direction` dari Critter_Move, dan `counters` hanya kalau Critter_Move punya `counters` yang bukan `undefined`. Jangan tambahkan field lain.
     - Kalau Position baru lolos `isInBounds` dan Cell di grid masukan punya `colorIndex !== null`, tambahkan NoteEvent dengan tepat lima field: `critterId`, `critterType`, `x`, `y`, dan `colorIndex`.
@@ -272,7 +272,7 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Re-export `createStep` dan `stepWith` dari `index.ts`.
     - _Requirements: 6.3, 6.6, 6.7, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.10, 8.11, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.9_
 
-  - [ ] 10.2 Tulis tes unit `tests/core/model/step.test.ts` untuk pemanggilan rule dan State berikutnya
+  - [x] 10.2 Tulis tes unit `tests/core/model/step.test.ts` untuk pemanggilan rule dan State berikutnya
     - Cek `createStep(rule)` tidak memanggil `rule` saat dibuat (pakai `vi.fn`), dan Step_Function hasilnya memakai `rule` uji itu, bukan stub.
     - Cek `rule` dipanggil tepat sekali per Critter sesuai urutan, dengan `critter` dan `grid` yang Deep_Equal dengan masukan, termasuk untuk Critter kedua dan seterusnya.
     - Cek State berikutnya: panjang daftar dan `id` per indeks sama; `id` dan `type` dari masukan; `position`, `direction`, dan `counters` dari Critter_Move tanpa kunci lain; `counters` dihilangkan kalau Critter_Move tidak punya atau bernilai `undefined`; dan `version`, `grid`, `scaleId`, `tempo`, `seed`, serta `nextCritterId` Deep_Equal dengan masukan.
@@ -281,7 +281,7 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Cek `rule` yang mengembalikan Position tidak In_Bounds: Critter itu tetap disusun, Critter berikutnya tetap diproses, dan tidak ada yang melempar.
     - _Requirements: 6.3, 6.6, 6.7, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.10, 8.11_
 
-  - [ ] 10.3 Tambahkan tes unit NoteEvent ke `tests/core/model/step.test.ts`
+  - [x] 10.3 Tambahkan tes unit NoteEvent ke `tests/core/model/step.test.ts`
     - Cek Critter yang berakhir di Colored_Cell, termasuk `colorIndex` 0, menghasilkan satu NoteEvent dengan tepat lima kunci, dan `special` serta `portalPair` Cell tidak memengaruhi isinya.
     - Cek Empty_Cell, termasuk yang punya `special`, tidak menghasilkan note, juga ketika Critter berangkat dari Colored_Cell.
     - Cek dua Critter bertipe sama di Colored_Cell yang sama menghasilkan dua NoteEvent.
@@ -291,63 +291,63 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Cek `notes` kosong kalau tidak ada Critter di Colored_Cell.
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.9_
 
-  - [ ] 10.4 Tulis property test Property 15 di `tests/core/model/step.prop.test.ts`
+  - [x] 10.4 Tulis property test Property 15 di `tests/core/model/step.prop.test.ts`
     - **Property 15: step menghasilkan State berikutnya yang valid**
     - **Validates: Requirements 8.9, 8.12**
     - Uji `stubMovementRule` dan rule uji yang membaca hasilnya dari tabel per `critter.id` yang dibangkitkan fast-check: Position dari `positionArb(grid)`, Direction dari `directionArb`, dan `counters` sah yang boleh tidak ada.
 
-  - [ ] 10.5 Tulis property test Property 16 di `tests/core/model/step.prop.test.ts`
+  - [x] 10.5 Tulis property test Property 16 di `tests/core/model/step.prop.test.ts`
     - **Property 16: notes sepadan dengan critter pada cell berwarna**
     - **Validates: Requirements 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 8.10**
     - Uji `stubMovementRule` dan rule uji yang mengembalikan Position sembarang dari tabel per `critter.id`, termasuk negatif, pecahan, `NaN`, `Infinity`, dan tepat di luar tepi. Hitung `notes` yang diharapkan dari State berikutnya dan grid masukan.
 
-  - [ ] 10.6 Tulis property test Property 17 di `tests/core/model/step.prop.test.ts`
+  - [x] 10.6 Tulis property test Property 17 di `tests/core/model/step.prop.test.ts`
     - **Property 17: step deterministik dan tanpa state lintas-panggilan**
     - **Validates: Requirements 10.1, 10.9**
     - Bandingkan dua panggilan berturut-turut, panggilan dengan salinan `JSON.parse(JSON.stringify(s))`, dan hasil untuk `a` sebelum serta sesudah memanggil dengan `b`.
 
-  - [ ] 10.7 Tulis property test Property 18 di `tests/core/model/step.prop.test.ts`
+  - [x] 10.7 Tulis property test Property 18 di `tests/core/model/step.prop.test.ts`
     - **Property 18: step bekerja pada input yang dibekukan**
     - **Validates: Requirements 10.2**
     - Tulis helper `deepFreeze` di file tes yang membekukan semua objek dan array secara rekursif.
 
-  - [ ] 10.8 Tulis property test Property 19 (bagian step) di `tests/core/model/step.prop.test.ts`
+  - [x] 10.8 Tulis property test Property 19 (bagian step) di `tests/core/model/step.prop.test.ts`
     - **Property 19: Semua fungsi inti tidak mengubah argumennya**
     - **Validates: Requirements 6.7, 8.11, 10.3**
     - Uji `createStep(stubMovementRule)` dan `createStep` dengan rule uji yang melempar di Critter ke-k. Pastikan error yang sama diteruskan dan State masukan tetap Deep_Equal dengan salinannya.
 
-  - [ ] 10.9 Tulis property test Property 20 di `tests/core/model/step.prop.test.ts`
+  - [x] 10.9 Tulis property test Property 20 di `tests/core/model/step.prop.test.ts`
     - **Property 20: Rantai n step deterministik**
     - **Validates: Requirements 10.8**
 
-- [ ] 11. Export `step` dengan Movement_Rule default
-  - [ ] 11.1 Implementasikan `src/core/model/defaultStep.ts`
+- [x] 11. Export `step` dengan Movement_Rule default
+  - [x] 11.1 Implementasikan `src/core/model/defaultStep.ts`
     - Tulis `step` sebagai deklarasi fungsi, persis seperti design.md: `export function step(state: State): StepResult { return stepWith(stubMovementRule, state); }`. Dengan begitu aturan gerak dibaca saat `step` dipanggil, bukan saat modul dievaluasi. Jangan memakai `export const step = createStep(...)`.
     - Beri komentar bahwa file ini satu-satunya file di `src/core/model/` yang nanti mengimpor dari `src/core/critters/`, dan bahwa penggantian stub dengan aturan B hanya mengubah baris impor dan argumen `stepWith` di file ini.
     - Re-export `step` dari `index.ts`.
     - _Requirements: 6.4, 6.5, 6.8, 8.1_
 
-  - [ ] 11.2 Tulis tes unit `tests/core/model/defaultStep.test.ts`
+  - [x] 11.2 Tulis tes unit `tests/core/model/defaultStep.test.ts`
     - Cek `step` memenuhi `StepFunction` dengan `expectTypeOf`. Untuk satu State contoh dengan Critter yang berakhir di Colored_Cell, cek hasil `step(s)` Deep_Equal dengan `createStep(stubMovementRule)(s)`.
     - Cek urutan impor dengan `vi.resetModules()` dan `import()` dinamis: impor `defaultStep.ts` lebih dulu lalu `index.ts`, lalu ulangi dengan urutan sebaliknya. Di kedua urutan, `step` dan `createStep` dari `index.ts` sudah bertipe `function` begitu impor selesai.
     - _Requirements: 6.4, 6.8, 8.1_
 
-  - [ ] 11.3 Tulis property test Property 12 di `tests/core/model/defaultStep.prop.test.ts`
+  - [x] 11.3 Tulis property test Property 12 di `tests/core/model/defaultStep.prop.test.ts`
     - **Property 12: step setara createStep(stub)**
     - **Validates: Requirements 6.4**
 
-- [ ] 12. Checkpoint: step dan defaultStep
+- [x] 12. Checkpoint: step dan defaultStep
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 10.4, 10.5_
 
-- [ ] 13. Satukan API publik `index.ts`
-  - [ ] 13.1 Kunci daftar ekspor publik di `tests/core/model/index.test.ts`
+- [x] 13. Satukan API publik `index.ts`
+  - [x] 13.1 Kunci daftar ekspor publik di `tests/core/model/index.test.ts`
     - Tambahkan tes bahwa `index.ts` mengekspor tepat daftar runtime ini: 11 konstanta dari Requirement 1 kriteria 8, `SCALE_IDS`, `cellAt`, `isInBounds`, `createInitialState`, `isValidState`, `allocateCritterId`, `stubMovementRule`, `createStep`, `stepWith`, dan `step`. Setiap fungsi bertipe `function` dan identik `===` dengan ekspor modul asalnya. `isStrictInteger` tidak ikut diekspor.
     - Tambahkan `import type` untuk `CreateInitialStateOptions` dan `AllocateCritterIdResult` dari `index.ts`, yang dicek `tsc` di `npm run build`.
     - Kalau ada ekspor yang terlewat, tambahkan re-export-nya di `src/core/model/index.ts`.
     - _Requirements: 1.1, 2.6, 3.1, 5.1, 6.3, 8.1, 12.1_
 
-- [ ] 14. Checkpoint akhir: semua pengecekan dan batas kepemilikan
+- [-] 14. Checkpoint akhir: semua pengecekan dan batas kepemilikan
   - Pada checkout bersih branch `feature/core-model` setelah `npm ci`, jalankan `npm test`, `npm run lint`, dan `npm run build`, dan pastikan ketiganya keluar dengan exit code 0. `npm ci` tidak mengubah `package.json` maupun `package-lock.json`.
   - Pastikan laporan `npm test` mencantumkan setiap file di `tests/core/model/`, tanpa tes yang berstatus skipped atau todo. Pastikan juga setiap `src/core/model/<nama>.ts` yang mengekspor fungsi punya `<nama>.test.ts`, dan setiap kriteria FOR ALL di Requirement 1 sampai 11 punya property test.
   - Pastikan `node --version` memenuhi field `engines` di `package.json`, dan Vitest berjalan di environment `node`.
