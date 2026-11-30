@@ -347,7 +347,7 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Kalau ada ekspor yang terlewat, tambahkan re-export-nya di `src/core/model/index.ts`.
     - _Requirements: 1.1, 2.6, 3.1, 5.1, 6.3, 8.1, 12.1_
 
-- [-] 14. Checkpoint akhir: semua pengecekan dan batas kepemilikan
+- [x] 14. Checkpoint akhir: semua pengecekan dan batas kepemilikan
   - Pada checkout bersih branch `feature/core-model` setelah `npm ci`, jalankan `npm test`, `npm run lint`, dan `npm run build`, dan pastikan ketiganya keluar dengan exit code 0. `npm ci` tidak mengubah `package.json` maupun `package-lock.json`.
   - Pastikan laporan `npm test` mencantumkan setiap file di `tests/core/model/`, tanpa tes yang berstatus skipped atau todo. Pastikan juga setiap `src/core/model/<nama>.ts` yang mengekspor fungsi punya `<nama>.test.ts`, dan setiap kriteria FOR ALL di Requirement 1 sampai 11 punya property test.
   - Pastikan `node --version` memenuhi field `engines` di `package.json`, dan Vitest berjalan di environment `node`.

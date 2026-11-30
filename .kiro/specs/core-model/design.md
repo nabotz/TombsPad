@@ -73,12 +73,13 @@ graph LR
   index --> stub["stubMovement.ts"]
   index --> step["step.ts"]
   index --> def["defaultStep.ts"]
+  constants --> types
   grid --> types
   state --> types
   state --> constants
+  state --> validate
   validate --> types
   validate --> constants
-  validate --> grid
   ids --> types
   stub --> types
   stub --> grid
@@ -86,6 +87,7 @@ graph LR
   step --> grid
   def --> step
   def --> stub
+  def --> types
   def -. "nanti (setelah B merge)" .-> cr["../critters/move.ts"]
   cr -. "nanti" .-> index
 ```
@@ -157,7 +159,7 @@ export function createInitialState(options?: CreateInitialStateOptions): State;
 
 - Tanpa argumen, `undefined`, atau `{}` → State default: grid `16 × 16` berisi Cell `{ colorIndex: null }`, `critters: []`, `scaleId: 'pentatonic_minor'`, `tempo: 120`, `seed: 0`, `nextCritterId: 0`, `version: FORMAT_VERSION` (Requirement 3 kriteria 1, 2).
 - Opsi yang diisi dipakai; opsi `undefined`/tak-diisi pakai default (Requirement 3 kriteria 3, 6).
-- Validasi opsi urut `width`, `height`, `scaleId`, `tempo`, `seed`. Opsi pertama yang tidak valid memicu `RangeError` yang pesannya memuat nama opsi itu; State tidak dikembalikan (Requirement 3 kriteria 4, 7). "Bilangan bulat" memakai aturan ketat (lihat `isStrictInteger` di Data Models): `-0`, `NaN`, `Infinity`, pecahan, string angka, dan tipe non-`number` (selain `undefined`) ditolak.
+- Validasi opsi urut `width`, `height`, `scaleId`, `tempo`, `seed`. Opsi pertama yang tidak valid memicu `RangeError` yang pesannya memuat nama opsi itu; State tidak dikembalikan (Requirement 3 kriteria 4, 7). "Bilangan bulat" memakai aturan ketat (lihat `isStrictInteger` di Data Models; helper ini tinggal di `validate.ts`, diimpor `state.ts`, dan tidak di-re-export dari `index.ts`): `-0`, `NaN`, `Infinity`, pecahan, string angka, dan tipe non-`number` (selain `undefined`) ditolak.
 - Untuk semua kombinasi opsi valid, State yang dikembalikan membuat `isValidState` mengembalikan `true` dan field-nya sesuai opsi/default (Requirement 3 kriteria 5, 6).
 
 ### Validator: `isValidState` (`validate.ts`)
@@ -170,7 +172,7 @@ Algoritma dirancang agar **tidak pernah melempar** untuk input apa pun yang ters
 
 Langkah (semua "bilangan bulat" = `isStrictInteger`, yang menolak `-0`):
 
-1. **Whitelist kunci per tipe.** Untuk tiap objek (State, Grid, Cell, Position, Critter, Critter_Counters), kumpulkan own key lewat `Object.keys`. Tolak kalau ada key di luar daftar field tipe itu, kalau ada field wajib yang hilang, atau kalau field wajib/opsional mana pun bernilai `undefined` (Requirement 4 kriteria 3, 18). Objek harus "objek biasa": `typeof === 'object'`, bukan `null`, bukan array (Requirement 4 kriteria 3). `cells` dan `critters` justru harus `Array.isArray`.
+1. **Whitelist kunci per tipe.** Untuk tiap objek (State, Grid, Cell, Position, Critter, Critter_Counters), kumpulkan own key lewat `Reflect.ownKeys`. `Object.keys` melewatkan key symbol dan key non-enumerable, padahal Requirement 4 kriteria 18 menolak setiap own property di luar daftar field; `Reflect.ownKeys` tidak bisa melempar pada objek biasa (hanya Proxy yang bisa, dan Proxy di luar cakupan kriteria 20). Tolak kalau ada key di luar daftar field tipe itu, kalau ada field wajib yang hilang, atau kalau field wajib/opsional mana pun bernilai `undefined` (Requirement 4 kriteria 3, 18). Objek harus "objek biasa": `typeof === 'object'`, bukan `null`, bukan array (Requirement 4 kriteria 3). `cells` dan `critters` justru harus `Array.isArray`.
 2. `version === FORMAT_VERSION` (identik `===`, string `'1'` ditolak) (kriteria 4).
 3. `grid.width`, `grid.height` bilangan bulat `GRID_MIN_SIZE..GRID_MAX_SIZE` (kriteria 5). `grid.cells` array dengan panjang `width × height` (kriteria 6).
 4. Tiap Cell: objek dengan kunci subset `{colorIndex, special?, portalPair?}`; `colorIndex` `null` atau bilangan bulat `0..COLOR_COUNT−1` (kriteria 7); `special` kalau ada harus salah satu string Cell_Special persis (kriteria 8); `portalPair` kalau ada hanya sah bila `special === 'portal'` dan `portalPair` Position In_Bounds untuk grid ini (kriteria 9). Celah array bercelah terbaca `undefined` → bukan objek → ditolak tanpa melempar (kriteria 20).
@@ -178,7 +180,7 @@ Langkah (semua "bilangan bulat" = `isStrictInteger`, yang menolak `-0`):
 6. `scaleId` ∈ `SCALE_IDS` (kriteria 14); `tempo` bilangan bulat `TEMPO_MIN..TEMPO_MAX` (kriteria 15); `seed` bilangan bulat `0..SEED_MAX` (kriteria 16); `nextCritterId` bilangan bulat `0..Number.MAX_SAFE_INTEGER` (kriteria 17).
 7. Kalau tak satu pun kondisi penolakan terpenuhi → `true`, termasuk kasus batas sah: dua critter pada posisi sama, `critters` kosong, `id` tidak berurutan/tidak urut naik, Cell `'portal'` tanpa `portalPair`, dan `counters` objek kosong (kriteria 19).
 
-Catatan `-0` disengaja: `isInBounds` di dalam validator memakai cek bilangan bulat ketat untuk x, y Position (menolak `-0`), sedangkan helper publik `isInBounds` memperlakukan `-0` sebagai `0`. Jadi Valid_State tidak pernah berisi `-0`, konsisten dengan property round-trip JSON (Requirement 1 kriteria 10).
+Catatan `-0` disengaja: Cek In_Bounds milik validator (`isInBoundsPosition` di `validate.ts`, bukan `isInBounds` publik) memakai cek bilangan bulat ketat untuk x, y Position (menolak `-0`), sedangkan helper publik `isInBounds` memperlakukan `-0` sebagai `0`. Jadi Valid_State tidak pernah berisi `-0`, konsisten dengan property round-trip JSON (Requirement 1 kriteria 10).
 
 ### Alokasi id: `allocateCritterId` (`ids.ts`)
 
@@ -343,15 +345,15 @@ export const SCALE_IDS = ['pentatonic_minor', 'harmonic_minor', 'phrygian'] as c
 
 `SCALE_IDS` berisi tepat tiga nilai tanpa duplikat, urut `pentatonic_minor`, `harmonic_minor`, `phrygian` (Requirement 1 kriteria 7). `as const` membuatnya `readonly` (Requirement 10 kriteria 6). Warna hanya ada sebagai `colorIndex` 0..7; tidak ada hex/RGB di State/Grid/Cell (Requirement 1 kriteria 6).
 
-### Helper integer ketat (internal `validate.ts`/`state.ts`)
+### Helper integer ketat (internal Core_Model, di `validate.ts`)
 
 ```ts
-function isStrictInteger(v: unknown): v is number {
+export function isStrictInteger(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && !Object.is(v, -0);
 }
 ```
 
-`Number.isInteger` menolak `NaN`, `Infinity`, `-Infinity`, dan pecahan. `typeof === 'number'` menolak string angka, objek `Number`, `bigint`, dan `symbol`. `Object.is(v, -0)` menolak `-0` secara eksplisit (Requirement 4 kriteria 21). Helper ini dipakai validator dan `createInitialState`; untuk `createInitialState`, opsi `undefined` dilewati lebih dulu (karena berarti "pakai default") sebelum cek ketat.
+`Number.isInteger` menolak `NaN`, `Infinity`, `-Infinity`, dan pecahan. `typeof === 'number'` menolak string angka, objek `Number`, `bigint`, dan `symbol`. `Object.is(v, -0)` menolak `-0` secara eksplisit (Requirement 4 kriteria 21). Helper ini dipakai validator dan `createInitialState`. Helper ini tinggal di `validate.ts` dan diekspor dari sana hanya agar `state.ts` bisa mengimpornya; `index.ts` tidak me-re-export-nya, jadi helper ini bukan bagian API publik. Untuk `createInitialState`, opsi `undefined` dilewati lebih dulu (karena berarti "pakai default") sebelum cek ketat.
 
 ### Generator fast-check bersama (`tests/core/model/arbitraries.ts`)
 
