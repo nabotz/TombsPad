@@ -12,8 +12,8 @@ Branch `feature/sharing` bercabang dari `feature/core-model` (PR #7 masih terbuk
 
 ## Tasks
 
-- [ ] 1. Tipe hasil, batas, pembawa kegagalan, dan pintu masuk awal `index.ts`
-  - [ ] 1.1 Buat `types.ts`, `limits.ts`, `failure.ts`, dan `index.ts` awal di `src/core/share/`, lalu hapus `.gitkeep`
+- [x] 1. Tipe hasil, batas, pembawa kegagalan, dan pintu masuk awal `index.ts`
+  - [x] 1.1 Buat `types.ts`, `limits.ts`, `failure.ts`, dan `index.ts` awal di `src/core/share/`, lalu hapus `.gitkeep`
     - `types.ts`: tipe `DecodeError` (union delapan kode `'empty' | 'too_long' | 'bad_prefix' | 'unsupported_version' | 'malformed_payload' | 'too_large' | 'invalid_state' | 'not_a_string'`) dan `DecodeResult` (discriminated union pada field `ok`: `{ readonly ok: true; readonly state: State } | { readonly ok: false; readonly reason: DecodeError }`). Impor `State` dengan `import type` dari `src/core/model/index`. File ini hanya berisi tipe.
     - `limits.ts`: `VERSION_PREFIX = 'v1.' as const`, `VERSION_PREFIX_PATTERN = /^v([1-9][0-9]*)\./`, `BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_' as const`, `SHARE_MAX_DECODED_BYTES = 28_000`, dan `SHARE_MAX_INPUT_LENGTH = 40_000` dengan nilai persis dari design.md. Semua variabel tingkat modul `const`.
     - `failure.ts`: kelas `DecodeFailure` dengan `constructor(readonly reason: DecodeError)` (bukan subclass `Error`) dan fungsi `fail(reason: DecodeError): never` yang melempar `new DecodeFailure(reason)`. Impor `DecodeError` dengan `import type` dari `./types`. `failure.ts` tidak di-re-export dari `index.ts`.
@@ -22,7 +22,7 @@ Branch `feature/sharing` bercabang dari `feature/core-model` (PR #7 masih terbuk
     - Hapus `src/core/share/.gitkeep` di task yang sama lewat `git rm src/core/share/.gitkeep`, supaya user bisa meng-commit penghapusan itu bersama file baru.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.1, 7.5, 9.1, 9.2, 9.3, 9.4, 11.1_
 
-  - [ ] 1.2 Tulis tes unit `tests/core/share/limits.test.ts`
+  - [x] 1.2 Tulis tes unit `tests/core/share/limits.test.ts`
     - Impor konstanta dari `src/core/share/index.ts` (untuk `SHARE_MAX_INPUT_LENGTH`, `SHARE_MAX_DECODED_BYTES`) dan dari `src/core/share/limits` (untuk `VERSION_PREFIX`, `VERSION_PREFIX_PATTERN`, `BASE64URL_ALPHABET`). Impor `FORMAT_VERSION` dari `src/core/model/index`.
     - Cek `SHARE_MAX_INPUT_LENGTH` dan `SHARE_MAX_DECODED_BYTES` bilangan bulat positif (`Number.isInteger` dan `> 0`) dengan nilai persis 40_000 dan 28_000.
     - Cek `VERSION_PREFIX === 'v' + FORMAT_VERSION + '.'` supaya prefix dan Format_Version tak pernah lepas sinkron, dan cek `VERSION_PREFIX_PATTERN` cocok `'v1.'` tetapi tidak cocok `'V1.'`, `'v01.'`, `'v1'`, atau `'v0.'`.
@@ -30,76 +30,76 @@ Branch `feature/sharing` bercabang dari `feature/core-model` (PR #7 masih terbuk
     - Cek `BASE64URL_ALPHABET` panjangnya 64, hurufnya unik, dan tidak memuat `'+'`, `'/'`, atau `'='`.
     - _Requirements: 1.3, 3.1, 7.5_
 
-  - [ ] 1.3 Tulis pengecekan tipe dan ekspor awal di `tests/core/share/index.test.ts`
+  - [x] 1.3 Tulis pengecekan tipe dan ekspor awal di `tests/core/share/index.test.ts`
     - Impor runtime `* as shareIndex` dari `src/core/share/index.ts`, dan `import type { DecodeError, DecodeResult }` dari `src/core/share/index.ts`.
     - Cek `SHARE_MAX_INPUT_LENGTH` dan `SHARE_MAX_DECODED_BYTES` ada di ekspor runtime dan bertipe `number`.
     - Pakai `expectTypeOf` dari Vitest untuk mengunci bentuk `DecodeResult` sebagai discriminated union pada `ok`: pada cabang `ok === true` ada `state: State` tanpa `reason`, pada cabang `ok === false` ada `reason: DecodeError` tanpa `state`, dan setiap field `readonly`. Tambahkan `// @ts-expect-error` untuk penugasan ke field `readonly` di dalam fungsi yang dirujuk tetapi tidak dipanggil, supaya tidak ada efek runtime dan tetap lolos `noUnusedLocals`.
     - Daftar ekspor fungsi publik (`encodeState`, `decodeState`) dikunci nanti di task 8.1 setelah kedua fungsi ada. File ini tidak memakai impor `node:` apa pun.
     - _Requirements: 1.2, 1.3, 1.4_
 
-- [ ] 2. base64url byte ⇄ string
-  - [ ] 2.1 Implementasikan `src/core/share/base64url.ts`
+- [x] 2. base64url byte ⇄ string
+  - [x] 2.1 Implementasikan `src/core/share/base64url.ts`
     - Tulis `bytesToBase64url(bytes: Uint8Array): string` dan `base64urlToBytes(text: string, maxBytes: number): Uint8Array` sesuai design.md. Impor `BASE64URL_ALPHABET` dari `./limits` dan `fail` dari `./failure`.
     - `bytesToBase64url`: petakan tiap kelompok 3 byte ke 4 karakter alfabet, kelompok sisa 1 atau 2 byte ke 2 atau 3 karakter, tanpa padding `=`. Keluarannya hanya karakter alfabet. Boleh memakai operator bitwise karena hanya menggabung kelompok ≤ 24 bit.
     - `base64urlToBytes(text, maxBytes)`: hitung panjang keluaran byte dari panjang `text` (`floor(len / 4) * 3 + {0,1,2}`); kalau perkiraan itu melebihi `maxBytes`, panggil `fail('too_large')` sebelum mengalokasikan buffer lebih besar dari `maxBytes`. Kalau ada karakter di luar alfabet, atau panjang sisa tidak sah (sisa 1 karakter mustahil di base64), atau bit sisa yang seharusnya nol tidak nol, panggil `fail('malformed_payload')`. Keduanya lewat `DecodeFailure`, bukan lemparan `Error` ke pemanggil publik.
     - Semua konstanta tabel lookup `readonly`/`as const`. Tanpa `Math.random`, `crypto`, `Date`, timer, DOM, atau Web Audio.
     - _Requirements: 7.2, 8.1, 8.2, 8.3_
 
-  - [ ] 2.2 Tulis tes unit `tests/core/share/base64url.test.ts`
+  - [x] 2.2 Tulis tes unit `tests/core/share/base64url.test.ts`
     - Impor dari `src/core/share/base64url`. Cek vektor dikenal dan sisa byte: array kosong → `''`; 1 byte → 2 karakter; 2 byte → 3 karakter; 3 byte → 4 karakter, lalu didekode balik Deep_Equal.
     - Cek `base64urlToBytes` menolak (lewat `DecodeFailure`, ditangkap dengan `expect(() => ...).toThrow()` atau cek `instanceof DecodeFailure`) untuk: karakter di luar alfabet (`'+'`, `'/'`, `'='`, spasi, non-ASCII), panjang sisa 1 karakter, dan bit sisa bukan-nol.
     - Cek `base64urlToBytes(text, maxBytes)` dengan `maxBytes` lebih kecil dari perkiraan byte memicu `DecodeFailure('too_large')`.
     - _Requirements: 8.1, 8.2, 8.3_
 
-  - [ ] 2.3 Tulis property test Property 6 di `tests/core/share/base64url.prop.test.ts`
+  - [x] 2.3 Tulis property test Property 6 di `tests/core/share/base64url.prop.test.ts`
     - **Property 6: Round trip base64url dan alfabet**
     - **Validates: Requirements 8.1, 8.3**
     - Untuk semua `b` dari `fc.uint8Array()`, cek `base64urlToBytes(bytesToBase64url(b), b.length)` Deep_Equal `b`, dan `bytesToBase64url(b)` cocok `^[A-Za-z0-9_-]*$` tanpa `=`.
 
-  - [ ] 2.4 Tulis property test Property 7 di `tests/core/share/base64url.prop.test.ts`
+  - [x] 2.4 Tulis property test Property 7 di `tests/core/share/base64url.prop.test.ts`
     - **Property 7: base64url menolak karakter di luar alfabet tanpa melempar ke pemanggil publik**
     - **Validates: Requirements 8.2**
     - Bangkitkan string yang memuat paling sedikit satu karakter di luar alfabet base64url (sisipkan karakter seperti `'+'`, `'/'`, `'='`, atau spasi ke posisi acak). Cek `base64urlToBytes(text, SHARE_MAX_DECODED_BYTES)` gagal lewat `DecodeFailure('malformed_payload')`, bukan mengembalikan byte.
 
-- [ ] 3. Varint unsigned base-128
-  - [ ] 3.1 Implementasikan `src/core/share/varint.ts`
+- [x] 3. Varint unsigned base-128
+  - [x] 3.1 Implementasikan `src/core/share/varint.ts`
     - Tulis `encodeVarint(value: number): number[]` dan `decodeVarint(bytes: Uint8Array, offset: number, max: number): { readonly value: number; readonly nextOffset: number }` sesuai design.md. Impor `fail` dari `./failure`.
     - `encodeVarint` memakai `Math.floor(v / 128)` dan `v % 128` (bukan bitwise) karena nilai bisa sampai `2^53 − 1`. Little-endian per grup 7 bit, bit tertinggi tiap byte penanda lanjut.
     - `decodeVarint` mengakumulasi `value += group * multiplier` dengan `multiplier *= 128` (aritmetika, bukan bitwise), paling banyak 8 byte; byte ke-9 yang masih berpenanda lanjut → `fail('malformed_payload')`. Menolak bentuk over-long (varint ≥ 2 byte yang byte terakhirnya `0x00`) → `fail('malformed_payload')`. Menolak `value > max` → `fail('malformed_payload')`. Menolak baca di luar `bytes` → `fail('malformed_payload')`.
     - Tanpa operator bitwise di `varint.ts`. Semua variabel tingkat modul `const`.
     - _Requirements: 4.2, 5.6_
 
-  - [ ] 3.2 Tulis tes unit `tests/core/share/varint.test.ts`
+  - [x] 3.2 Tulis tes unit `tests/core/share/varint.test.ts`
     - Impor dari `src/core/share/varint`. Cek round trip untuk `0`, `127`, `128`, `16_383`, `16_384`, `2 ** 32 - 1`, dan `Number.MAX_SAFE_INTEGER` (`2 ** 53 - 1`): `decodeVarint(Uint8Array.from(encodeVarint(n)), 0, Number.MAX_SAFE_INTEGER).value === n`, dan `nextOffset` sama dengan panjang byte.
     - Cek `encodeVarint(Number.MAX_SAFE_INTEGER)` memakai 8 byte, dan nilai kecil 1 byte.
     - Cek penolakan (lewat `DecodeFailure`): bentuk over-long (mis. `[0x81, 0x00]`), byte ke-9 masih berpenanda lanjut, `value > max`, dan `offset` yang membuat baca di luar `bytes`.
     - _Requirements: 4.2, 5.6_
 
-  - [ ] 3.3 Tulis property test Property 14 di `tests/core/share/varint.prop.test.ts`
+  - [x] 3.3 Tulis property test Property 14 di `tests/core/share/varint.prop.test.ts`
     - **Property 14: Round trip dan kanonik varint**
     - **Validates: Requirements 4.2, 9.5**
     - Untuk semua bilangan bulat `n` dengan `0 ≤ n ≤ Number.MAX_SAFE_INTEGER` (`fc.integer`/`fc.nat` dengan `max: Number.MAX_SAFE_INTEGER`), cek `decodeVarint(Uint8Array.from(encodeVarint(n)), 0, Number.MAX_SAFE_INTEGER).value === n`, bentuk tulisnya ≤ 8 byte, dan `decodeVarint` menolak bentuk over-long (byte `0x00` tambahan di akhir) serta nilai yang melebihi `max`.
 
-- [ ] 4. Byte writer dan byte reader berbatas
-  - [ ] 4.1 Implementasikan `src/core/share/byteWriter.ts`
+- [x] 4. Byte writer dan byte reader berbatas
+  - [x] 4.1 Implementasikan `src/core/share/byteWriter.ts`
     - Tulis kelas `ByteWriter` dengan `byte(value: number): void` (0..255), `varint(value: number): void` (memakai `encodeVarint`), dan `toBytes(): Uint8Array`. Tampung `number[]` yang tumbuh lalu padatkan ke `Uint8Array`. Impor `encodeVarint` dari `./varint`.
     - _Requirements: 2.1_
 
-  - [ ] 4.2 Tulis tes unit `tests/core/share/byteWriter.test.ts`
+  - [x] 4.2 Tulis tes unit `tests/core/share/byteWriter.test.ts`
     - Impor dari `src/core/share/byteWriter`. Cek `byte` menambah satu byte, `varint` menambah byte sesuai `encodeVarint`, dan `toBytes()` mengembalikan `Uint8Array` dengan isi dan panjang yang benar, termasuk writer kosong → `Uint8Array` panjang 0.
     - _Requirements: 2.1_
 
-  - [ ] 4.3 Implementasikan `src/core/share/byteReader.ts`
+  - [x] 4.3 Implementasikan `src/core/share/byteReader.ts`
     - Tulis kelas `ByteReader` dengan `constructor(bytes: Uint8Array)`, `byte(): number` (0..255; posisi di luar batas → `fail('malformed_payload')`), `varint(max: number): number` (memakai `decodeVarint`, majukan posisi ke `nextOffset`), dan `atEnd(): boolean`. Impor `decodeVarint` dari `./varint` dan `fail` dari `./failure`.
     - Setiap baca memeriksa posisi terhadap panjang buffer sehingga tidak pernah membaca di luar array.
     - _Requirements: 5.6, 6.2, 7.2, 7.4_
 
-  - [ ] 4.4 Tulis tes unit `tests/core/share/byteReader.test.ts`
+  - [x] 4.4 Tulis tes unit `tests/core/share/byteReader.test.ts`
     - Impor dari `src/core/share/byteReader`. Cek `byte` dan `varint` membaca berurutan dengan nilai benar; `atEnd()` `false` sebelum byte terakhir terbaca dan `true` sesudahnya.
     - Cek baca melewati akhir buffer (`byte()` saat `atEnd()`, atau `varint()` pada buffer terpotong) memicu `DecodeFailure('malformed_payload')`, bukan membaca di luar array atau melempar `RangeError` bawaan.
     - _Requirements: 5.6, 6.2, 7.4_
 
-- [ ] 5. Checkpoint: modul daun
+- [x] 5. Checkpoint: modul daun
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 9.1, 9.2, 9.3_
 

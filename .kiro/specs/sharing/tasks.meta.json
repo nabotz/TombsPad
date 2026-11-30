@@ -1,0 +1,226 @@
+{
+  "pbtResults": {
+    "2.3 Tulis property test Property 6 di `tests/core/share/base64url.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796026804256
+    },
+    "3.3 Tulis property test Property 14 di `tests/core/share/varint.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796026805854
+    },
+    "2.4 Tulis property test Property 7 di `tests/core/share/base64url.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796026805268
+    }
+  },
+  "executionHistory": {
+    "1.1 Buat `types.ts`, `limits.ts`, `failure.ts`, dan `index.ts` awal di `src/core/share/`, lalu hapus `.gitkeep`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796023455294
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024131536
+      }
+    ],
+    "1.2 Tulis tes unit `tests/core/share/limits.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024139165
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024547847
+      }
+    ],
+    "1.3 Tulis pengecekan tipe dan ekspor awal di `tests/core/share/index.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024139923
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024548832
+      }
+    ],
+    "2.1 Implementasikan `src/core/share/base64url.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024140922
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024549834
+      }
+    ],
+    "3.1 Implementasikan `src/core/share/varint.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024141374
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024550238
+      }
+    ],
+    "1. Tipe hasil, batas, pembawa kegagalan, dan pintu masuk awal `index.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024548867
+      }
+    ],
+    "2.2 Tulis tes unit `tests/core/share/base64url.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562089
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024943692
+      }
+    ],
+    "2.3 Tulis property test Property 6 di `tests/core/share/base64url.prop.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562155
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024944668
+      }
+    ],
+    "3.2 Tulis tes unit `tests/core/share/varint.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562421
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024946183
+      }
+    ],
+    "3.3 Tulis property test Property 14 di `tests/core/share/varint.prop.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562908
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024947162
+      }
+    ],
+    "4.1 Implementasikan `src/core/share/byteWriter.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024563590
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024947929
+      }
+    ],
+    "3. Varint unsigned base-128": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024947212
+      }
+    ],
+    "4.3 Implementasikan `src/core/share/byteReader.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024966670
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025463510
+      }
+    ],
+    "2.4 Tulis property test Property 7 di `tests/core/share/base64url.prop.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024967668
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025464555
+      }
+    ],
+    "4.2 Tulis tes unit `tests/core/share/byteWriter.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024968316
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025465242
+      }
+    ],
+    "2. base64url byte ⇄ string": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025464598
+      }
+    ],
+    "4.4 Tulis tes unit `tests/core/share/byteReader.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025473809
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025490185
+      }
+    ],
+    "4. Byte writer dan byte reader berbatas": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025490229
+      }
+    ],
+    "5. Checkpoint: modul daun": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025623737
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796026978521
+      }
+    ]
+  }
+}
