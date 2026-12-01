@@ -1,32 +1,30 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { colorToNote, midiToHz, setScale, SCALES } from '../../src/core/scale';
+import { colorToNote, midiToHz, SCALE_IDS } from '../../src/core/scale';
 
 describe('ScaleSystem property tests', () => {
   it('colorToNote returns non-null integer in [21,108] for every scale', () => {
-    const scaleIds = Object.keys(SCALES) as Array<keyof typeof SCALES>;
-    for (const id of scaleIds) {
-      setScale(id);
+    for (const id of SCALE_IDS) {
       fc.assert(fc.property(fc.integer({ min: 0, max: 7 }), (i) => {
-        const note = colorToNote(i);
+        const note = colorToNote(id, i);
         return note !== null && Number.isInteger(note) && note >= 21 && note <= 108;
       }));
     }
   });
 
   it('colorToNote is deterministic', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 7 }), (i) => {
-      return colorToNote(i) === colorToNote(i);
-    }));
+    for (const id of SCALE_IDS) {
+      fc.assert(fc.property(fc.integer({ min: 0, max: 7 }), (i) => {
+        return colorToNote(id, i) === colorToNote(id, i);
+      }));
+    }
   });
 
   it('colorToNote is monotonically non-decreasing', () => {
-    const scaleIds = Object.keys(SCALES) as Array<keyof typeof SCALES>;
-    for (const id of scaleIds) {
-      setScale(id);
+    for (const id of SCALE_IDS) {
       fc.assert(fc.property(fc.integer({ min: 0, max: 6 }), (i) => {
-        const a = colorToNote(i);
-        const b = colorToNote(i + 1);
+        const a = colorToNote(id, i);
+        const b = colorToNote(id, i + 1);
         return a !== null && b !== null && a <= b;
       }));
     }
@@ -35,7 +33,7 @@ describe('ScaleSystem property tests', () => {
   it('colorToNote returns null for out-of-range input', () => {
     fc.assert(fc.property(
       fc.oneof(fc.integer({ max: -1 }), fc.integer({ min: 8 })),
-      (i) => colorToNote(i) === null
+      (i) => colorToNote('pentatonic_minor', i) === null
     ));
   });
 

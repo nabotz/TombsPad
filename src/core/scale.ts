@@ -1,12 +1,14 @@
 // scale.ts — color → MIDI note mapping for TombsPad
-// Scales are stored as data so the user can pick between them.
+// Pure functions only — no module-level state.
 
 export type ScaleId = 'pentatonic_minor' | 'harmonic_minor' | 'phrygian';
+
+export const SCALE_IDS: readonly ScaleId[] = ['pentatonic_minor', 'harmonic_minor', 'phrygian'] as const;
 
 export interface ScaleDef {
   id: ScaleId;
   name: string;
-  notes: number[]; // 8 MIDI note numbers, one per color index
+  notes: readonly number[];
 }
 
 export const SCALES: Record<ScaleId, ScaleDef> = {
@@ -27,23 +29,9 @@ export const SCALES: Record<ScaleId, ScaleDef> = {
   },
 };
 
-let activeScaleId: ScaleId = 'pentatonic_minor';
-
-export function setScale(id: ScaleId): void {
-  activeScaleId = id;
-}
-
-export function getActiveScale(): ScaleDef {
-  return SCALES[activeScaleId];
-}
-
-export function colorToNote(colorIndex: number): number | null {
+export function colorToNote(scaleId: ScaleId, colorIndex: number): number | null {
   if (!Number.isInteger(colorIndex) || colorIndex < 0 || colorIndex > 7) return null;
-  return SCALES[activeScaleId].notes[colorIndex] ?? null;
-}
-
-export function getScaleName(): string {
-  return SCALES[activeScaleId].name;
+  return SCALES[scaleId].notes[colorIndex] ?? null;
 }
 
 export function midiToHz(midiNote: number): number {

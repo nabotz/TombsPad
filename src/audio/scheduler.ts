@@ -1,10 +1,10 @@
 /**
- * Scheduler.ts
+ * scheduler.ts
  * Calls step() once per beat using the AudioContext clock.
  * step() is injected by main.ts once core-model is ready.
  * For now uses a stub that returns no notes.
  */
-import { getAudioContext, triggerNote } from '../audio/AudioEngine';
+import { getAudioContext, triggerNote } from './AudioEngine';
 import { getCellColor } from '../render/scene/Canvas';
 
 export interface GameState {
@@ -49,13 +49,6 @@ setInterval(() => {
     }
   }
 }, 16);
-
-export function onCreatureStep(cellId: string): void {
-  if (muteMap.get(cellId) === true) return;
-  const currentTime = getAudioContext()?.currentTime ?? 0;
-  const scheduledTime = nextBeatTime(currentTime, bpm, lastBeatTime);
-  void triggerNote(cellId, scheduledTime, getCellColor);
-}
 
 export function setBPM(value: number): void { bpm = Math.min(300, Math.max(20, value)); }
 export function getBPM(): number { return bpm; }

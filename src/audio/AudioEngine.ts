@@ -85,7 +85,7 @@ export async function triggerNote(
   // No sound and no error for null-color cells
   if (colorIndex === null || colorIndex === undefined) return;
 
-  const midiNote = colorToNote(colorIndex);
+  const midiNote = colorToNote('pentatonic_minor', colorIndex);
   if (midiNote === null) return;
 
   const hz = midiToHz(midiNote);
