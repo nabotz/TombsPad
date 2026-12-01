@@ -1,4 +1,4 @@
-# Design Document: Critters
+﻿# Design Document: Critters
 
 ## Overview
 
@@ -10,7 +10,7 @@ Critters move across the painted grid on each beat, triggering musical notes whe
 
 ```
 src/core/critters/
-  movement.ts           # Pure movement logic
+  move.ts           # Pure movement logic
   placement.ts          # Critter add/remove logic
   types.ts              # TEMP types until Part C delivers model
   
@@ -32,62 +32,47 @@ tests/core/critters/
 
 ## Components and Interfaces
 
-### 1. Core Movement System (`src/core/critters/movement.ts`)
+### 1. Core Movement System (`src/core/critters/move.ts`)
 
 **Responsibility**: Pure, deterministic critter movement logic.
 
 **Public API**:
 ```typescript
-export function moveCritters(state: GameState): MovementResult
-export function getNextPosition(critter: Critter, gridSize: { width: number; height: number }): 
-  { position: Position; direction: Direction; hitBoundary: boolean }
-export function handleBoundaryCollision(position: Position, direction: Direction, gridSize: { width: number; height: number }): Direction
+export function moveCritter(critter: Critter, grid: Grid): CritterMove
 ```
 
-**Algorithm: moveCritters()**
+**Algorithm: moveCritter()**
 ```
-function moveCritters(state):
-  nextCritters = []
-  noteEvents = []
+function moveCritter(critter, grid):
+  # Calculate next position based on current direction
+  nextPos = getNextPosition(critter.position.x, critter.position.y, critter.direction)
   
-  for each critter in state.critters:
-    # Calculate next position based on direction
-    nextPos = calculateNextPosition(critter.position, critter.direction)
-    
-    # Check boundary collision
-    if nextPos is out of bounds:
-      # Reverse direction AND move one cell back in the same beat
-      newDirection = reverseDirection(critter.direction)
-      nextPos = calculateNextPosition(critter.position, newDirection)
-      
-      # Special case: 1-cell grid dimension - stay in place
-      if nextPos is still out of bounds:
-        nextPos = critter.position
-    else:
-      newDirection = critter.direction
-    
-    # Create updated critter
-    updatedCritter = {
-      ...critter,
+  # Check if next position is out of bounds
+  outOfBounds = (nextPos.x < 0 OR nextPos.x >= grid.width OR 
+                 nextPos.y < 0 OR nextPos.y >= grid.height)
+  
+  if NOT outOfBounds:
+    # Move is valid, proceed normally
+    return {
       position: nextPos,
-      direction: newDirection
+      direction: critter.direction,
+      counters: critter.counters
     }
-    nextCritters.push(updatedCritter)
-    
-    # Generate note event if cell is painted (colorIndex 0-7, not null)
-    cell = cellAt(state.grid, nextPos.x, nextPos.y)
-    if cell is not null AND cell.colorIndex is not null:
-      noteEvents.push({
-        critterId: critter.id,
-        critterType: critter.type,
-        x: nextPos.x,
-        y: nextPos.y,
-        colorIndex: cell.colorIndex
-      })
+  
+  # Hit a boundary: reverse direction and move one cell back
+  reversedDir = reverseDirection(critter.direction)
+  bounceBackPos = getNextPosition(critter.position.x, critter.position.y, reversedDir)
+  
+  # On a 1-cell grid, stay in place (clamp to ensure we never go out of bounds)
+  finalPos = {
+    x: max(0, min(grid.width - 1, bounceBackPos.x)),
+    y: max(0, min(grid.height - 1, bounceBackPos.y))
+  }
   
   return {
-    nextState: { ...state, critters: nextCritters },
-    noteEvents  # In deterministic order (by critters array position)
+    position: finalPos,
+    direction: reversedDir,
+    counters: critter.counters
   }
 ```
 
@@ -499,11 +484,6 @@ export interface NoteEvent {
   colorIndex: number // 0-7 (never null; only painted cells emit note events)
 }
 
-export interface MovementResult {
-  nextState: GameState
-  noteEvents: NoteEvent[] // In deterministic order (by position in critters array)
-}
-
 export interface PlacementResult {
   state: GameState
   success: boolean
@@ -517,38 +497,34 @@ export interface PlacementResult {
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do.*
 
 ### Property 1: Grid Bounds Invariant
-*For any* valid game state and grid dimensions, after moveCritters(), all critter positions satisfy `0 ≤ x < grid.width` and `0 ≤ y < grid.height`.
+*For any* critter and grid, moveCritter() returns a position that satisfies `0 ≤ position.x < grid.width` and `0 ≤ position.y < grid.height`.
 **Validates: Requirements 1.5, 2.1**
 
 ### Property 2: Deterministic Movement
-*For any* valid game state S, calling moveCritters(S) multiple times always produces identical next state and note events.
+*For any* critter and grid, calling moveCritter(critter, grid) multiple times always produces an identical CritterMove.
 **Validates: Requirements 1.3**
 
 ### Property 3: Boundary Direction Reversal and Bounce-Back
-*For any* critter at a grid boundary facing outward, after moveCritters(), the critter's direction is reversed AND the critter has moved one cell back in the same beat (never pauses at edge).
+*For any* critter at a grid boundary facing outward, moveCritter() returns a CritterMove with reversed direction and position moved one cell back in the same beat; on a 1-cell grid axis, the critter stays in place with reversed direction.
 **Validates: Requirements 2.1, 2.2, 2.3, 2.5**
 
-### Property 4: Note Event Generation
-*For any* game state where a critter moves onto a cell with painted colorIndex (0-7, not null), moveCritters() generates a note event with that critter's ID, type, position, and colorIndex.
-**Validates: Requirements 1.4, 1.5**
 
-### Property 5: Note Event Order Determinism
-*For any* game state with multiple critters on the same painted cell, moveCritters() generates note events in the same order as the critters appear in the critters array.
-**Validates: Requirements 1.6**
 
-### Property 6: Placement Adds Critter with ID
+> **Note:** Note-event correctness is covered by core-model (Property 16).
+
+### Property 4: Placement Adds Critter with ID
 *For any* valid position within grid bounds, valid critter type, and valid direction, placeCritter() results in a critter at that position with specified type and direction, assigned a unique ID from state.nextCritterId counter.
 **Validates: Requirements 3.2, 3.3**
 
-### Property 7: Placement Allows Stacking
+### Property 5: Placement Allows Stacking
 *For any* game state with an existing critter at position P, placeCritter() at position P results in both critters at P (stacking is allowed).
 **Validates: Requirements 3.4**
 
-### Property 8: Removal Deletes First Critter
+### Property 6: Removal Deletes First Critter
 *For any* game state with one or more critters at position P, removeCritter(P) results in one fewer critter at P (removes the first critter at that position in the array).
 **Validates: Requirements 3.5**
 
-### Property 9: Invalid Input Rejection
+### Property 7: Invalid Input Rejection
 *For any* position outside grid bounds OR invalid direction string, placeCritter() returns success=false and leaves state unchanged.
 **Validates: Requirements 3.6, 3.7**
 
@@ -586,10 +562,10 @@ describe('Property 1: Grid Bounds Invariant', () => {
   it('Feature: critters, Property 1: all critters remain within bounds', () => {
     fc.assert(
       fc.property(arbGameState, (state) => {
-        const result = moveCritters(state)
-        for (const critter of result.nextState.critters) {
-          expect(critter.position.x).toBeGreaterThanOrEqual(0)
-          expect(critter.position.x).toBeLessThan(state.grid.width)
+        const result = step(state)
+        const position = result.position {
+          expect(position.x).toBeGreaterThanOrEqual(0)
+          expect(position.x).toBeLessThan(grid.width)
           // ... similar for y
         }
       }),
@@ -607,13 +583,13 @@ npm test -- --coverage       # With coverage
 
 ## 3-Day Implementation Roadmap
 
-**Day 1** (after Part C delivers model): Implement core logic (`movement.ts`, `placement.ts`) with unit and property tests. Replace temporary types with shared model.
+**Day 1** (after Part C delivers model): Implement core logic (`move.ts`, `placement.ts`) with unit and property tests. Replace temporary types with shared model.
 
-**Day 2**: Implement rendering (`CreatureRenderer`, creature models, particles in `src/render/creatures/`, lighting and bloom in `src/render/effects/`). Complete all property-based tests (8 properties). Verify tests pass.
+**Day 2**: Implement rendering (`CreatureRenderer`, creature models, particles in `src/render/creatures/`, lighting and bloom in `src/render/effects/`). Complete all property-based tests (7 properties). Verify tests pass.
 
 **Day 3**: Integration with Parts A/C, beat synchronization, visual QA for all 4 creatures, performance testing (30+ fps with 20+ critters), bug fixes, polish.
 
-**Definition of Done**: All 8 properties pass with 100 iterations, 4 creatures visible and distinguishable, movement synced with beats, boundary bouncing works, placement/removal via UI, particle effects, lighting, no console errors, 30+ fps with 20 critters.
+**Definition of Done**: All 7 properties pass with 100 iterations, 4 creatures visible and distinguishable, movement synced with beats, boundary bouncing works, placement/removal via UI, particle effects, lighting, no console errors, 30+ fps with 20 critters.
 
 ## Stretch Goals (Phase 2)
 

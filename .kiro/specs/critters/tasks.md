@@ -1,4 +1,4 @@
-# Implementation Plan: Critters
+﻿# Implementation Plan: Critters
 
 ## Overview
 
@@ -13,54 +13,48 @@ This implementation follows a vertical slice approach: build a minimal working s
 - [ ] 1. Create temporary types until Part C delivers shared model
   - Create `src/core/critters/types.ts` with temporary type definitions
   - Include clear `// TEMP: Replace with shared model from src/core/model/` comments
-  - Define: `CritterType`, `Direction`, `Position`, `Critter`, `Cell`, `Grid`, `GameState`, `NoteEvent`, `MovementResult`, `PlacementResult`
+  - Define: `CritterType`, `Direction`, `Position`, `Critter`, `Cell`, `Grid`, `GameState`, `CritterMove`, `MovementRule`, `PlacementResult`
   - **Cell colorIndex**: 0-7 for painted cells, null for empty (TEMP: Part C will finalize)
   - **Grid cells**: Flat array representation with `cellAt(grid, x, y)` helper function (index = y * width + x)
   - **Critter id**: Numeric ID assigned from state.nextCritterId counter (no randomness)
   - **GameState**: Include nextCritterId counter, scaleId string, tempo number
-  - **NoteEvent**: { critterId, critterType, x, y, colorIndex }, only emitted when colorIndex is not null
-  - **BLOCKER**: Wait for Part C to deliver shared model in `src/core/model/` on Day 1, then replace these types with imports from the shared model
+  - - **BLOCKER**: Wait for Part C to deliver shared model in `src/core/model/` on Day 1, then replace these types with imports from the shared model
   - _Requirements: 1.7, 5.6_
 
 - [ ] 2. Implement ghost-only movement logic with boundary handling
-  - Create `src/core/critters/movement.ts` with core movement functions
-  - Implement `moveCritters(state: GameState): MovementResult` for ghost type only
-  - Implement `getNextPosition(critter, gridSize)` to calculate next position
+  - Create `src/core/critters/move.ts` with core movement functions
+  - Implement `moveCritter(critter: Critter, grid: Grid): CritterMove` for ghost type only
   - Implement boundary handling: when critter would leave grid, reverse direction AND move one cell back in the same beat (never pause at edge)
   - Special case: on 1-cell grid dimension (width=1 or height=1), critter stays in place and reverses direction
   - Use only pure TypeScript (no Three.js, Web Audio, DOM, Math.random(), Date, setTimeout, setInterval)
-  - Generate note events when critter lands on painted cells (colorIndex 0-7, not null)
-  - Support critter stacking: multiple critters may occupy same cell, all emit notes in deterministic order (by critters array position)
+  - Return `CritterMove` with updated position, direction, and counters
   - Ensure deterministic behavior (same input always produces same output)
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5_
+  - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5_
 
 - [ ] 3. Write unit tests for ghost movement
   - Create `tests/core/critters/movement.test.ts`
   - Test forward movement in all four directions
   - Test boundary bounce: reverse direction AND move one cell back in same beat (never pause at edge)
   - Test 1-cell grid: critter stays in place and reverses direction
-  - Test critter stacking: multiple critters on same cell, all emit notes in deterministic order
-  - Test note event generation only on painted cells (colorIndex 0-7, not null)
-  - Test empty grid (colorIndex null everywhere): no note events
-  - Test note event fields: critterId, critterType, x, y, colorIndex
-  - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5_
+  - Test that returned CritterMove has correct position, direction, and counters fields
+  - _Requirements: 1.3, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5_
 
 - [ ] 4. Write property test for grid bounds invariant
   - Create `tests/core/critters/movement.prop.test.ts`
   - Install fast-check library if not present
-  - Create arbitrary generators for GameState (grid, critters)
+  - Create arbitrary generators for Critter and Grid
   - **Property 1: Grid Bounds Invariant**
   - **Validates: Requirements 1.5, 2.1**
-  - Property: For all valid game states, after moveCritters(), all critter positions satisfy 0 ≤ x < grid.width and 0 ≤ y < grid.height
-  - Run 100 iterations with random states
+  - Property: For all valid critters and grids, moveCritter() returns a position that satisfies 0 ≤ position.x < grid.width and 0 ≤ position.y < grid.height
+  - Run 100 iterations with random inputs
   - _Requirements: 6.2_
 
 - [ ] 5. Write property test for deterministic movement
   - Add to `tests/core/critters/movement.prop.test.ts`
   - **Property 2: Deterministic Movement**
   - **Validates: Requirements 1.3**
-  - Property: For all valid game states S, calling moveCritters(S) multiple times produces identical next state and note events
-  - Run 100 iterations with random states
+  - Property: For all valid critters and grids, calling moveCritter(critter, grid) multiple times always produces an identical CritterMove
+  - Run 100 iterations with random inputs
   - _Requirements: 6.3_
 
 - [ ] 6. Create ghost 3D model
@@ -205,39 +199,29 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Add to `tests/core/critters/movement.prop.test.ts`
   - **Property 3: Boundary Direction Reversal and Bounce-Back**
   - **Validates: Requirements 2.1, 2.2, 2.3, 2.5**
-  - Property: For all critters at a grid boundary facing outward, after moveCritters(), the critter's direction is reversed AND the critter has moved one cell back in the same beat
+  - Property: For all critters at a grid boundary facing outward, moveCritter() returns a CritterMove with reversed direction and position moved one cell back in the same beat; on a 1-cell grid axis, stays in place with reversed direction
   - Run 100 iterations with random boundary states
   - _Requirements: 6.2_
 
-- [ ]* 21. Write property test for note event generation
-  - Add to `tests/core/critters/movement.prop.test.ts`
-  - **Property 4: Note Event Generation**
-  - **Validates: Requirements 1.4, 1.5**
-  - Property: For all states where a critter moves onto a cell with painted colorIndex (0-7, not null), moveCritters() generates a note event with that critter's ID, type, position, and colorIndex
-  - Run 100 iterations with random colored grids
-  - _Requirements: 6.2_
 
-- [ ]* 22. Write property tests for placement logic
+- [ ]* 21. Write property tests for placement logic
   - Create `tests/core/critters/placement.prop.test.ts`
-  - **Property 5: Note Event Order Determinism**
-  - **Validates: Requirements 1.6**
-  - Property: For all states with multiple critters on the same painted cell, moveCritters() generates note events in the same order as the critters appear in the critters array
-  - **Property 6: Placement Adds Critter with ID**
+  - **Property 4: Placement Adds Critter with ID**
   - **Validates: Requirements 3.2, 3.3**
   - Property: For all valid positions, types, and directions, placeCritter() results in a critter at that position with specified properties and a unique ID from state.nextCritterId counter
-  - **Property 7: Placement Allows Stacking**
+  - **Property 5: Placement Allows Stacking**
   - **Validates: Requirements 3.4**
   - Property: For all states with existing critter at position P, placeCritter() at P results in both critters at P (stacking is allowed)
-  - **Property 8: Removal Deletes First Critter**
+  - **Property 6: Removal Deletes First Critter**
   - **Validates: Requirements 3.5**
   - Property: For all states with one or more critters at position P, removeCritter(P) results in one fewer critter at P (removes the first critter at that position in the array)
-  - **Property 9: Invalid Input Rejection**
+  - **Property 7: Invalid Input Rejection**
   - **Validates: Requirements 3.6, 3.7**
   - Property: For all invalid positions or directions, placeCritter() returns success=false and state unchanged
   - Run 100 iterations per property
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
 
-- [ ]* 23. Implement special Halloween cells (Stretch Goal)
+- [ ]* 22. Implement special Halloween cells (Stretch Goal)
   - Add special cell types to game state: 'tombstone', 'web', 'candle', 'portal'
   - Update movement logic to handle tombstone (stop movement)
   - Update movement logic to handle spider web (move every other beat using counter)
@@ -249,7 +233,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Write unit tests for each special cell behavior
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
 
-- [ ]* 24. Implement unique critter behaviors (Stretch Goal)
+- [ ]* 23. Implement unique critter behaviors (Stretch Goal)
   - Update movement logic for ghost: wrap to opposite edge instead of bounce
   - Update movement logic for bat: zigzag pattern (forward, sideways-left, forward, sideways-right) using counter
   - Update movement logic for spider: leave web trail on visited cells
@@ -259,7 +243,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Write unit tests for each unique behavior
   - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [ ]* 25. Write property tests for unique behaviors (Stretch Goal)
+- [ ]* 24. Write property tests for unique behaviors (Stretch Goal)
   - Create `tests/core/critters/unique-behaviors.prop.test.ts`
   - Property: Ghost wrap maintains grid bounds
   - Property: Bat zigzag pattern is deterministic (same counter produces same moves)
@@ -267,7 +251,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Run 100 iterations per property
   - _Requirements: 9.5, 6.6_
 
-- [ ] 26. Final checkpoint and polish
+- [ ] 25. Final checkpoint and polish
   - Run full test suite (unit tests + property tests if implemented)
   - Verify required property tests pass: grid bounds invariant and determinism (100 iterations each)
   - Verify optional property tests pass if implemented
@@ -307,10 +291,10 @@ This implementation follows a vertical slice approach: build a minimal working s
     { "id": 10, "tasks": ["14", "15", "16"] },
     { "id": 11, "tasks": ["17", "18"] },
     { "id": 12, "tasks": ["19"] },
-    { "id": 13, "tasks": ["20", "21", "22"] },
-    { "id": 14, "tasks": ["23", "24"] },
-    { "id": 15, "tasks": ["25"] },
-    { "id": 16, "tasks": ["26"] }
+    { "id": 13, "tasks": ["20", "21"] },
+    { "id": 14, "tasks": ["22", "23"] },
+    { "id": 15, "tasks": ["24"] },
+    { "id": 16, "tasks": ["25"] }
   ]
 }
 ```

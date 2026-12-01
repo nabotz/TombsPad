@@ -35,7 +35,7 @@ only .kiro/specs/critters/design.md.**Note:** This spec covers movement rules, c
 #### Acceptance Criteria
 
 1. WHEN a critter moves, THE moveCritter function SHALL calculate the critter's next position exactly one cell in its current direction
-2. THE moveCritter function SHALL be implemented as a pure MovementRule: `(critter: Critter, grid: Grid) => CritterMove` in `src/core/critters/movement.ts` with no Three.js, Web Audio, DOM, Math.random(), Date, setTimeout, or setInterval
+2. THE moveCritter function SHALL be implemented as a pure MovementRule: `(critter: Critter, grid: Grid) => CritterMove` in `src/core/critters/move.ts` with no Three.js, Web Audio, DOM, Math.random(), Date, setTimeout, or setInterval
 3. FOR ALL valid critter and grid inputs, calling moveCritter with identical parameters SHALL produce identical CritterMove output (deterministic behavior at movement rule level)
 4. THE moveCritter function SHALL return a CritterMove object containing the next position, direction, and optional counters (for stretch goal behaviors)
 5. THE moveCritter function SHALL ensure the returned position is within grid bounds at all times
