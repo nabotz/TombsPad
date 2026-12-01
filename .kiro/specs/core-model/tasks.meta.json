@@ -1022,6 +1022,18 @@
         "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
         "timestamp": 1796140962565
       }
+    ],
+    "16. Checkpoint: `withCell` dan batas kepemilikan": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796140977832
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796141139935
+      }
     ]
   }
 }

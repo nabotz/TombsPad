@@ -397,7 +397,7 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - Tambahkan pemeriksaan bahwa `isValidCell` tidak di-re-export dari `index.ts`, meniru pemeriksaan `isStrictInteger`: `typeof validateModule.isValidCell === 'function'`, tetapi `'isValidCell'` tidak ada di `Object.keys(indexModule)`.
     - _Requirements: 13.1_
 
-- [ ] 16. Checkpoint: `withCell` dan batas kepemilikan
+- [x] 16. Checkpoint: `withCell` dan batas kepemilikan
   - Jalankan `npm test`, lalu `npm run lint` dan `npm run build` sampai ketiganya lolos dengan exit code 0. Pastikan `grid.prop.test.ts`, `grid.test.ts`, dan `index.test.ts` tidak punya tes yang skipped atau todo.
   - Pastikan `git diff --name-only feature/core-model...HEAD` hanya menampilkan path di `src/core/model/`, `tests/core/model/`, dan `.kiro/specs/core-model/`. Kalau ada perubahan di luar path itu, jangan buat perubahannya; catat di bagian "Needs from other parts" pada design.md.
   - Ensure all tests pass, ask the user if questions arise.
