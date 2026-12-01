@@ -355,17 +355,67 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
   - Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 10.4, 10.5, 10.7, 12.1, 12.2, 12.3, 12.6, 12.7, 12.8, 12.9_
 
+- [x] 15. Helper `withCell`
+  - [x] 15.1 Ekspor `isValidCell` dari `validate.ts` dan pakai di `isValidState` tanpa ubah perilaku
+    - Tambahkan kata kunci `export` pada helper internal `isValidCell(value, width, height)` di `src/core/model/validate.ts`. Biarkan `isValidState`/`isValidGrid` tetap memakainya; perilaku validator tidak berubah, jadi semua tes validator yang ada (`tests/core/model/validate.test.ts` dan `validate.prop.test.ts`) tetap lolos.
+    - Jangan re-export `isValidCell` dari `index.ts`; helper ini tetap internal, seperti `isStrictInteger`.
+    - _Requirements: 13.7_
+
+  - [x] 15.2 Implementasikan `withCell` di `grid.ts` dan re-export dari `index.ts`
+    - Tulis `withCell(grid, x, y, cell): Grid` sesuai design.md. Cek `isInBounds(grid, x, y)` lebih dulu; kalau gagal, lempar `RangeError` yang menyebut `x`, `y`, dan ukuran grid, dengan gaya pesan `createInitialState`/`allocateCritterId` dan tanpa mengubah objek argumen menjadi string. `-0` lolos sebagai 0.
+    - Lalu cek `isValidCell(cell, grid.width, grid.height)` (impor dari `./validate`); kalau gagal, lempar `RangeError` tanpa mengembalikan Grid.
+    - Bangun `cells` baru dari `grid.cells.slice()`, lalu ganti indeks `y * grid.width + x` dengan salinan segar `cell`: salin `colorIndex`; sertakan `special` dan `portalPair` hanya kalau ada pada `cell`; salin `portalPair` sebagai objek `{ x, y }` baru supaya tidak ada aliasing. Kembalikan `{ width, height, cells }` baru. Jangan ubah `grid` maupun `cell`.
+    - Re-export `withCell` dari `src/core/model/index.ts`.
+    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.10_
+
+  - [x] 15.3 Tulis tes unit `withCell` di `tests/core/model/grid.test.ts`
+    - Susun Grid kecil (misalnya 3×2). Cek penggantian satu cell: `width`/`height` sama, `cells` array baru, cell target Deep_Equal dengan argumen tetapi bukan objek yang sama (`===`), `portalPair` (bila ada) objek baru, field opsional yang absen tidak muncul, dan setiap cell lain identik `===` dengan masukan.
+    - Cek `-0` sebagai koordinat tidak melempar dan menulis di (0, y) atau (x, 0).
+    - Cek `RangeError` untuk koordinat di luar grid (negatif, `≥ width`/`≥ height`, pecahan, `NaN`, `Infinity`) dan untuk cell tak valid (`colorIndex` 8/−1/pecahan, `special` `'Portal'`, `portalPair` tanpa `special: 'portal'` atau di luar grid, kunci asing, field opsional bernilai `undefined`). Cek `grid` dan `cell` tetap Deep_Equal dengan salinannya pada panggilan yang melempar.
+    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7_
+
+  - [x] 15.4 Tulis property test Property 28 di `tests/core/model/grid.prop.test.ts`
+    - **Property 28: withCell menjaga State tetap valid dan hanya mengubah satu cell**
+    - **Validates: Requirements 13.2, 13.3, 13.4, 13.8, 13.10**
+    - Bangkitkan `s` dari `stateArb()`, `(x, y)` dari `positionArb(s.grid)`, dan `c` dari `cellArb(s.grid.width, s.grid.height)`. Cek `isValidState({ ...s, grid: g })`, `cellAt(g, x, y)` Deep_Equal `c` tetapi bukan objek yang sama, dan setiap cell lain identik `===`.
+
+  - [x] 15.5 Tulis property test Property 29 di `tests/core/model/grid.prop.test.ts`
+    - **Property 29: withCell round-trip undo**
+    - **Validates: Requirements 13.9**
+    - Simpan `old = cellAt(s.grid, x, y)`, lalu cek `withCell(withCell(s.grid, x, y, c), x, y, old)` Deep_Equal dengan `s.grid`.
+
+  - [x] 15.6 Tulis property test Property 30 di `tests/core/model/grid.prop.test.ts` dan perluas Property 19 ke `withCell`
+    - **Property 30: Masukan withCell yang tidak valid melempar RangeError tanpa mengubah masukan**
+    - **Validates: Requirements 13.5, 13.6, 13.7**
+    - Bangkitkan koordinat di luar grid dan cell tak valid; cek `RangeError` dan masukan (`grid`, `cell`) tetap Deep_Equal dengan `structuredClone`-nya; cek koordinat In_Bounds ber-`-0` tidak melempar.
+    - **Property 19: Semua fungsi inti tidak mengubah argumennya (tambahan `withCell`)**
+    - **Validates: Requirements 13.5, 10.3**
+    - Perluas Property 19 (bagian grid) yang sudah ada agar juga memanggil `withCell(grid, x, y, cell)` dengan argumen valid dan memastikan `grid` serta `cell` tetap Deep_Equal dengan salinannya, termasuk pada grid yang dibekukan rekursif.
+
+  - [x] 15.7 Perbarui daftar ekspor terkunci di `tests/core/model/index.test.ts`
+    - Tambahkan `withCell` ke daftar `FUNCTION_EXPORTS` dari `gridModule` (menjadi `['cellAt', 'isInBounds', 'withCell']`), sehingga tes "exports exactly the listed runtime names" mengharapkan `withCell` dan memastikannya identik `===` dengan ekspor `grid.ts`.
+    - Tambahkan pemeriksaan bahwa `isValidCell` tidak di-re-export dari `index.ts`, meniru pemeriksaan `isStrictInteger`: `typeof validateModule.isValidCell === 'function'`, tetapi `'isValidCell'` tidak ada di `Object.keys(indexModule)`.
+    - _Requirements: 13.1_
+
+- [ ] 16. Checkpoint: `withCell` dan batas kepemilikan
+  - Jalankan `npm test`, lalu `npm run lint` dan `npm run build` sampai ketiganya lolos dengan exit code 0. Pastikan `grid.prop.test.ts`, `grid.test.ts`, dan `index.test.ts` tidak punya tes yang skipped atau todo.
+  - Pastikan `git diff --name-only feature/core-model...HEAD` hanya menampilkan path di `src/core/model/`, `tests/core/model/`, dan `.kiro/specs/core-model/`. Kalau ada perubahan di luar path itu, jangan buat perubahannya; catat di bagian "Needs from other parts" pada design.md.
+  - Ensure all tests pass, ask the user if questions arise.
+  - _Requirements: 10.4, 10.5, 12.8, 13.1_
+
 ## Notes
 
 - Semua task wajib dan tidak ada yang ditandai opsional. Requirement 12 kriteria 7 mewajibkan property test untuk setiap kriteria FOR ALL, dan kriteria 6 mewajibkan `npm test` tanpa tes skipped atau todo.
 - Setiap property test memakai fast-check dengan minimal `numRuns: 100`, dan nama tesnya memuat tag `Feature: core-model, Property {n}: {judul}` sesuai design.md.
-- Property 19 diuji terpisah di setiap file `*.prop.test.ts` untuk fungsi yang diuji di file itu (task 5.4, 5.6, 7.5, 8.8, 9.5, dan 10.8).
+- Property 19 diuji terpisah di setiap file `*.prop.test.ts` untuk fungsi yang diuji di file itu (task 5.4, 5.6, 7.5, 8.8, 9.5, 10.8, dan 15.6 untuk `withCell`).
 - Tes mengimpor fungsi Core_Model dari `src/core/model/index.ts`, sehingga re-export ikut teruji, dan mengambil data uji dari `tests/core/model/arbitraries.ts`. Salinan dalam untuk pengecekan "tidak mengubah argumen" memakai `structuredClone` atau `JSON.parse(JSON.stringify(...))`.
 - `isStrictInteger` ditempatkan di `validate.ts` dan diimpor `state.ts`. Ini menambah satu garis `state → validate` pada diagram ketergantungan di design.md, tanpa membuat siklus.
 - `types.test.ts` dan `index.test.ts` tidak ada di tabel tes design.md, tetapi mengikuti pola nama yang diizinkan Requirement 12 kriteria 2. Keduanya menjadi tempat pengecekan tipe (ditegakkan `tsc`) dan pemeriksaan sumber.
 - Requirement 10 kriteria 4 dan 5 sudah ditegakkan `eslint.config.js` untuk `src/core/**/*.ts`, jadi cukup diperiksa lewat `npm run lint` di checkpoint.
 - Untuk menjalankan satu file tes, pakai `npx vitest run tests/core/model/<nama>.test.ts`. Jangan memakai mode watch.
 - Penggantian `stubMovementRule` dengan aturan gerak B di `defaultStep.ts` baru dilakukan setelah modul B di-merge ke `main`, jadi tidak termasuk task di spec ini.
+- Task 15–16 (helper `withCell`, Requirement 13) adalah tambahan yang diminta A (`sendori`) di PR #7, dikerjakan sebagai PR kecil terpisah di atas branch `feature/core-model`. Task ini hanya menyentuh `src/core/model/grid.ts`, `src/core/model/validate.ts`, `src/core/model/index.ts`, `tests/core/model/grid.test.ts`, `tests/core/model/grid.prop.test.ts`, dan `tests/core/model/index.test.ts` — semuanya milik `nabotz` — jadi batas kepemilikan tetap terjaga. Pemakaian `withCell`/`cellAt` di `Canvas.ts` milik A dicatat di "Needs from other parts" #12 pada design.md, bukan task di sini.
+- Ekspor `isValidCell` dari `validate.ts` (task 15.1) hanya menambah kata kunci `export` tanpa mengubah perilaku, dan dipakai `grid.ts` untuk `withCell`. Ini menambah satu garis `grid → validate` pada diagram ketergantungan di design.md tanpa membuat siklus, karena `validate.ts` hanya mengimpor `constants.ts` dan `types.ts`. `isValidCell` tidak di-re-export dari `index.ts`, jadi API publik hanya bertambah `withCell`.
 
 ## Task Dependency Graph
 
@@ -394,7 +444,12 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     { "id": 19, "tasks": ["8.8", "10.7"] },
     { "id": 20, "tasks": ["10.8"] },
     { "id": 21, "tasks": ["10.9"] },
-    { "id": 22, "tasks": ["13.1"] }
+    { "id": 22, "tasks": ["13.1"] },
+    { "id": 23, "tasks": ["15.1"] },
+    { "id": 24, "tasks": ["15.2"] },
+    { "id": 25, "tasks": ["15.3", "15.4", "15.7"] },
+    { "id": 26, "tasks": ["15.5"] },
+    { "id": 27, "tasks": ["15.6"] }
   ]
 }
 ```
