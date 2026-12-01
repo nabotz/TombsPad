@@ -10,7 +10,7 @@ This implementation follows a vertical slice approach: build a minimal working s
 
 ## Tasks
 
-- [ ] 1. Create temporary types until Part C delivers shared model
+- [x] 1. Create temporary types until Part C delivers shared model
   - Create `src/core/critters/types.ts` with temporary type definitions
   - Include clear `// TEMP: Replace with shared model from src/core/model/` comments
   - Define: `CritterType`, `Direction`, `Position`, `Critter`, `Cell`, `Grid`, `GameState`, `CritterMove`, `MovementRule`, `PlacementResult`
@@ -21,7 +21,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - - **BLOCKER**: Wait for Part C to deliver shared model in `src/core/model/` on Day 1, then replace these types with imports from the shared model
   - _Requirements: 1.7, 5.6_
 
-- [ ] 2. Implement ghost-only movement logic with boundary handling
+- [x] 2. Implement ghost-only movement logic with boundary handling
   - Create `src/core/critters/move.ts` with core movement functions
   - Implement `moveCritter(critter: Critter, grid: Grid): CritterMove` for ghost type only
   - Implement boundary handling: when critter would leave grid, reverse direction AND move one cell back in the same beat (never pause at edge)
@@ -31,7 +31,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Ensure deterministic behavior (same input always produces same output)
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5_
 
-- [ ] 3. Write unit tests for ghost movement
+- [x] 3. Write unit tests for ghost movement
   - Create `tests/core/critters/movement.test.ts`
   - Test forward movement in all four directions
   - Test boundary bounce: reverse direction AND move one cell back in same beat (never pause at edge)
@@ -39,7 +39,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Test that returned CritterMove has correct position, direction, and counters fields
   - _Requirements: 1.3, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5_
 
-- [ ] 4. Write property test for grid bounds invariant
+- [x] 4. Write property test for grid bounds invariant
   - Create `tests/core/critters/movement.prop.test.ts`
   - Install fast-check library if not present
   - Create arbitrary generators for Critter and Grid
@@ -49,7 +49,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Run 100 iterations with random inputs
   - _Requirements: 6.2_
 
-- [ ] 5. Write property test for deterministic movement
+- [x] 5. Write property test for deterministic movement
   - Add to `tests/core/critters/movement.prop.test.ts`
   - **Property 2: Deterministic Movement**
   - **Validates: Requirements 1.3**
@@ -57,7 +57,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Run 100 iterations with random inputs
   - _Requirements: 6.3_
 
-- [ ] 6. Create ghost 3D model
+- [x] 6. Create ghost 3D model
   - Create `src/render/creatures/models/ghost.ts`
   - Implement `createGhost(): THREE.Group` using procedural geometry
   - Use SphereGeometry for body with transparent white material
@@ -66,7 +66,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Follow dark-warm color palette (white/gray ghost, dark eyes)
   - _Requirements: 4.1, 4.2, 4.3, 4.6_
 
-- [ ] 7. Implement basic CreatureRenderer for ghost only
+- [x] 7. Implement basic CreatureRenderer for ghost only
   - Create `src/render/creatures/CreatureRenderer.ts` with class structure
   - Implement constructor that accepts Three.js scene and grid size
   - Implement `update(state: GameState)` to sync meshes with state
@@ -77,7 +77,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Support ghost type only in this task
   - _Requirements: 4.4, 5.1, 5.2_
 
-- [ ] 8. Checkpoint - Vertical slice integration
+- [x] 8. Checkpoint - Vertical slice integration
   - Verify ghost appears on grid and moves per beat
   - Verify boundary bouncing works at all edges
   - Verify note events are generated on colored cells
