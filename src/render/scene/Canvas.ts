@@ -7,13 +7,26 @@
  */
 
 import * as THREE from 'three';
-import {
-  createCellState,
-  setCellColor,
-  getCellColorByIndex,
-  type CellState,
-  type ColorIndex,
-} from '../../core/cellState';
+
+// ---------------------------------------------------------------------------
+// Grid helpers (inline until src/core/model/ is merged from Part C — PR #7)
+// ---------------------------------------------------------------------------
+type ColorIndex = number | null;
+type CellState = ColorIndex[];
+
+function createCellState(): CellState {
+  return new Array(256).fill(null) as CellState;
+}
+
+function setCellColor(cells: CellState, index: number, colorOrNull: ColorIndex): CellState {
+  const next = cells.slice() as CellState;
+  next[index] = colorOrNull;
+  return next;
+}
+
+function getCellColorByIndex(cells: CellState, index: number): ColorIndex {
+  return cells[index] ?? null;
+}
 
 // ---------------------------------------------------------------------------
 // Constants
