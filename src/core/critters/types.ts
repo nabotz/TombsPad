@@ -1,6 +1,6 @@
 ﻿// TEMP: Replace with shared model from src/core/model/
-// These types are placeholders until Part C locks the core-model spec
-// Updated to reflect shared model decisions (numeric color indices, flat grid, critter IDs)
+// These types are placeholders until Part C's core-model spec merges
+// Aligned with core-model decisions (readonly state, MovementRule pattern, scaleId literals)
 
 /**
  * Type of Halloween creature
@@ -16,112 +16,123 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
  * Grid position coordinates
  */
 export interface Position {
-  x: number;
-  y: number;
+  readonly x: number;
+  readonly y: number;
 }
+
+/**
+ * Musical scale identifier
+ */
+export type ScaleId = 'pentatonic_minor' | 'harmonic_minor' | 'phrygian';
 
 /**
  * A single critter with its state
  */
 export interface Critter {
-  id: number; // Unique numeric ID assigned from state counter
-  type: CritterType;
-  position: Position;
-  direction: Direction;
+  readonly id: number;
+  readonly type: CritterType;
+  readonly position: Position;
+  readonly direction: Direction;
   /**
    * Optional counters for special behaviors (stretch goals)
-   * - slowBeatCounter: for spider web slow effect (skip every other beat)
-   * - zigzagStep: for bat zig-zag pattern
    */
-  counters?: {
-    slowBeatCounter?: number;
-    zigzagStep?: number;
+  readonly counters?: {
+    readonly slowBeatCounter?: number;
+    readonly zigzagStep?: number;
   };
 }
 
 /**
+ * Result of a movement rule: new position, direction, and optional counters
+ */
+export interface CritterMove {
+  readonly position: Position;
+  readonly direction: Direction;
+  readonly counters?: {
+    readonly slowBeatCounter?: number;
+    readonly zigzagStep?: number;
+  };
+}
+
+/**
+ * Movement rule function type
+ * Pure function: given a critter and grid, returns the next move
+ */
+export type MovementRule = (critter: Critter, grid: Grid) => CritterMove;
+
+/**
  * A single cell in the grid
- * TEMP: Color is numeric index 0-7 (not hex). Null means empty/unpainted.
- * This representation may change when Part C delivers the shared model.
+ * TEMP: Empty cell is null (not undefined)
  */
 export interface Cell {
-  colorIndex: number | null; // 0-7 = painted color index, null = empty/unpainted
-  /**
-   * Special cell properties (stretch goals)
-   */
-  special?: 'tombstone' | 'web' | 'candle' | 'portal';
+  readonly colorIndex: number | null; // 0-7 = painted, null = empty
+  readonly special?: 'tombstone' | 'web' | 'candle' | 'portal';
 }
 
 /**
- * The game grid
- * TEMP: Flat array representation with helper function
+ * The game grid with flat array
  */
 export interface Grid {
-  width: number; // default 16
-  height: number; // default 16
-  cells: Cell[]; // Flat array: index = y * width + x
+  readonly width: number;
+  readonly height: number;
+  readonly cells: ReadonlyArray<Cell>;
 }
 
 /**
- * TEMP helper: Access cell at (x, y) in flat array
- * Will be replaced by shared model's grid accessor
+ * TEMP helper: Access cell at (x, y) in flat grid
+ * Returns undefined for out-of-range, fractional, NaN, or Infinity coordinates
+ * Returns null for valid empty cells
  */
-export function cellAt(grid: Grid, x: number, y: number): Cell | null {
+export function cellAt(grid: Grid, x: number, y: number): Cell | undefined {
+  // Reject non-finite or fractional coordinates
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return undefined;
+  }
+  if (!Number.isInteger(x) || !Number.isInteger(y)) {
+    return undefined;
+  }
+  // Reject out-of-bounds
   if (x < 0 || x >= grid.width || y < 0 || y >= grid.height) {
-    return null;
+    return undefined;
   }
   return grid.cells[y * grid.width + x];
 }
 
 /**
- * TEMP helper: Set cell at (x, y) in flat array
- * Will be replaced by shared model's grid mutator
- */
-export function setCellAt(grid: Grid, x: number, y: number, cell: Cell): void {
-  if (x < 0 || x >= grid.width || y < 0 || y >= grid.height) {
-    return;
-  }
-  grid.cells[y * grid.width + x] = cell;
-}
-
-/**
- * Complete game state
+ * Complete game state (readonly)
  */
 export interface GameState {
-  grid: Grid;
-  critters: Critter[];
-  nextCritterId: number; // Counter for assigning unique critter IDs
-  scaleId: string; // Musical scale identifier (e.g., 'harmonic-minor', 'phrygian')
-  tempo: number; // Beats per minute
+  readonly version: number; // State format version
+  readonly seed: number; // RNG seed for deterministic behavior
+  readonly grid: Grid;
+  readonly critters: ReadonlyArray<Critter>;
+  readonly nextCritterId: number;
+  readonly scaleId: ScaleId;
+  readonly tempo: number;
 }
 
 /**
- * Event emitted when a critter triggers a note
- * Only emitted when the cell is painted (colorIndex !== null)
+ * TEMP: Allocate a new critter ID
+ * Returns { id, state } with incremented counter
+ * Will be replaced by core-model's allocator
  */
-export interface NoteEvent {
-  critterId: number;
-  critterType: CritterType;
-  x: number;
-  y: number;
-  colorIndex: number; // 0-7, never null (only painted cells emit events)
-}
-
-/**
- * Result of movement logic
- */
-export interface MovementResult {
-  nextState: GameState;
-  noteEvents: NoteEvent[]; // In deterministic order (by position in critters array)
+export function allocateCritterId(state: GameState): { id: number; state: GameState } {
+  return {
+    id: state.nextCritterId,
+    state: {
+      ...state,
+      nextCritterId: state.nextCritterId + 1,
+    },
+  };
 }
 
 /**
  * Result of placement logic
  */
 export interface PlacementResult {
-  success: boolean;
-  state: GameState;
-  critterId?: number; // ID of the placed critter
-  error?: string;
+  readonly success: boolean;
+  readonly state: GameState;
+  readonly critterId?: number;
+  readonly error?: string;
 }
 
