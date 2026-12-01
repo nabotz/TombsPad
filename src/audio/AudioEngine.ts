@@ -7,8 +7,8 @@
  * to comply with browser autoplay policy.
  *
  * Signal chain per note:
- *   OscillatorNode (sawtooth)
- *     → BiquadFilterNode (lowpass, 800 Hz, Q=2)
+ *   OscillatorNode (per-critter preset)
+ *     → BiquadFilterNode (lowpass, per-critter freq/Q)
  *       → GainNode (ADSR envelope)
  *         → ConvolverNode (programmatic reverb)
  *           → masterGain
@@ -17,6 +17,7 @@
 
 import { generateImpulseResponse } from './impulseResponse';
 import { colorToNote, midiToHz } from '../core/scale';
+import type { CritterType, ScaleId, ColorIndex } from '../core/model';
 
 // ---------------------------------------------------------------------------
 // Module-level state
@@ -58,72 +59,68 @@ function ensureContext(): void {
 /**
  * Synthesize a note for the given cell, scheduled at an optional future time.
  *
- * Derives the pitch via ScaleSystem, then builds and schedules an oscillator +
+ * Derives the pitch via the scale system, then builds and schedules an oscillator +
  * filter + ADSR envelope chain through the shared ConvolverNode.
  *
- * Returns immediately (no sound) if getCellColorFn is not provided, or if the
- * cell has no color (ColorIndex is null).
+ * Returns immediately (no sound) if the cell has no color (colorIndex is null).
  *
- * @param cellId          - "col,row" string identifying the cell
+ * @param note            - Cell coordinates, colorIndex, and critterType
+ * @param scaleId         - Which scale to use for pitch mapping
  * @param scheduledTime   - AudioContext time (seconds) to start the note; defaults to now
- * @param getCellColorFn  - Injected by the caller (Scheduler) to read the live grid state.
- *                          Keeps AudioEngine free of render/ imports.
  */
-export async function triggerNote(
-  cellId: string,
+export function triggerNote(
+  note: { x: number; y: number; colorIndex: ColorIndex; critterType: CritterType },
+  scaleId: ScaleId,
   scheduledTime?: number,
-  getCellColorFn?: (col: number, row: number) => number | null,
-): Promise<void> {
-  if (!getCellColorFn) return;
-
+): void {
   ensureContext();
   if (!ctx || !convolver) return;
-
-  const [col, row] = cellId.split(',').map(Number);
-  const colorIndex = getCellColorFn(col, row);
-
-  // No sound and no error for null-color cells
-  if (colorIndex === null || colorIndex === undefined) return;
-
-  const midiNote = colorToNote('pentatonic_minor', colorIndex);
+  const midiNote = colorToNote(scaleId, note.colorIndex);
   if (midiNote === null) return;
-
   const hz = midiToHz(midiNote);
 
-  // --- Build per-note signal chain ---
+  // Per-critter oscillator presets
+  type OscType = 'sine' | 'sawtooth' | 'square' | 'triangle';
+  const presets: Record<CritterType, { type: OscType; filterFreq: number; Q: number }> = {
+    ghost: { type: 'sine', filterFreq: 600, Q: 1 },
+    pumpkin: { type: 'sawtooth', filterFreq: 800, Q: 2 },
+    bat: { type: 'square', filterFreq: 1200, Q: 3 },
+    spider: { type: 'triangle', filterFreq: 400, Q: 1.5 },
+  };
+  const preset = presets[note.critterType];
 
   const osc = ctx.createOscillator();
-  osc.type = 'sawtooth';
+  osc.type = preset.type;
   osc.frequency.value = hz;
 
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = 800;
-  filter.Q.value = 2;
+  filter.frequency.value = preset.filterFreq;
+  filter.Q.value = preset.Q;
 
   const envGain = ctx.createGain();
-
-  // osc → filter → envGain → convolver (shared reverb)
   osc.connect(filter);
   filter.connect(envGain);
   envGain.connect(convolver);
 
-  // --- ADSR envelope scheduling ---
   const t = scheduledTime ?? ctx.currentTime;
-
-  // Attack: 0 → 1.0 over 10 ms
   envGain.gain.setValueAtTime(0, t);
   envGain.gain.linearRampToValueAtTime(1.0, t + 0.01);
-
-  // Decay: 1.0 → 0.4 over 70 ms
   envGain.gain.linearRampToValueAtTime(0.4, t + 0.08);
-
-  // Release: 0.4 → 0 by t + 0.5 (total note duration 500 ms)
   envGain.gain.linearRampToValueAtTime(0, t + 0.5);
-
-  // --- Schedule oscillator ---
   osc.start(t);
   osc.stop(t + 0.5);
+}
+
+/**
+ * Resume the AudioContext if it was suspended (browser autoplay policy).
+ * Call this once from within a user gesture before expecting any sound.
+ */
+export async function startAudio(): Promise<void> {
+  ensureContext();
+  if (ctx && ctx.state === 'suspended') {
+    await ctx.resume();
+  }
 }
 
 /**

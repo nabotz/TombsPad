@@ -1,13 +1,11 @@
 // scale.ts — color → MIDI note mapping for TombsPad
 // Pure functions only — no module-level state.
 
-export type ScaleId = 'pentatonic_minor' | 'harmonic_minor' | 'phrygian';
+import type { ScaleId, ColorIndex } from './model';
+import { SCALE_IDS } from './model';
 
-export const SCALE_IDS: readonly ScaleId[] = [
-  'pentatonic_minor',
-  'harmonic_minor',
-  'phrygian',
-] as const;
+export type { ScaleId };
+export { SCALE_IDS };
 
 export interface ScaleDef {
   id: ScaleId;
@@ -33,8 +31,11 @@ export const SCALES: Record<ScaleId, ScaleDef> = {
   },
 };
 
-export function colorToNote(scaleId: ScaleId, colorIndex: number): number | null {
-  if (!Number.isInteger(colorIndex) || colorIndex < 0 || colorIndex > 7) return null;
+export function colorToNote(scaleId: ScaleId, colorIndex: ColorIndex): number | null {
+  // Runtime guard: ColorIndex is a branded union but callers may cast arbitrary numbers
+  if (!Number.isInteger(colorIndex) || (colorIndex as number) < 0 || (colorIndex as number) > 7) {
+    return null;
+  }
   return SCALES[scaleId].notes[colorIndex] ?? null;
 }
 

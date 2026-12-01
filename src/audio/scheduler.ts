@@ -1,35 +1,22 @@
 /**
  * scheduler.ts
  * Calls step() once per beat using the AudioContext clock.
- * step() is injected by main.ts once core-model is ready.
- * For now uses a stub that returns no notes.
  */
 import { getAudioContext, triggerNote } from './AudioEngine';
-import { getCellColor } from '../render/scene/Canvas';
+import { step, createInitialState } from '../core/model';
+import type { State, StepFunction } from '../core/model';
 
-export interface GameState {
-  cells: (number | null)[];
-}
+export { type State };
 
-export interface StepResult {
-  state: GameState;
-  notes: string[];
-}
-
-export type StepFn = (state: GameState) => StepResult;
-
-const stubStep: StepFn = (state) => ({ state, notes: [] });
-
-let bpm = 120;
 let lastBeatTime = 0;
-let stepFn: StepFn = stubStep;
-let gameState: GameState = { cells: new Array(256).fill(null) };
+let stepFn: StepFunction = step;
+let gameState: State = createInitialState();
 const muteMap = new Map<string, boolean>();
 
-export function setStepFn(fn: StepFn): void {
+export function setStepFn(fn: StepFunction): void {
   stepFn = fn;
 }
-export function setGameState(state: GameState): void {
+export function setGameState(state: State): void {
   gameState = state;
 }
 
@@ -42,24 +29,18 @@ export function nextBeatTime(currentTime: number, bpmVal: number, lastBeat: numb
 setInterval(() => {
   const audioCtx = getAudioContext();
   if (audioCtx === null) return;
-  const beatDuration = 60 / bpm;
+  const beatDuration = 60 / gameState.tempo;
   while (lastBeatTime + beatDuration <= audioCtx.currentTime) {
     lastBeatTime += beatDuration;
     const result = stepFn(gameState);
     gameState = result.state;
-    for (const cellId of result.notes) {
-      if (muteMap.get(cellId) === true) continue;
-      void triggerNote(cellId, lastBeatTime, getCellColor);
+    for (const note of result.notes) {
+      if (muteMap.get(`${note.x},${note.y}`) === true) continue;
+      triggerNote(note, result.state.scaleId, lastBeatTime);
     }
   }
 }, 16);
 
-export function setBPM(value: number): void {
-  bpm = Math.min(300, Math.max(20, value));
-}
-export function getBPM(): number {
-  return bpm;
-}
 export function muteCell(cellId: string): void {
   muteMap.set(cellId, true);
 }
@@ -73,6 +54,6 @@ export function isCellMuted(cellId: string): boolean {
 export function getBeatPhase(): number {
   const audioCtx = getAudioContext();
   if (audioCtx === null) return 0;
-  const beatDuration = 60 / bpm;
+  const beatDuration = 60 / gameState.tempo;
   return ((audioCtx.currentTime - lastBeatTime) % beatDuration) / beatDuration;
 }
