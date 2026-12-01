@@ -103,55 +103,55 @@ Branch `feature/sharing` bercabang dari `feature/core-model` (PR #7 masih terbuk
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 9.1, 9.2, 9.3_
 
-- [ ] 6. Format payload v1 dan encode
-  - [ ] 6.1 Implementasikan `src/core/share/format.ts`
+- [x] 6. Format payload v1 dan encode
+  - [x] 6.1 Implementasikan `src/core/share/format.ts`
     - Tulis `encodePayload(state: State): Uint8Array` (asumsi `state` sudah valid) dan `decodePayload(bytes: Uint8Array): State` sesuai tata letak biner v1 di design.md. Impor `ByteWriter` dari `./byteWriter`, `ByteReader` dari `./byteReader`, `fail` dari `./failure`, dan tipe serta konstanta dari `src/core/model/index` (`SCALE_IDS`, `COLOR_COUNT`, `GRID_MAX_SIZE`, `TEMPO_MIN`, `TEMPO_MAX`, `SEED_MAX`, `MAX_CRITTERS`, `FORMAT_VERSION`).
     - Tabel kode enum (`readonly`/`as const`): `ScaleId` 0..2, `CritterType` `ghost|pumpkin|bat|spider` → 0..3, `Direction` `up|down|left|right` → 0..3, kode cell special `tombstone|web|candle|portal-tanpa-pair` → 0..3 dan `portal-dengan-pair` → 4, nibble warna 0..7 untuk `colorIndex`, 8 untuk `null`.
     - `encodePayload` menulis Header (A), Bidang warna nibble (B, dua cell per byte, nibble rendah byte terakhir `0` kalau `N` ganjil), Daftar special sparse terurut naik ketat (C), lalu Critter (D) memakai `ByteWriter`.
     - `decodePayload` membaca dengan `ByteReader`, menegakkan semua aturan kanonik design.md: varint minimal (dari `decodeVarint`), rentang tiap field, nibble 9..15 → `malformed_payload`, `width − 1`/`height − 1` > `GRID_MAX_SIZE − 1` → `malformed_payload`, indeks special tak terurut atau duplikat → `malformed_payload`, kode special ≥ 5 → `malformed_payload`, `critterCount` > `MAX_CRITTERS` → `malformed_payload`, `typeDir` nibble atas bukan-nol → `malformed_payload`, `flags` di luar `{0,1,3,5,7}` → `malformed_payload`, lalu setelah critter terakhir menuntut `reader.atEnd()`; sisa byte → `malformed_payload`. Susun kandidat `State` dengan `version: FORMAT_VERSION`. Validasi `isValidState` tidak dilakukan di sini (dilakukan di `decode.ts`).
     - _Requirements: 2.1, 4.2, 5.6, 7.4_
 
-  - [ ] 6.2 Tulis tes unit `tests/core/share/format.test.ts`
+  - [x] 6.2 Tulis tes unit `tests/core/share/format.test.ts`
     - Impor `encodePayload`, `decodePayload` dari `src/core/share/format` dan `DecodeFailure` dari `src/core/share/failure`.
     - Susun State kecil secara manual (mis. grid 2×2 dengan satu cell berwarna dan satu critter) lalu cek byte keluaran `encodePayload` cocok dengan tata letak v1 yang dihitung tangan (header, nibble warna, daftar special, rekaman critter), dan `decodePayload` dari byte itu Deep_Equal State semula.
     - Cek penolakan kanonik (`DecodeFailure('malformed_payload')`): indeks special tak terurut atau duplikat, varint over-long, byte sisa di akhir, kode special ≥ 5, nibble warna 9..15, nibble rendah bukan-nol pada `N` ganjil, `typeDir` nibble atas bukan-nol, dan `flags` ilegal (mis. 2, 4, 6).
     - _Requirements: 2.1, 5.6_
 
-  - [ ] 6.3 Implementasikan `src/core/share/encode.ts` dan re-export dari `index.ts`
+  - [x] 6.3 Implementasikan `src/core/share/encode.ts` dan re-export dari `index.ts`
     - Tulis `encodeState(state: State): string` sesuai design.md: kalau `isValidState(state)` `false`, `throw new RangeError(...)` tanpa mengembalikan string; selain itu kembalikan `VERSION_PREFIX + bytesToBase64url(encodePayload(state))`. Hanya membaca argumen dan membangun nilai baru, jadi argumen tidak berubah. Sinkron, bukan `Promise`.
     - Impor `encodePayload` dari `./format`, `bytesToBase64url` dari `./base64url`, `VERSION_PREFIX` dari `./limits`, dan `isValidState` dari `src/core/model/index`.
     - Tambahkan `export { encodeState } from './encode'` ke `src/core/share/index.ts`.
     - _Requirements: 1.1, 1.5, 2.1, 2.2, 2.3, 3.1, 8.1_
 
-  - [ ] 6.4 Tulis tes unit `tests/core/share/encode.test.ts`
+  - [x] 6.4 Tulis tes unit `tests/core/share/encode.test.ts`
     - Impor `encodeState` dari `src/core/share/index.ts`. Tulis helper lokal `buildLargestValidState()` yang menyusun Largest_Valid_State sesuai design.md (grid 64×64, tiap cell `special: 'portal'` dengan `portalPair`, 64 critter dengan `id` besar dan kedua `counters` di `Number.MAX_SAFE_INTEGER`, `seed = SEED_MAX`, `nextCritterId = Number.MAX_SAFE_INTEGER`, `tempo = TEMPO_MAX`), dan cek `isValidState(buildLargestValidState())` `true`.
     - Cek Share_String untuk State kecil yang disusun tangan diawali `'v1.'` dan sisanya hanya karakter alfabet base64url (`/^v1\.[A-Za-z0-9_-]*$/`).
     - Cek `RangeError` dilempar untuk nilai yang bukan Valid_State (mis. objek kosong, `null`, State dengan `width` 0) dan untuk State yang `version`-nya bukan `FORMAT_VERSION` (mis. 2), tanpa mengembalikan string.
     - Cek `encodeState(buildLargestValidState()).length <= SHARE_MAX_INPUT_LENGTH` dan `<= 32_458`, serta Share_String-nya cocok pola base64url.
     - _Requirements: 2.1, 2.2, 2.3, 4.4, 10.1, 10.2_
 
-  - [ ] 6.5 Tulis property test Property 8 di `tests/core/share/encode.prop.test.ts`
+  - [x] 6.5 Tulis property test Property 8 di `tests/core/share/encode.prop.test.ts`
     - **Property 8: Encode deterministik**
     - **Validates: Requirements 2.5, 9.5**
     - Untuk semua Valid_State `s` dari `stateArb()`, cek dua panggilan `encodeState(s)` berturut-turut menghasilkan string yang sama, dan sama dengan `encodeState(JSON.parse(JSON.stringify(s)))`.
 
-  - [ ] 6.6 Tulis property test Property 9 di `tests/core/share/encode.prop.test.ts`
+  - [x] 6.6 Tulis property test Property 9 di `tests/core/share/encode.prop.test.ts`
     - **Property 9: Encode tidak mengubah argumennya**
     - **Validates: Requirements 2.4**
     - Untuk semua Valid_State `s` dari `stateArb()` (ambil salinan dalam dengan `structuredClone` sebelum panggilan), cek `s` tetap Deep_Equal salinannya setelah `encodeState(s)` berhasil. Tambahkan kasus nilai tak-valid yang memicu `RangeError` dan cek argumennya juga tetap Deep_Equal salinannya.
 
-  - [ ] 6.7 Tulis property test Property 11 di `tests/core/share/encode.prop.test.ts`
+  - [x] 6.7 Tulis property test Property 11 di `tests/core/share/encode.prop.test.ts`
     - **Property 11: Ukuran encode di dalam batas untuk setiap State valid**
     - **Validates: Requirements 7.5, 7.6, 10.2, 4.4**
     - Tarik `s` dari `stateArb()`, dari `stateArb({ width: 64, height: 64, minCritters: 64, maxCritters: 64 })`, dan dari contoh `buildLargestValidState()` yang disuntikkan (pakai helper lokal yang sama seperti task 6.4). Cek `encodeState(s).length <= SHARE_MAX_INPUT_LENGTH`.
 
-  - [ ] 6.8 Tulis property test Property 12 di `tests/core/share/encode.prop.test.ts`
+  - [x] 6.8 Tulis property test Property 12 di `tests/core/share/encode.prop.test.ts`
     - **Property 12: Link tipikal 16×16 tidak melebihi 2000 karakter**
     - **Validates: Requirements 10.1**
     - Untuk semua `s` dari `stateArb({ width: 16, height: 16, maxCritters: 8, stretchFields: false })`, cek `encodeState(s).length <= 2000`.
 
-- [ ] 7. Decode yang tahan banting
-  - [ ] 7.1 Implementasikan `src/core/share/decode.ts` dan re-export dari `index.ts`
+- [x] 7. Decode yang tahan banting
+  - [x] 7.1 Implementasikan `src/core/share/decode.ts` dan re-export dari `index.ts`
     - Tulis `decodeState(input: unknown): DecodeResult` sinkron sesuai diagram alir design.md. Urutan pemetaan ke `DecodeError`: `not_a_string` → `too_long` → `empty` → `bad_prefix` → `unsupported_version` → `too_large` → `malformed_payload` → `invalid_state`.
     - Langkah: tolak non-string → `not_a_string`; `input.length > SHARE_MAX_INPUT_LENGTH` → `too_long`; normalisasi (buang spasi ASCII di ujung dengan trim, lalu buang paling banyak satu `#` di depan); kosong → `empty`; tidak cocok `VERSION_PREFIX_PATTERN` → `bad_prefix`; versi bukan `FORMAT_VERSION` → `unsupported_version`; `base64urlToBytes(payload, SHARE_MAX_DECODED_BYTES)` (perkiraan byte > batas → `too_large`, char di luar alfabet → `malformed_payload`); `decodePayload(bytes)` (gagal/non-kanonik/sisa byte → `malformed_payload`); `isValidState(kandidat)` `false` → `invalid_state`; selain itu `{ ok: true, state }`.
     - Bungkus seluruh badan dengan `try/catch`: `DecodeFailure` dipetakan ke `{ ok: false, reason: e.reason }`, dan error tak terduga apa pun dipetakan ke `malformed_payload` sebagai pertahanan berlapis, sehingga `decodeState` tidak pernah melempar. Hitung hasil hanya dari argumen dan konstanta Share_Module, tanpa mengubah apa pun di luar nilai kembalian. Tanpa `eval` atau konstruktor `Function`.
@@ -159,56 +159,56 @@ Branch `feature/sharing` bercabang dari `feature/core-model` (PR #7 masih terbuk
     - Tambahkan `export { decodeState } from './decode'` ke `src/core/share/index.ts`.
     - _Requirements: 1.1, 1.5, 3.2, 3.3, 3.4, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 7.4_
 
-  - [ ] 7.2 Tulis tes unit `tests/core/share/decode.test.ts`
+  - [x] 7.2 Tulis tes unit `tests/core/share/decode.test.ts`
     - Impor `decodeState` dan `encodeState` dari `src/core/share/index.ts`, plus helper lokal `buildLargestValidState()`.
     - Cek setiap kasus batas Requirement 11 kriteria 5 dan tambahan dari design.md, memeriksa `ok` dan `reason`: string kosong (`'empty'`); `'#'` saja (`'empty'`); hanya spasi (`'empty'`); prefix salah/huruf besar `'V1.'`/`'v01.'` (`'bad_prefix'`); versi tak didukung `'v2.'` + payload sah (`'unsupported_version'`); karakter di luar base64url, padding `'='`, dan `'+'`/`'/'` (`'malformed_payload'`); payload base64url terpotong (`'malformed_payload'`); base64url sah dari byte acak yang bukan payload v1 (`'malformed_payload'`); byte payload yang terdekode kanonik tetapi melanggar aturan silang sehingga `isValidState` `false`, mis. `id >= nextCritterId` atau `portalPair` di luar grid (`'invalid_state'`); varint over-long, byte sisa, dan indeks special tak terurut (`'malformed_payload'`); masukan melebihi `SHARE_MAX_INPUT_LENGTH` (`'too_long'`); base64url sah panjang yang terdekode > `SHARE_MAX_DECODED_BYTES` (`'too_large'`); nilai non-string (`number`, `null`, `undefined`, objek, `bigint`, `symbol`, fungsi) (`'not_a_string'`).
     - Cek normalisasi: `decodeState('#' + encodeState(s))` dan `decodeState('  ' + encodeState(s) + '  ')` untuk State kecil mengembalikan `{ ok: true }` dengan `state` Deep_Equal `s`.
     - Cek Largest_Valid_State round trip: `decodeState(encodeState(buildLargestValidState()))` `ok` dan `state` Deep_Equal, tanpa ditolak `'too_long'` atau `'too_large'`.
     - _Requirements: 3.3, 3.4, 4.4, 5.3, 5.4, 5.6, 5.7, 5.8, 5.9, 6.1, 7.1, 7.3_
 
-  - [ ] 7.3 Tulis property test Property 1 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.3 Tulis property test Property 1 di `tests/core/share/decode.prop.test.ts`
     - **Property 1: Round trip encode lalu decode**
     - **Validates: Requirements 4.1, 4.2, 4.3, 5.1, 2.1, 2.2, 3.1, 6.1, 9.5**
     - Tarik `s` dari `stateArb()`, `stateArb({ stretchFields: false })`, dan contoh dengan `seed = SEED_MAX`, `nextCritterId = Number.MAX_SAFE_INTEGER`, serta `counters` di `Number.MAX_SAFE_INTEGER`. Cek `decodeState(encodeState(s))` `{ ok: true, state }` dengan `state` Deep_Equal `s` dan `isValidState(state)` `true`; Share_String cocok `^v1\.[A-Za-z0-9_-]*$`; dan `decodeState('#' + t)` serta `decodeState('  ' + t + '  ')` juga Deep_Equal `s`.
 
-  - [ ] 7.4 Tulis property test Property 2 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.4 Tulis property test Property 2 di `tests/core/share/decode.prop.test.ts`
     - **Property 2: Decode lalu encode identik (kanonik)**
     - **Validates: Requirements 2.1, 2.5**
     - Untuk semua Valid_State `s`, dengan `t = encodeState(s)`, cek `decodeState(t).ok` `true` dan `encodeState(decodeState(t).state) === t`.
 
-  - [ ] 7.5 Tulis property test Property 3 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.5 Tulis property test Property 3 di `tests/core/share/decode.prop.test.ts`
     - **Property 3: Decode total untuk string apa pun**
     - **Validates: Requirements 6.2, 6.3, 5.2, 5.6, 7.3**
     - Sumber: `fc.string()` ditambah generator berbias (Version_Prefix diikuti base64url acak, link valid termasuk yang diberi awalan `#`/spasi, string JSON-mirip). Cek `decodeState(x)` mengembalikan `DecodeResult` tanpa melempar; kalau `ok` maka `isValidState(state)` `true`; kalau tidak `ok` maka `reason` salah satu dari delapan `DecodeError` dan tidak ada field `state`. Pakai `numRuns` lebih besar (mis. 1000).
 
-  - [ ] 7.6 Tulis property test Property 4 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.6 Tulis property test Property 4 di `tests/core/share/decode.prop.test.ts`
     - **Property 4: Decode tahan terhadap link valid yang dimutasi**
     - **Validates: Requirements 6.2, 6.3**
     - Untuk semua Valid_State `s` dan setiap mutasi tunggal atas `encodeState(s)` (balik satu karakter, sisipkan satu karakter, hapus satu karakter, potong di titik acak, tambahkan karakter acak), cek `decodeState(mutasi)` mengembalikan `DecodeResult` tanpa melempar dan tidak pernah `{ ok: true, state }` dengan `state` yang membuat `isValidState` `false`.
 
-  - [ ] 7.7 Tulis property test Property 5 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.7 Tulis property test Property 5 di `tests/core/share/decode.prop.test.ts`
     - **Property 5: Decode total untuk nilai non-string**
     - **Validates: Requirements 5.9, 6.2**
     - Sumber: `fc.anything()` ditambah `bigint`, `symbol`, `undefined`, dan fungsi. Cek `decodeState(v)` mengembalikan `DecodeResult` tanpa melempar; kalau `typeof v !== 'string'` maka hasilnya `{ ok: false, reason: 'not_a_string' }`. Pakai `numRuns` lebih besar (mis. 1000).
 
-  - [ ] 7.8 Tulis property test Property 10 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.8 Tulis property test Property 10 di `tests/core/share/decode.prop.test.ts`
     - **Property 10: Decode deterministik**
     - **Validates: Requirements 6.4, 6.5, 9.5**
     - Untuk semua `string` `x` yang panjangnya tidak melebihi `SHARE_MAX_INPUT_LENGTH` (campur string acak dan `encodeState(s)` dari `stateArb()`), cek dua panggilan `decodeState(x)` berturut-turut mengembalikan `DecodeResult` yang Deep_Equal.
 
-  - [ ] 7.9 Tulis property test Property 13 di `tests/core/share/decode.prop.test.ts`
+  - [x] 7.9 Tulis property test Property 13 di `tests/core/share/decode.prop.test.ts`
     - **Property 13: Versi tak didukung ditolak sebagai unsupported_version**
     - **Validates: Requirements 3.4**
     - Untuk semua bilangan bulat `v` dengan `2 ≤ v ≤ 1000` dan semua Valid_State `s`, dengan `payload` bagian setelah Version_Prefix pada `encodeState(s)`, cek `decodeState('v' + v + '.' + payload)` `{ ok: false, reason: 'unsupported_version' }`.
 
-- [ ] 8. Satukan dan kunci API publik `index.ts`
-  - [ ] 8.1 Kunci daftar ekspor publik di `tests/core/share/index.test.ts`
+- [x] 8. Satukan dan kunci API publik `index.ts`
+  - [x] 8.1 Kunci daftar ekspor publik di `tests/core/share/index.test.ts`
     - Tambahkan tes bahwa `src/core/share/index.ts` mengekspor tepat: konstanta `SHARE_MAX_INPUT_LENGTH` dan `SHARE_MAX_DECODED_BYTES`, fungsi `encodeState` dan `decodeState`, serta tipe `DecodeError` dan `DecodeResult`. `encodeState` dan `decodeState` bertipe `function` dan identik `===` dengan ekspor modul asalnya (`./encode`, `./decode`). `DecodeFailure`, `fail`, `VERSION_PREFIX`, `VERSION_PREFIX_PATTERN`, `BASE64URL_ALPHABET`, dan alat internal tidak ikut diekspor dari `index.ts`.
     - Cek `decodeState('')` mengembalikan objek `DecodeResult` biasa (bukan `Promise`, cek `typeof result.then !== 'function'` dan `result.ok === false`), dan untuk satu State kecil `encodeState(s)` mengembalikan `string` (bukan `Promise`). Ini mengunci Requirement 1 kriteria 5 (sinkron).
     - Kalau ada ekspor yang terlewat, tambahkan re-export-nya di `src/core/share/index.ts`. File tes ini tetap tanpa impor `node:`.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 9. Checkpoint: encode dan decode
+- [x] 9. Checkpoint: encode dan decode
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 9.1, 9.2, 9.3_
 

@@ -3,3 +3,7 @@
 export type { DecodeError, DecodeResult } from './types';
 
 export { SHARE_MAX_INPUT_LENGTH, SHARE_MAX_DECODED_BYTES } from './limits';
+
+export { encodeState } from './encode';
+
+export { decodeState } from './decode';
