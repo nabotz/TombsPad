@@ -26,8 +26,12 @@ let stepFn: StepFn = stubStep;
 let gameState: GameState = { cells: new Array(256).fill(null) };
 const muteMap = new Map<string, boolean>();
 
-export function setStepFn(fn: StepFn): void { stepFn = fn; }
-export function setGameState(state: GameState): void { gameState = state; }
+export function setStepFn(fn: StepFn): void {
+  stepFn = fn;
+}
+export function setGameState(state: GameState): void {
+  gameState = state;
+}
 
 export function nextBeatTime(currentTime: number, bpmVal: number, lastBeat: number): number {
   const beatDuration = 60 / bpmVal;
@@ -50,11 +54,21 @@ setInterval(() => {
   }
 }, 16);
 
-export function setBPM(value: number): void { bpm = Math.min(300, Math.max(20, value)); }
-export function getBPM(): number { return bpm; }
-export function muteCell(cellId: string): void { muteMap.set(cellId, true); }
-export function unmuteCell(cellId: string): void { muteMap.delete(cellId); }
-export function isCellMuted(cellId: string): boolean { return muteMap.get(cellId) === true; }
+export function setBPM(value: number): void {
+  bpm = Math.min(300, Math.max(20, value));
+}
+export function getBPM(): number {
+  return bpm;
+}
+export function muteCell(cellId: string): void {
+  muteMap.set(cellId, true);
+}
+export function unmuteCell(cellId: string): void {
+  muteMap.delete(cellId);
+}
+export function isCellMuted(cellId: string): boolean {
+  return muteMap.get(cellId) === true;
+}
 
 export function getBeatPhase(): number {
   const audioCtx = getAudioContext();

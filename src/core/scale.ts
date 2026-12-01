@@ -3,7 +3,11 @@
 
 export type ScaleId = 'pentatonic_minor' | 'harmonic_minor' | 'phrygian';
 
-export const SCALE_IDS: readonly ScaleId[] = ['pentatonic_minor', 'harmonic_minor', 'phrygian'] as const;
+export const SCALE_IDS: readonly ScaleId[] = [
+  'pentatonic_minor',
+  'harmonic_minor',
+  'phrygian',
+] as const;
 
 export interface ScaleDef {
   id: ScaleId;

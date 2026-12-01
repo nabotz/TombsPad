@@ -11,7 +11,7 @@ export function generateImpulseResponse(
   ctx: AudioContext,
   duration: number,
   decay: number,
-  reverse: boolean
+  reverse: boolean,
 ): AudioBuffer {
   const sampleRate = ctx.sampleRate;
   const length = Math.floor(sampleRate * duration);

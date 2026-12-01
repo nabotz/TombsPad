@@ -64,7 +64,7 @@ let renderer: THREE.WebGLRenderer | null = null;
 let cellColors: CellState = createCellState();
 
 /** LIFO stack of { index, prev } snapshots, max length UNDO_STACK_MAX */
-let undoStack: Array<{ index: number; prev: ColorIndex }> = [];
+const undoStack: Array<{ index: number; prev: ColorIndex }> = [];
 
 /** Currently active tool: 'paint' | 'erase' */
 let activeTool: 'paint' | 'erase' = 'paint';
