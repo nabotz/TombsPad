@@ -212,7 +212,7 @@ Branch `feature/sharing` bercabang dari `feature/core-model` (PR #7 masih terbuk
   - Pastikan semua tes lolos dengan `npm test`, lalu jalankan `npm run lint` dan `npm run build` sampai keduanya lolos. Tanyakan ke user kalau ada pertanyaan.
   - _Requirements: 9.1, 9.2, 9.3_
 
-- [ ] 10. Checkpoint akhir: semua pengecekan dan batas kepemilikan
+- [x] 10. Checkpoint akhir: semua pengecekan dan batas kepemilikan
   - Pada checkout bersih branch `feature/sharing` (pakai `git worktree` sementara di luar repo) setelah `npm ci`, jalankan `npm test`, `npm run lint`, dan `npm run build`, dan pastikan ketiganya keluar dengan exit code 0. Pastikan `npm ci` tidak mengubah `package.json` maupun `package-lock.json` (tidak ada dependency baru).
   - Pastikan laporan `npm test` mencantumkan setiap file di `tests/core/share/`, tanpa tes yang berstatus skipped atau todo. Pastikan juga setiap `src/core/share/<nama>.ts` yang punya tes mengikuti penamaan `<nama>.test.ts`/`<nama>.prop.test.ts`, dan setiap property P1–P14 di design.md punya property test dengan tag `Feature: sharing, Property {n}: {judul}`.
   - Setelah semua perubahan di-commit, pastikan `git status` bersih dan `git diff --name-only feature/core-model...HEAD` (atau `origin/feature/core-model...HEAD`) hanya menampilkan path di `src/core/share/`, `tests/core/share/`, `.kiro/specs/sharing/`, dan opsional `docs/kiro-log/nabotz.md`. Kalau ada perubahan di luar path itu yang dibutuhkan, jangan buat perubahannya. Minta user mencatatnya, beserta nama file dan pemiliknya, di bagian "Needs from other parts" pada design.md. Catatan: setelah PR #7 (core-model) merge ke `main`, `git diff --name-only main...HEAD` memberi daftar yang sama.
