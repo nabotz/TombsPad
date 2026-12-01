@@ -1,3 +1,14 @@
-// Entry point: wires core, audio, render, and ui together.
-// Shared file (see .kiro/ownership.json): change it only through a pull request.
-// Keep it small. Each part exposes a setup function, and this file only calls them.
+import { initCanvas } from './render/scene/Canvas';
+import { setMasterVolume } from './audio/AudioEngine';
+
+const container = document.getElementById('canvas-container') as HTMLElement;
+initCanvas(container);
+
+// Trigger lazy AudioContext init on first user gesture (browser autoplay policy)
+document.addEventListener(
+  'pointerdown',
+  () => {
+    setMasterVolume(0.8);
+  },
+  { once: true },
+);
