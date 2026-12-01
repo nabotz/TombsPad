@@ -1,8 +1,8 @@
 // scale.ts — color → MIDI note mapping for TombsPad
 // Pure functions only — no module-level state.
 
-import type { ScaleId, ColorIndex } from './model';
-import { SCALE_IDS } from './model';
+import type { ScaleId, ColorIndex } from './model/types';
+import { SCALE_IDS } from './model/constants';
 
 export type { ScaleId };
 export { SCALE_IDS };

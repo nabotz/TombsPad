@@ -7,8 +7,9 @@
  */
 
 import * as THREE from 'three';
-import { cellAt, withCell, createInitialState } from '../../core/model';
-import type { Grid, Cell, ColorIndex } from '../../core/model';
+import { cellAt, withCell } from '../../core/model/grid';
+import { createInitialState } from '../../core/model/state';
+import type { Grid, Cell, ColorIndex } from '../../core/model/types';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -48,17 +49,14 @@ let grid: Grid = createInitialState().grid;
 /** LIFO stack of { col, row, prev } snapshots, max length UNDO_STACK_MAX */
 const undoStack: Array<{ col: number; row: number; prev: Cell }> = [];
 
-/** Currently active tool: 'paint' | 'erase' */
-let activeTool: 'paint' | 'erase' = 'paint';
+/** Currently active tool: 'paint' | 'erase' | 'critter' */
+let activeTool: 'paint' | 'erase' | 'critter' = 'paint';
 
 /** Currently active color index (0–7) */
 let activeColor = 0;
 
 /** Flat array of 256 THREE.Mesh objects. Index = row * 16 + col. */
 let meshGrid: THREE.Mesh[] = [];
-
-/** Module-level reference to the canvas API (set inside initCanvas) */
-let _canvasAPI: ReturnType<typeof initCanvas> | null = null;
 
 /** Override render callback (e.g. for external render loops) */
 let renderOverride: (() => void) | null = null;
@@ -76,18 +74,6 @@ function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null
   if (!mesh) return;
   const material = mesh.material as THREE.MeshBasicMaterial;
   material.color.set(colorIndex !== null ? COLOR_PALETTE[colorIndex] : UNPAINTED_COLOR);
-}
-
-// ---------------------------------------------------------------------------
-// Module-level export (delegates to _canvasAPI)
-// ---------------------------------------------------------------------------
-
-/**
- * Returns the ColorIndex stored for the cell at (col, row), or null if unpainted.
- * Delegates to the active canvas API instance so callers always read the live grid state.
- */
-export function getCellColor(col: number, row: number): number | null {
-  return _canvasAPI?.getCellColor(col, row) ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,7 +139,8 @@ export function initCanvas(container: HTMLElement) {
 
   /**
    * Convert a pointer event's client coords to NDC and run a raycast.
-   * Fires onCellClick, then calls paintCell or eraseCell, based on activeTool.
+   * Fires onCellClick only on pointerdown; if it returns false, skips the tool action.
+   * Calls paintCell or eraseCell based on activeTool ('critter' is handled by onCellClick).
    */
   function handlePointerHit(event: PointerEvent): void {
     if (!renderer || !camera) return;
@@ -168,9 +155,13 @@ export function initCanvas(container: HTMLElement) {
       const hit = hits[0];
       const { col, row } = hit.object.userData as { col: number; row: number };
 
-      if (api.onCellClick) api.onCellClick(col, row, event);
+      if (event.type === 'pointerdown' && api.onCellClick) {
+        const cancelled = api.onCellClick(col, row, event);
+        if (cancelled === false) return;
+      }
       if (activeTool === 'paint') api.paintCell(col, row, activeColor);
       else if (activeTool === 'erase') api.eraseCell(col, row);
+      // 'critter' tool handled by onCellClick
     }
   }
 
@@ -190,8 +181,11 @@ export function initCanvas(container: HTMLElement) {
 
   // ----- Public API object -----
   const api = {
-    /** Optional callback fired when a cell is clicked/dragged over, before tool action. */
-    onCellClick: null as ((col: number, row: number, event: PointerEvent) => void) | null,
+    /**
+     * Optional callback fired when a cell is clicked (pointerdown only), before tool action.
+     * Return false to cancel the tool action.
+     */
+    onCellClick: null as ((col: number, row: number, event: PointerEvent) => boolean | void) | null,
 
     /**
      * Returns the ColorIndex stored for the cell at (col, row), or null if unpainted.
@@ -205,6 +199,10 @@ export function initCanvas(container: HTMLElement) {
      * Pushes the previous state onto the undo stack (capped at UNDO_STACK_MAX).
      */
     paintCell(col: number, row: number, colorIndex: number): void {
+      if (colorIndex < 0 || colorIndex > 7) {
+        console.warn(`paintCell: colorIndex ${colorIndex} is out of range 0–7, ignoring`);
+        return;
+      }
       const existing = cellAt(grid, col, row);
       const prev: Cell = existing ?? { colorIndex: null };
       if (undoStack.length >= UNDO_STACK_MAX) undoStack.shift();
@@ -246,12 +244,13 @@ export function initCanvas(container: HTMLElement) {
      */
     undo(): void {
       if (undoStack.length === 0) return;
-      const entry = undoStack.pop()!;
+      const entry = undoStack[undoStack.length - 1];
       try {
         grid = withCell(grid, entry.col, entry.row, entry.prev);
       } catch {
         return;
       }
+      undoStack.pop();
       updateMeshColor(entry.col, entry.row, entry.prev.colorIndex ?? null);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -266,12 +265,9 @@ export function initCanvas(container: HTMLElement) {
 
     /**
      * Restore the canvas to a previously captured state.
-     * Accepts new grid format or legacy cells array.
      */
-    restoreState(state: { grid?: Grid; cells?: (number | null)[] }): void {
-      if (state.grid) {
-        grid = state.grid;
-      }
+    restoreState(state: { grid: Grid }): void {
+      grid = state.grid;
       // re-render all meshes
       for (let row = 0; row < GRID_SIZE; row++) {
         for (let col = 0; col < GRID_SIZE; col++) {
@@ -286,7 +282,7 @@ export function initCanvas(container: HTMLElement) {
     /**
      * Set the active tool.
      */
-    setActiveTool(tool: 'paint' | 'erase'): void {
+    setActiveTool(tool: 'paint' | 'erase' | 'critter'): void {
       activeTool = tool;
     },
 
@@ -299,13 +295,16 @@ export function initCanvas(container: HTMLElement) {
 
     /**
      * Access the underlying Three.js scene handles.
+     * Throws if called before initCanvas() has completed setup.
      */
     getSceneHandles(): {
       scene: THREE.Scene;
       camera: THREE.OrthographicCamera;
       renderer: THREE.WebGLRenderer;
     } {
-      return { scene: scene!, camera: camera!, renderer: renderer! };
+      if (!scene || !camera || !renderer)
+        throw new Error('getSceneHandles() called before initCanvas()');
+      return { scene, camera, renderer };
     },
 
     /**
@@ -316,9 +315,6 @@ export function initCanvas(container: HTMLElement) {
       renderOverride = fn;
     },
   };
-
-  // Store reference for the module-level getCellColor export
-  _canvasAPI = api;
 
   return api;
 }
