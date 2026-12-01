@@ -2,8 +2,8 @@
 // Syncs with game state and interpolates movement between beats
 
 import * as THREE from 'three';
-import type { State, Critter, CritterType } from '../../core/critters/types.js';
-import { createGhost } from './models/ghost.js';
+import type { GameState, Critter, CritterType } from '../../core/critters/types.js'; // TEMP: rename to State after core-model (PR #7) merges
+import { createCreatureModel } from './models/index.js';
 
 interface CritterMesh {
   group: THREE.Group;
@@ -31,8 +31,8 @@ export class CreatureRenderer {
    * Update meshes to match current state
    * Call this after step() to set target positions
    */
-  update(state: State): void {
-    const currentIds = new Set(state.critters.map(c => c.id));
+  update(state: GameState): void {
+    const currentIds = new Set(state.critters.map((c) => c.id));
 
     // Remove meshes for critters that no longer exist
     for (const [id, mesh] of this.critterMeshes.entries()) {
@@ -79,11 +79,7 @@ export class CreatureRenderer {
 
     for (const mesh of this.critterMeshes.values()) {
       // Interpolate position
-      mesh.group.position.lerpVectors(
-        mesh.currentPosition,
-        mesh.targetPosition,
-        t
-      );
+      mesh.group.position.lerpVectors(mesh.currentPosition, mesh.targetPosition, t);
 
       // Call creature-specific animation if available
       if (mesh.group.userData.animate) {
@@ -130,33 +126,22 @@ export class CreatureRenderer {
     return new THREE.Vector3(
       x * this.cellSize + offsetX,
       0, // Creatures sit on ground plane
-      y * this.cellSize + offsetY
+      y * this.cellSize + offsetY,
     );
   }
 
   /**
    * Create 3D model for a creature type
-   * Currently only supports ghost (Task 6)
+   * Supports all four creature types: ghost, pumpkin, bat, spider
    */
   private createCreatureModel(type: CritterType): THREE.Group {
-    switch (type) {
-      case 'ghost':
-        return createGhost();
-      case 'pumpkin':
-      case 'bat':
-      case 'spider':
-        // TODO: Tasks 9-11 - Implement other creature models
-        throw new Error(`Creature type ${type} not implemented yet`);
-    }
+    return createCreatureModel(type);
   }
 
   /**
    * Smooth easing function (ease in-out quadratic)
    */
   private easeInOutQuad(t: number): number {
-    return t < 0.5
-      ? 2 * t * t
-      : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
 }
-

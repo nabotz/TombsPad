@@ -86,7 +86,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Ensure no console errors, 30+ fps with single ghost
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Create pumpkin 3D model
+- [x] 9. Create pumpkin 3D model
   - Create `src/render/creatures/models/pumpkin.ts`
   - Implement `createPumpkin(): THREE.Group` using procedural geometry
   - Use flattened SphereGeometry for body with orange material
@@ -95,7 +95,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Follow dark-warm color palette (orange body, green stem, black features)
   - _Requirements: 4.1, 4.2, 4.3, 4.6, 4.7_
 
-- [ ] 10. Create bat 3D model
+- [x] 10. Create bat 3D model
   - Create `src/render/creatures/models/bat.ts`
   - Implement `createBat(): THREE.Group` using procedural geometry
   - Use ConeGeometry for body with dark gray material
@@ -104,7 +104,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Follow dark-warm color palette (dark gray body and wings)
   - _Requirements: 4.1, 4.2, 4.3, 4.6, 4.7_
 
-- [ ] 11. Create spider 3D model
+- [x] 11. Create spider 3D model
   - Create `src/render/creatures/models/spider.ts`
   - Implement `createSpider(): THREE.Group` using procedural geometry
   - Use SphereGeometry for body with black material
@@ -112,7 +112,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Follow dark-warm color palette (black body and legs)
   - _Requirements: 4.1, 4.2, 4.3, 4.6, 4.7_
 
-- [ ] 12. Create creature model factory and update renderer for all types
+- [x] 12. Create creature model factory and update renderer for all types
   - Create `src/render/creatures/models/index.ts` with factory function
   - Implement `createCreatureModel(type: CritterType): THREE.Group`
   - Add switch statement for all four creature types (ghost, pumpkin, bat, spider)

@@ -49,14 +49,17 @@ export function createGhost(): THREE.Group {
 
   // Animation function stored in userData
   // Called by CreatureRenderer during interpolation
-  ghost.userData.animate = (time: number) => {
-    // Vertical bob: sine wave based on time
-    const bobAmount = 0.1;
+  ghost.userData.animate = (time: number, beatProgress: number) => {
+    // Vertical bob, upward only so the body never sinks below the grid plane
+    const bobAmount = 0.12;
     const bobSpeed = 2.0;
-    body.position.y = 0.4 + Math.sin(time * bobSpeed) * bobAmount;
+    body.position.y = 0.4 + (1 - Math.cos(time * bobSpeed)) * 0.5 * bobAmount;
 
-    // Slight rotation for organic feel
-    ghost.rotation.y = Math.sin(time * 0.5) * 0.1;
+    // Slight sway for organic feel, kept small so the eyes stay inside the footprint
+    ghost.rotation.y = Math.sin(time * 0.5) * 0.03;
+
+    // Glow on the beat: material only, so the footprint never changes
+    bodyMaterial.emissiveIntensity = 0.2 + beatProgress * 0.6;
   };
 
   return ghost;
