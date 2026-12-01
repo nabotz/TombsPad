@@ -303,7 +303,7 @@ const CONSTANT_EXPORTS = exportPairs(constantsModule, [
 
 /** Every exported function, grouped by the module that defines it. */
 const FUNCTION_EXPORTS = [
-  ...exportPairs(gridModule, ['cellAt', 'isInBounds']),
+  ...exportPairs(gridModule, ['cellAt', 'isInBounds', 'withCell']),
   ...exportPairs(validateModule, ['isValidState']),
   ...exportPairs(stateModule, ['createInitialState']),
   ...exportPairs(idsModule, ['allocateCritterId']),
@@ -332,10 +332,13 @@ describe('src/core/model/index.ts public API', () => {
     }
   });
 
-  it('does not re-export isStrictInteger, which stays internal to validate.ts', () => {
+  it('does not re-export isStrictInteger or isValidCell, which stay internal to validate.ts', () => {
     expect(typeof validateModule.isStrictInteger).toBe('function');
     expect(Object.keys(indexModule)).not.toContain('isStrictInteger');
     expect('isStrictInteger' in indexModule).toBe(false);
+    expect(typeof validateModule.isValidCell).toBe('function');
+    expect(Object.keys(indexModule)).not.toContain('isValidCell');
+    expect('isValidCell' in indexModule).toBe(false);
   });
 
   it('re-exports the public types unchanged, including the option and result types', () => {
@@ -363,5 +366,8 @@ describe('src/core/model/index.ts public API', () => {
       .parameter(0)
       .toEqualTypeOf<CreateInitialStateOptions | undefined>();
     expectTypeOf(indexModule.allocateCritterId).returns.toEqualTypeOf<AllocateCritterIdResult>();
+    expectTypeOf(indexModule.withCell).toEqualTypeOf<
+      (grid: Grid, x: number, y: number, cell: Cell) => Grid
+    >();
   });
 });

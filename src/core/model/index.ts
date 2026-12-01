@@ -35,7 +35,7 @@ export {
   SCALE_IDS,
 } from './constants';
 
-export { cellAt, isInBounds } from './grid';
+export { cellAt, isInBounds, withCell } from './grid';
 
 export { isValidState } from './validate';
 

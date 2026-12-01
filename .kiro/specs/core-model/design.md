@@ -49,7 +49,7 @@ Satu modul per konsep, file kecil (steering `structure.md`). Daftar file dan isi
 | --- | --- | --- |
 | `types.ts` | Semua tipe bersama, `type`-only | `State`, `Grid`, `Cell`, `ColorIndex`, `CellSpecial`, `Position`, `Direction`, `CritterType`, `CritterId`, `CritterCounters`, `Critter`, `ScaleId`, `NoteEvent`, `CritterMove`, `MovementRule`, `StepResult`, `StepFunction` |
 | `constants.ts` | Konstanta batas dan `SCALE_IDS` | `FORMAT_VERSION`, `COLOR_COUNT`, `GRID_MIN_SIZE`, `GRID_MAX_SIZE`, `DEFAULT_GRID_SIZE`, `TEMPO_MIN`, `TEMPO_MAX`, `DEFAULT_TEMPO`, `DEFAULT_SCALE_ID`, `SEED_MAX`, `MAX_CRITTERS`, `SCALE_IDS` |
-| `grid.ts` | Pembacaan cell dan cek batas | `cellAt`, `isInBounds` |
+| `grid.ts` | Pembacaan cell, cek batas, dan pembaruan satu cell | `cellAt`, `isInBounds`, `withCell` |
 | `state.ts` | Pembuat State awal | `createInitialState` |
 | `validate.ts` | Validator type guard | `isValidState` |
 | `ids.ts` | Alokasi id critter | `allocateCritterId` |
@@ -75,6 +75,7 @@ graph LR
   index --> def["defaultStep.ts"]
   constants --> types
   grid --> types
+  grid --> validate
   state --> types
   state --> constants
   state --> validate
@@ -91,6 +92,8 @@ graph LR
   def -. "nanti (setelah B merge)" .-> cr["../critters/move.ts"]
   cr -. "nanti" .-> index
 ```
+
+Garis `grid --> validate` adalah tambahan untuk `withCell` (lihat bagian `withCell` di Components and Interfaces): `grid.ts` memakai helper internal `isValidCell` dari `validate.ts` agar aturan Cell tidak diduplikasi. Ini tidak membuat siklus, karena `validate.ts` hanya mengimpor `constants.ts` dan `types.ts` dan tidak pernah mengimpor `grid.ts`.
 
 Garis putus-putus adalah ketergantungan masa depan yang membentuk siklus `index.ts → defaultStep.ts → critters/move.ts → index.ts`. Penanganannya dijelaskan di bawah.
 
@@ -134,15 +137,31 @@ Untuk memperkecil permukaan siklus, kami juga **menyarankan B mengimpor dari fil
 
 Semua tanda tangan di bawah diekspor dari `src/core/model/index.ts` (Requirement 1 kriteria 1, Requirement 2 kriteria 6, Requirement 6 kriteria 3, Requirement 8 kriteria 1).
 
-### Grid: `cellAt`, `isInBounds` (`grid.ts`)
+### Grid: `cellAt`, `isInBounds`, `withCell` (`grid.ts`)
 
 ```ts
 export function isInBounds(grid: Grid, x: number, y: number): boolean;
 export function cellAt(grid: Grid, x: number, y: number): Cell | undefined;
+export function withCell(grid: Grid, x: number, y: number, cell: Cell): Grid;
 ```
 
 - `isInBounds` mengembalikan `true` tepat ketika `x` dan `y` bilangan bulat berhingga dengan `0 ≤ x < width` dan `0 ≤ y < height`. `-0` dihitung sama dengan `0`. Nilai pecahan, `NaN`, `Infinity`, `-Infinity` → `false`, tanpa melempar (Requirement 2 kriteria 4). Implementasi: `Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < width && y >= 0 && y < height`. `Number.isInteger` sudah menolak pecahan/`NaN`/`Infinity`; `-0` lolos sebagai `0` secara alami (tidak dipaksa ditolak di sini, berbeda dari validator).
 - `cellAt` mengembalikan `grid.cells[y * width + x]` **identik menurut `===`** (bukan salinan) tepat ketika `isInBounds(grid, x, y)`, selain itu `undefined` (Requirement 2 kriteria 2, 3, 5). Guard memakai `isInBounds` dulu, sehingga kasus `x = width, y = 0` (yang indeks datarnya masih di dalam `cells`) tetap mengembalikan `undefined`, bukan cell baris lain (Requirement 2 kriteria 3).
+- `withCell(grid, x, y, cell)` mengembalikan Grid baru yang `width`/`height`-nya sama dan `cells`-nya array baru (hasil `grid.cells.slice()`), dengan elemen pada indeks `y * width + x` diganti salinan segar `cell` (Requirement 13 kriteria 2, 3, 4). Dipakai A di `Canvas.ts` untuk melukis dan meng-undo (Requirement 13 user story). Rancangannya (Requirement 13):
+  - **Cek batas dulu.** Kalau `!isInBounds(grid, x, y)` → `RangeError` yang menyebut `x` dan `y` beserta ukuran grid, memakai gaya pesan `createInitialState`/`allocateCritterId` (menyebut nama/field, tidak pernah mengubah objek argumen menjadi string). `-0` lolos sebagai 0, sama seperti `isInBounds` (kriteria 6).
+  - **Cek cell berikutnya.** Kalau `!isValidCell(cell, grid.width, grid.height)` → `RangeError` tanpa mengembalikan Grid, sehingga Valid_State tetap valid (kriteria 7). `isValidCell` adalah helper internal `validate.ts` (lihat di bawah), jadi aturan Cell tidak diduplikasi.
+  - **Salinan segar, tanpa aliasing.** Cell yang ditulis dibangun ulang: `colorIndex` selalu disalin; `special` dan `portalPair` hanya disertakan kalau ada pada `cell` (field opsional yang absen dihilangkan), dan `portalPair` disalin sebagai `{ x, y }` baru agar hasilnya tidak berbagi objek `portalPair` dengan argumen (kriteria 3). Elemen `cells` lain memakai referensi `===` yang sama dengan masukan — murah dan aman karena Cell `readonly` (kriteria 4).
+  - **Murni.** `grid` dan `cell` tidak pernah diubah, baik saat berhasil maupun saat melempar, karena `withCell` hanya membaca masukan lalu membangun objek baru (kriteria 5, 10). Deterministik: hasil hanya bergantung pada argumen (kriteria 10).
+
+### Validasi Cell bersama: `isValidCell` (internal `validate.ts`)
+
+`withCell` dan State_Validator memakai aturan Cell yang sama. Agar tidak terduplikasi, `validate.ts` mengekspor helper internal:
+
+```ts
+export function isValidCell(value: unknown, width: number, height: number): boolean;
+```
+
+`isValidCell` sudah ada di `validate.ts` dan dipakai `isValidGrid` untuk memeriksa tiap Cell (Requirement 4 kriteria 3, 7, 8, 9, 18, 21). Perubahannya hanya menambahkan kata kunci `export` supaya `grid.ts` bisa mengimpornya; perilakunya tidak berubah, jadi semua tes validator yang ada tetap lolos. Seperti `isStrictInteger`, helper ini **tidak** di-re-export dari `index.ts`, jadi bukan bagian API publik (dikunci oleh `tests/core/model/index.test.ts`). Ini menambah satu garis `grid → validate` pada diagram ketergantungan; karena `validate.ts` hanya mengimpor `constants.ts` dan `types.ts`, tidak ada siklus.
 
 ### State awal: `createInitialState` (`state.ts`)
 
@@ -511,9 +530,9 @@ Untuk semua Valid_State `s`, memanggil `createStep(stubMovementRule)` dengan `s`
 
 ### Property 19: Semua fungsi inti tidak mengubah argumennya
 
-Untuk semua argumen yang sesuai tipe (ditambah nilai sembarang untuk `isValidState`), `cellAt`, `isInBounds`, `createInitialState`, `isValidState`, `allocateCritterId`, `createStep(rule)`, dan `stubMovementRule` membiarkan setiap argumen Deep_Equal dengan salinan dalam yang diambil sebelum panggilan, termasuk pada panggilan yang melempar `RangeError` atau meneruskan error dari `rule`.
+Untuk semua argumen yang sesuai tipe (ditambah nilai sembarang untuk `isValidState`), `cellAt`, `isInBounds`, `withCell`, `createInitialState`, `isValidState`, `allocateCritterId`, `createStep(rule)`, dan `stubMovementRule` membiarkan setiap argumen Deep_Equal dengan salinan dalam yang diambil sebelum panggilan, termasuk pada panggilan yang melempar `RangeError` atau meneruskan error dari `rule`.
 
-**Validates: Requirements 5.9, 6.7, 8.11, 10.3**
+**Validates: Requirements 5.9, 6.7, 8.11, 10.3, 13.5**
 
 ### Property 20: Rantai n step deterministik
 
@@ -563,6 +582,24 @@ Untuk semua arbitrary dan opsi yang sama, dua panggilan `fc.sample(arb, { seed, 
 
 **Validates: Requirements 11.13**
 
+### Property 28: withCell menjaga State tetap valid dan hanya mengubah satu cell
+
+Untuk semua Valid_State `s` dari `stateArb()`, koordinat (x, y) In_Bounds untuk `s.grid` (dari `positionArb(s.grid)`), dan Cell `c` yang valid untuk `s.grid` (dari `cellArb(s.grid.width, s.grid.height)`), dengan `g = withCell(s.grid, x, y, c)`: `g.width` dan `g.height` sama dengan `s.grid`, `g.cells` adalah array baru (bukan `s.grid.cells`), `isValidState({ ...s, grid: g })` bernilai `true`, `cellAt(g, x, y)` Deep_Equal dengan `c` tetapi bukan objek yang sama menurut `===` (dan `portalPair`-nya, bila ada, bukan objek yang sama dengan milik `c`), dan untuk setiap Position lain (x2, y2) yang In_Bounds, `cellAt(g, x2, y2)` identik menurut `===` dengan `cellAt(s.grid, x2, y2)`.
+
+**Validates: Requirements 13.2, 13.3, 13.4, 13.8, 13.10**
+
+### Property 29: withCell round-trip undo
+
+Untuk semua Valid_State `s`, koordinat (x, y) In_Bounds untuk `s.grid`, dan Cell `c` yang valid untuk `s.grid`, dengan `old = cellAt(s.grid, x, y)`, `withCell(withCell(s.grid, x, y, c), x, y, old)` Deep_Equal dengan `s.grid`.
+
+**Validates: Requirements 13.9**
+
+### Property 30: Masukan withCell yang tidak valid melempar RangeError tanpa mengubah masukan
+
+Untuk semua Valid_State `s` dari `stateArb()`, `withCell(s.grid, x, y, cell)` melempar `RangeError` dan membiarkan `s.grid` serta `cell` Deep_Equal dengan salinannya kapan pun (x, y) tidak In_Bounds untuk `s.grid` (koordinat negatif, `≥ width`/`≥ height`, pecahan, `NaN`, `Infinity`, atau `-Infinity`) atau `cell` bukan Cell yang valid untuk `s.grid` (`colorIndex` di luar rentang, `special` tak dikenal, `portalPair` tanpa `special: 'portal'` atau di luar grid, kunci asing, atau field opsional bernilai `undefined`); sebaliknya, koordinat In_Bounds yang memakai `-0` tidak melempar.
+
+**Validates: Requirements 13.5, 13.6, 13.7**
+
 ## Error Handling
 
 Core_Model membedakan tiga sikap terhadap masukan bermasalah: **melempar `RangeError`** untuk argumen pembuat yang di luar rentang, **mengembalikan `false`/`undefined`** untuk pembacaan atau validasi, dan **meneruskan** error yang berasal dari callback `MovementRule`.
@@ -570,6 +607,7 @@ Core_Model membedakan tiga sikap terhadap masukan bermasalah: **melempar `RangeE
 - **`createInitialState(options)`** melempar `RangeError` bila `width`, `height`, `scaleId`, `tempo`, atau `seed` yang diisi tidak valid. Pesan memuat nama opsi; bila lebih dari satu buruk, disebut yang pertama menurut urutan `width`, `height`, `scaleId`, `tempo`, `seed` (Requirement 3 kriteria 4, 7). Tidak mengembalikan State.
 - **`allocateCritterId(state)`** melempar `RangeError` yang menyebut `nextCritterId` bila `nextCritterId` bukan bilangan bulat `0..Number.MAX_SAFE_INTEGER − 1` (Requirement 5 kriteria 3). State masukan tidak berubah (kriteria 9).
 - **`cellAt`** mengembalikan `undefined` (bukan melempar) untuk koordinat tidak In_Bounds, termasuk `NaN`/`Infinity`/pecahan/negatif/`x = width` (Requirement 2 kriteria 3). **`isInBounds`** mengembalikan `false` untuk nilai non-integer tanpa melempar (kriteria 4).
+- **`withCell`** melempar `RangeError` yang menyebut koordinat bila (x, y) tidak In_Bounds (`-0` lolos sebagai 0), dan `RangeError` bila `cell` bukan Cell yang valid untuk grid (lewat helper internal `isValidCell`), tanpa mengembalikan Grid (Requirement 13 kriteria 6, 7). Pesan dibangun seperti `createInitialState`/`allocateCritterId`: menyebut koordinat atau menyatakan cell tidak valid, tanpa pernah mengubah objek argumen menjadi string. Pada kedua jalur lempar, `grid` dan `cell` tidak diubah (kriteria 5).
 - **`isValidState(value)`** tidak pernah melempar untuk input apa pun; selalu mengembalikan boolean, bahkan untuk referensi melingkar, array bercelah, `bigint`, dan `symbol` (Requirement 4 kriteria 20). Dicapai dengan hanya menelusuri field dikenal berkedalaman berhingga, sehingga struktur asing tak pernah diikuti.
 - **`stubMovementRule`** tidak melempar meski Position Critter masukan tidak In_Bounds (Requirement 7 kriteria 8).
 - **`step`/`createStep(rule)`** tidak melempar sendiri untuk Position In_Bounds maupun tidak (Requirement 8 kriteria 10, Requirement 9 kriteria 7). Bila `rule` melempar, `step` meneruskan error yang persis sama ke pemanggil tanpa Step_Result, dan State masukan tetap Deep_Equal salinan sebelum panggilan (Requirement 6 kriteria 7, Requirement 8 kriteria 11). Tidak ada mutasi parsial karena `step` hanya membaca masukan dan membangun objek baru.
@@ -579,8 +617,8 @@ Core_Model membedakan tiga sikap terhadap masukan bermasalah: **melempar `RangeE
 
 ### Pendekatan ganda
 
-- **Property test (fast-check):** 27 properti di atas, masing-masing satu property test, minimal 100 iterasi, memakai generator bersama. Tag tiap test: `Feature: core-model, Property {n}: {teks properti}`. Library fast-check 4.11 sudah ada di `devDependencies`; tidak ada implementasi PBT dari nol.
-- **Unit test (Vitest):** contoh konkret, kasus batas, dan kondisi error yang tidak cocok sebagai properti universal (default `createInitialState`, pesan `RangeError`, kasus terima/tolak validator per kriteria 4.2–4.19/4.21, perilaku stub maju/mundur/diam, `createStep` tak memanggil rule, rule melempar, `critters` kosong, cakupan generator 1000 sampel seed tetap, `RangeError` opsi generator). Unit test dijaga seperlunya; cakupan input luas diserahkan ke property test.
+- **Property test (fast-check):** 30 properti di atas, masing-masing satu property test, minimal 100 iterasi, memakai generator bersama. Tag tiap test: `Feature: core-model, Property {n}: {teks properti}`. Library fast-check 4.11 sudah ada di `devDependencies`; tidak ada implementasi PBT dari nol.
+- **Unit test (Vitest):** contoh konkret, kasus batas, dan kondisi error yang tidak cocok sebagai properti universal (default `createInitialState`, pesan `RangeError`, kasus terima/tolak validator per kriteria 4.2–4.19/4.21, perilaku stub maju/mundur/diam, `createStep` tak memanggil rule, rule melempar, `critters` kosong, cakupan generator 1000 sampel seed tetap, `RangeError` opsi generator, penggantian satu cell oleh `withCell` dengan penyalinan `portalPair` dan penghilangan field opsional yang absen, serta pesan `RangeError` `withCell` untuk koordinat di luar grid dan cell tak valid). Unit test dijaga seperlunya; cakupan input luas diserahkan ke property test.
 - **Gerbang SMOKE/konfigurasi:** `npm run build` (tsc) menegakkan readonly dan tipe (Requirement 1 kriteria 5); `npm run lint` menegakkan larangan `three`/DOM/Web Audio/timer/`Math.random`/`Date`/`performance`/`crypto` (Requirement 10 kriteria 4, 5); Vitest berjalan di environment `node` (Requirement 10 kriteria 7).
 
 ### Lokasi dan penamaan file (Requirement 12 kriteria 2, 3, 7)
@@ -590,7 +628,7 @@ Test mirror sumber: untuk `src/core/model/<name>.ts` ada `tests/core/model/<name
 | Properti | Test file | Unit test file terkait |
 | --- | --- | --- |
 | P1 | `types.prop.test.ts` | — (`types.ts` hanya tipe) |
-| P2, P3, P19 (grid) | `grid.prop.test.ts` | `grid.test.ts` |
+| P2, P3, P19 (grid, termasuk `withCell`), P28, P29, P30 | `grid.prop.test.ts` | `grid.test.ts` |
 | P4, P5, P19 (state) | `state.prop.test.ts` | `state.test.ts` |
 | P6, P19 (validate) | `validate.prop.test.ts` | `validate.test.ts` |
 | P7, P8, P9, P10, P11, P19 (ids) | `ids.prop.test.ts` | `ids.test.ts` |
@@ -646,12 +684,18 @@ Spec ini hanya mengubah path milik `nabotz` (`src/core/model/`, `tests/core/mode
 
 11. **Penyambungan.** Saat B di-merge, `defaultStep.ts` menukar impor `stubMovementRule` menjadi `moveCritter` dari `src/core/critters/move.ts` (satu baris, di dalam `src/core/model/`, milik C). Penyambungan `main.ts` (membuat State awal, memberi `step` ke scheduler, dsb.) adalah perubahan file shared yang diusulkan untuk PR bersama — bukan task spec ini — dan diumumkan ke tim.
 
+### Dari A (`sendori`) — `src/render/scene/Canvas.ts`
+
+(Dinomori 12 agar nomor Needs #1–#11 dan rujukannya tetap sama.)
+
+12. **Pakai `withCell` dan `cellAt` di `Canvas.ts`.** Setelah PR #7 (core-model) dan PR `withCell` ini di-merge, `Canvas.ts` mengganti helper pembaruan dan pembacaan cell buatannya sendiri saat melukis dan meng-undo dengan `withCell(grid, x, y, cell)` dan `cellAt(grid, x, y)` dari Core_Model, sehingga logika pembaruan immutable tidak diduplikasi di lapisan render. Ini perubahan di path milik A (`sendori`), bukan task spec ini.
+
 ## Open Questions
 
 Butuh keputusan user/tim; tidak diputuskan sepihak oleh spec ini:
 
 1. **Lokasi scheduler A.** Pindah `src/scheduler/` ke `src/audio/` (milik A) atau tambah entri kepemilikan `src/scheduler/` → A di `.kiro/ownership.json`? (Lihat Needs #4.)
 2. **`src/core/cellState.ts` milik A.** File ini (di `origin/feature/audio-engine`) juga tidak ada di peta kepemilikan (jatuh ke `nabotz`) dan tumpang tindih dengan `Grid`/`cellAt` Core_Model (grid datar 256 cell, index `row*16+col`, `CellId` string). Perlu diputuskan: apakah A melepas `cellState.ts` dan memakai `Grid`/`cellAt` Core_Model? Jika ya, A kehilangan helper pembaruan immutable `setCellColor`.
-3. **Helper `withCell` opsional.** Bila A butuh pembaruan cell immutable di lapisan murni, Core_Model nanti bisa menambah `withCell(grid, x, y, cell)` yang murni. **User belum meminta ini**, jadi dicatat sebagai opsional, di luar cakupan spec ini.
+3. **Helper `withCell` (sudah diminta — Requirement 13).** A (`sendori`) meminta `withCell` di PR #7 untuk melukis dan meng-undo di `Canvas.ts`. Helper ini kini menjadi Requirement 13 dan ditambahkan oleh PR kecil terpisah di atas PR #7 (lihat bagian `withCell` di Components and Interfaces, Property 28–30, dan task 15–16). Tidak lagi menjadi pertanyaan terbuka.
 4. **Nama modul/ekspor gerak B.** Konfirmasi dengan B bahwa `src/core/critters/move.ts` mengekspor `moveCritter` berbentuk `MovementRule` (bukan `movement.ts`/`moveCritters`). (Lihat Needs #5.)
 5. **Tanda tangan `colorToNote` A.** Konfirmasi dengan A perubahan ke `colorToNote(scaleId, colorIndex)` yang murni. (Lihat Needs #1.)

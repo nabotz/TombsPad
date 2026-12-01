@@ -127,6 +127,18 @@
     "10.9 Tulis property test Property 20 di `tests/core/model/step.prop.test.ts`": {
       "status": "passed",
       "lastRunTimestamp": 1795971335485
+    },
+    "15.4 Tulis property test Property 28 di `tests/core/model/grid.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796139927411
+    },
+    "15.5 Tulis property test Property 29 di `tests/core/model/grid.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796140129789
+    },
+    "15.6 Tulis property test Property 30 di `tests/core/model/grid.prop.test.ts` dan perluas Property 19 ke `withCell`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796140922188
     }
   },
   "executionHistory": {
@@ -918,6 +930,109 @@
         "executionId": "3f71946e-9ed0-4ae6-9858-e505a0fb416f",
         "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
         "timestamp": 1796008520215
+      }
+    ],
+    "15.1 Ekspor `isValidCell` dari `validate.ts` dan pakai di `isValidState` tanpa ubah perilaku": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796138826720
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796138934153
+      }
+    ],
+    "15.2 Implementasikan `withCell` di `grid.ts` dan re-export dari `index.ts`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796138941614
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139686860
+      }
+    ],
+    "15.3 Tulis tes unit `withCell` di `tests/core/model/grid.test.ts`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139694113
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139974417
+      }
+    ],
+    "15.4 Tulis property test Property 28 di `tests/core/model/grid.prop.test.ts`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139695105
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139975496
+      }
+    ],
+    "15.7 Perbarui daftar ekspor terkunci di `tests/core/model/index.test.ts`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139695968
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139976928
+      }
+    ],
+    "15.5 Tulis property test Property 29 di `tests/core/model/grid.prop.test.ts`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796139977488
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796140156917
+      }
+    ],
+    "15.6 Tulis property test Property 30 di `tests/core/model/grid.prop.test.ts` dan perluas Property 19 ke `withCell`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796140163496
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796140962486
+      }
+    ],
+    "15. Helper `withCell`": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796140962565
+      }
+    ],
+    "16. Checkpoint: `withCell` dan batas kepemilikan": [
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796140977832
+      },
+      {
+        "executionId": "d480d7ee-ebe1-4af8-bb26-c60101e55f4f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796141139935
       }
     ]
   }
