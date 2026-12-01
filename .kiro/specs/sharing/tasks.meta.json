@@ -1,0 +1,531 @@
+{
+  "pbtResults": {
+    "2.3 Tulis property test Property 6 di `tests/core/share/base64url.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136116942
+    },
+    "3.3 Tulis property test Property 14 di `tests/core/share/varint.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136118863
+    },
+    "2.4 Tulis property test Property 7 di `tests/core/share/base64url.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136117864
+    },
+    "6.5 Tulis property test Property 8 di `tests/core/share/encode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136120363
+    },
+    "6.6 Tulis property test Property 9 di `tests/core/share/encode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136121359
+    },
+    "7.3 Tulis property test Property 1 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136124370
+    },
+    "6.7 Tulis property test Property 11 di `tests/core/share/encode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136122377
+    },
+    "7.4 Tulis property test Property 2 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136125861
+    },
+    "6.8 Tulis property test Property 12 di `tests/core/share/encode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136123361
+    },
+    "7.5 Tulis property test Property 3 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136126364
+    },
+    "7.6 Tulis property test Property 4 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136127860
+    },
+    "7.7 Tulis property test Property 5 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136128866
+    },
+    "7.8 Tulis property test Property 10 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136130364
+    },
+    "7.9 Tulis property test Property 13 di `tests/core/share/decode.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796136130509
+    }
+  },
+  "executionHistory": {
+    "1.1 Buat `types.ts`, `limits.ts`, `failure.ts`, dan `index.ts` awal di `src/core/share/`, lalu hapus `.gitkeep`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796023455294
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024131536
+      }
+    ],
+    "1.2 Tulis tes unit `tests/core/share/limits.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024139165
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024547847
+      }
+    ],
+    "1.3 Tulis pengecekan tipe dan ekspor awal di `tests/core/share/index.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024139923
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024548832
+      }
+    ],
+    "2.1 Implementasikan `src/core/share/base64url.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024140922
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024549834
+      }
+    ],
+    "3.1 Implementasikan `src/core/share/varint.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024141374
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024550238
+      }
+    ],
+    "1. Tipe hasil, batas, pembawa kegagalan, dan pintu masuk awal `index.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024548867
+      }
+    ],
+    "2.2 Tulis tes unit `tests/core/share/base64url.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562089
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024943692
+      }
+    ],
+    "2.3 Tulis property test Property 6 di `tests/core/share/base64url.prop.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562155
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024944668
+      }
+    ],
+    "3.2 Tulis tes unit `tests/core/share/varint.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562421
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024946183
+      }
+    ],
+    "3.3 Tulis property test Property 14 di `tests/core/share/varint.prop.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024562908
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024947162
+      }
+    ],
+    "4.1 Implementasikan `src/core/share/byteWriter.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024563590
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024947929
+      }
+    ],
+    "3. Varint unsigned base-128": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024947212
+      }
+    ],
+    "4.3 Implementasikan `src/core/share/byteReader.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024966670
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025463510
+      }
+    ],
+    "2.4 Tulis property test Property 7 di `tests/core/share/base64url.prop.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024967668
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025464555
+      }
+    ],
+    "4.2 Tulis tes unit `tests/core/share/byteWriter.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796024968316
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025465242
+      }
+    ],
+    "2. base64url byte ⇄ string": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025464598
+      }
+    ],
+    "4.4 Tulis tes unit `tests/core/share/byteReader.test.ts`": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025473809
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025490185
+      }
+    ],
+    "4. Byte writer dan byte reader berbatas": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025490229
+      }
+    ],
+    "5. Checkpoint: modul daun": [
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796025623737
+      },
+      {
+        "executionId": "caaad856-4eeb-4313-8961-4ad10e02305f",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796026978521
+      }
+    ],
+    "6.1 Implementasikan `src/core/share/format.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796130802497
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131186932
+      }
+    ],
+    "6.2 Tulis tes unit `tests/core/share/format.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131194304
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131802478
+      }
+    ],
+    "6.3 Implementasikan `src/core/share/encode.ts` dan re-export dari `index.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131195349
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131803078
+      }
+    ],
+    "6.4 Tulis tes unit `tests/core/share/encode.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131813957
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796132141088
+      }
+    ],
+    "6.5 Tulis property test Property 8 di `tests/core/share/encode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131814339
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796132142075
+      }
+    ],
+    "7.1 Implementasikan `src/core/share/decode.ts` dan re-export dari `index.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796131815187
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796132142964
+      }
+    ],
+    "6.6 Tulis property test Property 9 di `tests/core/share/encode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796132150892
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133112381
+      }
+    ],
+    "7.2 Tulis tes unit `tests/core/share/decode.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796132152398
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133113361
+      }
+    ],
+    "7.3 Tulis property test Property 1 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796132152614
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133114134
+      }
+    ],
+    "6.7 Tulis property test Property 11 di `tests/core/share/encode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133122319
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133425378
+      }
+    ],
+    "7.4 Tulis property test Property 2 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133122733
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133425873
+      }
+    ],
+    "6.8 Tulis property test Property 12 di `tests/core/share/encode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133433605
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133924329
+      }
+    ],
+    "7.5 Tulis property test Property 3 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133434012
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133925311
+      }
+    ],
+    "6. Format payload v1 dan encode": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133924387
+      }
+    ],
+    "7.6 Tulis property test Property 4 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133933809
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796134449556
+      }
+    ],
+    "8.1 Kunci daftar ekspor publik di `tests/core/share/index.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796133934231
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796134450543
+      }
+    ],
+    "8. Satukan dan kunci API publik `index.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796134450578
+      }
+    ],
+    "7.7 Tulis property test Property 5 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796134451461
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135086038
+      }
+    ],
+    "7.8 Tulis property test Property 10 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135086831
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135102118
+      }
+    ],
+    "7.9 Tulis property test Property 13 di `tests/core/share/decode.prop.test.ts`": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135102579
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135857106
+      }
+    ],
+    "7. Decode yang tahan banting": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135857161
+      }
+    ],
+    "9. Checkpoint: encode dan decode": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796135863974
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796136164209
+      }
+    ],
+    "10. Checkpoint akhir: semua pengecekan dan batas kepemilikan": [
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796136171820
+      },
+      {
+        "executionId": "bf4c9ddc-edfb-42da-ba8e-3ce09aa3836b",
+        "chatSessionId": "sess_e98c3795-242d-4e67-9962-c6c42b44bd31",
+        "timestamp": 1796136580817
+      }
+    ]
+  }
+}
