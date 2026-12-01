@@ -1,12 +1,19 @@
 ﻿// Pure placement and removal logic for critters
 // All functions return new states, no mutation
 
-import type { Critter, CritterType, Direction, GameState, PlacementResult, Position } from './types.js';
+import type {
+  Critter,
+  CritterType,
+  Direction,
+  GameState,
+  PlacementResult,
+  Position,
+} from './types.js';
 import { allocateCritterId } from './types.js';
 
 /**
  * Place a new critter on the grid
- * 
+ *
  * @param state Current game state
  * @param type Critter type to place
  * @param position Grid position
@@ -17,12 +24,14 @@ export function placeCritter(
   state: GameState,
   type: CritterType,
   position: Position,
-  direction: Direction
+  direction: Direction,
 ): PlacementResult {
   // Validate position is within bounds
   if (
-    position.x < 0 || position.x >= state.grid.width ||
-    position.y < 0 || position.y >= state.grid.height
+    position.x < 0 ||
+    position.x >= state.grid.width ||
+    position.y < 0 ||
+    position.y >= state.grid.height
   ) {
     return {
       success: false,
@@ -56,18 +65,15 @@ export function placeCritter(
 /**
  * Remove critter at a specific position
  * Removes the first critter found at that position
- * 
+ *
  * @param state Current game state
  * @param position Grid position
  * @returns PlacementResult with new state
  */
-export function removeCritter(
-  state: GameState,
-  position: Position
-): PlacementResult {
+export function removeCritter(state: GameState, position: Position): PlacementResult {
   // Find first critter at this position
   const index = state.critters.findIndex(
-    c => c.position.x === position.x && c.position.y === position.y
+    (c) => c.position.x === position.x && c.position.y === position.y,
   );
 
   if (index === -1) {
@@ -83,26 +89,20 @@ export function removeCritter(
     success: true,
     state: {
       ...state,
-      critters: [
-        ...state.critters.slice(0, index),
-        ...state.critters.slice(index + 1),
-      ],
+      critters: [...state.critters.slice(0, index), ...state.critters.slice(index + 1)],
     },
   };
 }
 
 /**
  * Remove critter by ID
- * 
+ *
  * @param state Current game state
  * @param critterId Critter ID to remove
  * @returns PlacementResult with new state
  */
-export function removeCritterById(
-  state: GameState,
-  critterId: number
-): PlacementResult {
-  const index = state.critters.findIndex(c => c.id === critterId);
+export function removeCritterById(state: GameState, critterId: number): PlacementResult {
+  const index = state.critters.findIndex((c) => c.id === critterId);
 
   if (index === -1) {
     return {
@@ -116,11 +116,7 @@ export function removeCritterById(
     success: true,
     state: {
       ...state,
-      critters: [
-        ...state.critters.slice(0, index),
-        ...state.critters.slice(index + 1),
-      ],
+      critters: [...state.critters.slice(0, index), ...state.critters.slice(index + 1)],
     },
   };
 }
-

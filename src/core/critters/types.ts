@@ -135,4 +135,3 @@ export interface PlacementResult {
   readonly critterId?: number;
   readonly error?: string;
 }
-

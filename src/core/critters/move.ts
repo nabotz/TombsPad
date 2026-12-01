@@ -2,16 +2,15 @@
 // Implements MovementRule pattern: (critter, grid) => CritterMove
 
 import type { Critter, CritterMove, Direction, Grid, Position } from './types.js';
-import { cellAt } from './types.js';
 
 /**
  * Move a single critter one cell in its direction, with boundary handling
- * 
+ *
  * Boundary behavior:
  * - At an edge, reverse direction and immediately move one cell back
  * - On a 1-cell grid axis, stays in place but direction is still reversed
  * - Never produces out-of-bounds positions
- * 
+ *
  * Pure function: no randomness, Date, timers, or side effects
  */
 export function moveCritter(critter: Critter, grid: Grid): CritterMove {
@@ -21,8 +20,7 @@ export function moveCritter(critter: Critter, grid: Grid): CritterMove {
 
   // Check if next position is out of bounds
   const outOfBounds =
-    nextPos.x < 0 || nextPos.x >= grid.width ||
-    nextPos.y < 0 || nextPos.y >= grid.height;
+    nextPos.x < 0 || nextPos.x >= grid.width || nextPos.y < 0 || nextPos.y >= grid.height;
 
   if (!outOfBounds) {
     // Move is valid, proceed normally
@@ -82,4 +80,3 @@ function reverseDirection(direction: Direction): Direction {
       return 'left';
   }
 }
-
