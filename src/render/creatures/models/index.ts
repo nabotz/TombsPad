@@ -1,7 +1,7 @@
 // Creature model factory - creates 3D models for all critter types
 
 import * as THREE from 'three';
-import type { CritterType } from '../../../core/critters/types.js';
+import type { CritterType } from '../../../core/model/types.js';
 import { createGhost } from './ghost.js';
 import { createPumpkin } from './pumpkin.js';
 import { createBat } from './bat.js';

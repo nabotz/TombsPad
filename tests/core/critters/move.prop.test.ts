@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { moveCritter } from '../../../src/core/critters/move.js';
-import type { Critter, Grid } from '../../../src/core/critters/types.js';
+import type { Critter, Grid } from '../../../src/core/model/types.js';
 
 const arbDirection = fc.constantFrom(
   'up' as const,

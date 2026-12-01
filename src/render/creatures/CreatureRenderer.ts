@@ -2,7 +2,7 @@
 // Syncs with game state and interpolates movement between beats
 
 import * as THREE from 'three';
-import type { GameState, Critter, CritterType } from '../../core/critters/types.js'; // TEMP: rename to State after core-model (PR #7) merges
+import type { State, Critter, CritterType } from '../../core/model/types.js';
 import { createCreatureModel } from './models/index.js';
 
 interface CritterMesh {
@@ -31,7 +31,7 @@ export class CreatureRenderer {
    * Update meshes to match current state
    * Call this after step() to set target positions
    */
-  update(state: GameState): void {
+  update(state: State): void {
     const currentIds = new Set(state.critters.map((c) => c.id));
 
     // Remove meshes for critters that no longer exist

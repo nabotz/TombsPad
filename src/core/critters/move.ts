@@ -1,7 +1,7 @@
 ﻿// Pure movement logic for critters
 // Implements MovementRule pattern: (critter, grid) => CritterMove
 
-import type { Critter, CritterMove, Direction, Grid, Position } from './types.js';
+import type { Critter, CritterMove, Direction, Grid, Position } from '../model/types.js';
 
 /**
  * Move a single critter one cell in its direction, with boundary handling

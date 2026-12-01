@@ -120,7 +120,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Verify all creatures are visually distinct and recognizable
   - _Requirements: 4.1, 4.7_
 
-- [ ] 13. Implement critter placement and removal logic
+- [x] 13. Implement critter placement and removal logic
   - Create `src/core/critters/placement.ts` with pure functions
   - Implement `placeCritter(state, position, type, direction): PlacementResult`
   - Assign unique numeric ID from state.nextCritterId counter and increment counter after placement
@@ -134,7 +134,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Use only pure TypeScript (no DOM, UI, side effects)
   - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-- [ ] 14. Write unit tests for placement logic
+- [x] 14. Write unit tests for placement logic
   - Create `tests/core/critters/placement.test.ts`
   - Test adding critter to empty cell: assigns ID from counter, increments counter
   - Test critter stacking: add critter to occupied cell, both critters present at same position

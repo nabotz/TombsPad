@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { createCreatureModel } from '../../../src/render/creatures/models/index.js';
-import type { CritterType } from '../../../src/core/critters/types.js';
+import type { CritterType } from '../../../src/core/model/types.js';
 
 const TYPES: CritterType[] = ['ghost', 'pumpkin', 'bat', 'spider'];
 

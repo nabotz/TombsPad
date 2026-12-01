@@ -3,12 +3,12 @@
 
 import { describe, it, expect } from 'vitest';
 import { moveCritter } from '../../../src/core/critters/move.js';
-import type { Critter, Grid } from '../../../src/core/critters/types.js';
+import type { Critter, Grid, Cell } from '../../../src/core/model/types.js';
 
 // Helper to create a test grid
 function createGrid(width: number, height: number): Grid {
-  const cells = Array.from({ length: width * height }, () => ({
-    colorIndex: null as number | null,
+  const cells: Cell[] = Array.from({ length: width * height }, () => ({
+    colorIndex: null,
   }));
   return { width, height, cells };
 }
