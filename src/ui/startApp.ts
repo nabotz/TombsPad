@@ -1,18 +1,22 @@
-// App wiring for TombsPad (Part B): canvas, toolbar, critters, lighting, bloom, particles and
-// the beat scheduler.
+// App wiring for TombsPad (Part B): canvas, toolbar, start screen, critters, lighting, bloom,
+// particles, the beat scheduler, and the playback controls (pause, tempo, scale, share).
 //
 // One clock, one state. The scheduler (src/audio/scheduler.ts) is the only step loop: it calls
 // the step function installed with setStepFn() once per beat on the audio clock and keeps its own
 // gameState. `state` below is a mirror of that gameState. Every edit (paint, erase, undo, critter
-// tool) updates the mirror and pushes it to the scheduler with setGameState(); every step updates
-// the mirror inside the wrapper. JS is single-threaded, so the mirror is always the latest state.
+// tool, tempo, scale) updates the mirror and pushes it to the scheduler with setGameState(); every
+// step updates the mirror inside the wrapper. JS is single-threaded, so the mirror is always the
+// latest state.
 //
-// The scheduler runs on the AudioContext clock, so critters only start moving after the first
-// pointerdown has started audio (see main.ts).
+// The scheduler runs on the AudioContext clock, so critters only start moving once audio has
+// started: by the start screen's Start, a later key press, or the first pointerdown (main.ts).
+// Pause gates the installed step function, because the scheduler has no pause API: its clock keeps
+// running and every beat gets the same state back with no notes.
 
 import * as THREE from 'three';
 import { initCanvas } from '../render/scene/Canvas';
 import { getBeatPhase, setGameState, setStepFn } from '../audio/scheduler';
+import { startAudio } from '../audio/AudioEngine';
 import { step } from '../core/model/index.js';
 import type { State } from '../core/model/index.js';
 import { CreatureRenderer } from '../render/creatures/CreatureRenderer.js';
@@ -20,12 +24,24 @@ import { setupLighting } from '../render/effects/lighting.js';
 import { setupBloom } from '../render/effects/bloom.js';
 import { bindCritterTool } from './critterTool.js';
 import { resolveInitialState } from './initialState.js';
+import { createPausableStep } from './pausableStep.js';
+import { isScaleId, normalizeTempo } from './playbackSettings.js';
+import { buildShareUrl } from './shareUrl.js';
+import { mountStartScreen } from './startScreen.js';
 import { mountToolbar } from './toolbar.js';
+import type { ToolbarPlayback } from './toolbar.js';
 
 /** Largest particle time step per frame, so a background tab does not jump particles. */
 const MAX_FRAME_DT = 0.05;
 
-const AUDIO_HINT = 'Click anywhere to start sound. Critters move on the beat once sound is on.';
+/** Keys whose keydown is not a user activation (MDN, User activation), so cannot resume audio. */
+const NON_ACTIVATING_KEYS: ReadonlySet<string> = new Set([
+  'Escape',
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'PrintScreen',
+]);
 
 /** Start TombsPad inside `container` (#app). */
 export function startApp(container: HTMLElement): void {
@@ -77,11 +93,18 @@ export function startApp(container: HTMLElement): void {
     onError: (message) => toolbar.setMessage(message),
   });
 
-  // Counts steps run by the scheduler, so the frame loop can tell whether a beat's step has run.
+  // The scheduler keeps calling this one wrapper; pausing only changes what pausable.stepFn does.
+  const pausable = createPausableStep(step);
+
+  // Counts the beats whose real step ran, so the frame loop can tell whether the current beat's
+  // step (and so its new targets) has arrived. Paused beats are not counted: they set no targets.
   let stepsTaken = 0;
   setStepFn((s) => {
+    const result = pausable.stepFn(s);
+    // Paused: result is { state: s, notes: [] } and s is already the mirror. Nothing moved, so
+    // there is nothing to mirror, snap, update or burst.
+    if (pausable.isPaused()) return result;
     stepsTaken += 1;
-    const result = step(s);
     state = result.state;
     // CreatureRenderer.interpolate only copies target to current at exactly 1.0; without this
     // the critters would slide from stale positions.
@@ -97,28 +120,116 @@ export function startApp(container: HTMLElement): void {
   setGameState(state);
   creatures.update(state);
 
-  toolbar.connect(canvas, critterTool);
+  // Share fallback: the clipboard API is missing outside a secure context and can also refuse
+  // (permission denied). Either way the link goes into a selectable field above the status line.
+  const showCopyField = (url: string): void => {
+    toolbar.setCopyField(url);
+    toolbar.setMessage('Copy the link above');
+  };
+  const copyShareUrl = (url: string): void => {
+    // Typed as always present, but undefined outside a secure context.
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard || typeof clipboard.writeText !== 'function') {
+      showCopyField(url);
+      return;
+    }
+    // Called synchronously in the Share click, so the write runs within the user gesture.
+    clipboard.writeText(url).then(
+      () => {
+        toolbar.setCopyField(null);
+        toolbar.setMessage('Link copied');
+      },
+      () => showCopyField(url),
+    );
+  };
+
+  // The toolbar re-reads every value through the getters after a change, so the validation here
+  // decides what the controls show. Tempo and scale keep the rest of `state` and the paused flag.
+  const playback: ToolbarPlayback = {
+    isPaused: () => pausable.isPaused(),
+    setPaused: (paused) => {
+      pausable.setPaused(paused);
+      // Snap once to the target cell so critters rest there instead of mid-slide; the frame loop
+      // then holds at 1 for as long as the pad stays paused.
+      if (paused) creatures.interpolate(1);
+    },
+    getTempo: () => state.tempo,
+    setTempo: (rawValue) => {
+      const tempo = normalizeTempo(rawValue);
+      if (tempo === null) return; // not a finite number: keep the current tempo
+      state = { ...state, tempo };
+      setGameState(state);
+    },
+    getScale: () => state.scaleId,
+    setScale: (rawValue) => {
+      if (!isScaleId(rawValue)) return; // not one of SCALE_IDS: keep the current scale
+      state = { ...state, scaleId: rawValue };
+      setGameState(state);
+    },
+    share: () => {
+      let url: string;
+      try {
+        url = buildShareUrl(window.location.href, state);
+      } catch {
+        // encodeState throws a RangeError on an invalid State. The mirror is built only from
+        // valid edits, so this is not expected; report it rather than throw from a click.
+        toolbar.setCopyField(null);
+        toolbar.setMessage('Could not build a share link');
+        return;
+      }
+      // replaceState does not fire hashchange, so this does not trigger the reload below.
+      history.replaceState(null, '', url);
+      copyShareUrl(url);
+    },
+  };
+
+  toolbar.connect(canvas, critterTool, playback);
   if (initial.source === 'new' && initial.reason !== undefined && initial.reason !== 'empty') {
     toolbar.setMessage(`Share link not loaded (${initial.reason}); started a new pad.`);
   }
-  toolbar.setHint(AUDIO_HINT);
-  document.addEventListener('pointerdown', () => toolbar.setHint(null), { once: true });
 
+  // Starting with Escape is not a user activation, so it can leave the AudioContext suspended.
+  // The next activating key press resumes it, as main.ts's first pointerdown does for a click.
+  // Registered from onStart, so a key pressed while the start screen is up cannot start sound.
+  const resumeAudioOnKey = (event: KeyboardEvent): void => {
+    if (NON_ACTIVATING_KEYS.has(event.key)) return;
+    document.removeEventListener('keydown', resumeAudioOnKey);
+    void startAudio(); // idempotent: a no-op when audio is already running
+  };
+
+  // The start screen is the prompt that starts sound. It covers the toolbar and the canvas, and
+  // calls onStart synchronously inside the Start click or keydown, so startAudio() runs within
+  // the user gesture.
+  mountStartScreen(document.body, {
+    onStart: () => {
+      void startAudio();
+      document.addEventListener('keydown', resumeAudioOnKey);
+      toolbar.focusFirstControl();
+    },
+  });
+
+  // A share link pasted into the address bar of an open tab only changes the hash; reload so
+  // resolveInitialState reads it.
+  window.addEventListener('hashchange', () => location.reload());
+
+  // The scheduler steps from a 16 ms timer, so a frame can land after a beat boundary but before
+  // that beat's step has run. The phase has already wrapped to ~0 while current/target are still
+  // the previous beat's, which would slide critters back a cell. From the wrap (or any other phase
+  // drop, such as a slower tempo) until stepsTaken changes, hold at 1 (the target cell). While
+  // paused, hold at 1 on every frame.
   let lastFrame: number | null = null;
   let lastPhase = 0;
   let lastSeenSteps = stepsTaken;
+  let holding = false;
   const frame = (now: number): void => {
     const dt = lastFrame === null ? 0 : (now - lastFrame) / 1000;
     lastFrame = now;
-    // The scheduler steps from a 16 ms timer, so a frame can land after a beat boundary but
-    // before that beat's step has run. The phase has already wrapped to ~0 while current/target
-    // are still the previous beat's, which would snap critters back a cell for one frame. Until
-    // the step runs, hold at 1 (the target cell).
     const phase = getBeatPhase();
-    const waitingForStep = phase < lastPhase && stepsTaken === lastSeenSteps;
-    creatures.interpolate(waitingForStep ? 1 : phase);
+    if (stepsTaken !== lastSeenSteps) holding = false;
+    else if (phase < lastPhase) holding = true;
     lastPhase = phase;
     lastSeenSteps = stepsTaken;
+    creatures.interpolate(pausable.isPaused() || holding ? 1 : phase);
     creatures.updateParticles(Math.min(dt, MAX_FRAME_DT));
     bloom.render();
     requestAnimationFrame(frame);
