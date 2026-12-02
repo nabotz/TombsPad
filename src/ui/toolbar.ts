@@ -5,9 +5,19 @@
 // Canvas measures its container. connect() wires the buttons once the canvas and critter tool
 // exist; until then the buttons do nothing.
 //
-// The playback controls (play/pause, tempo, scale, share) only talk to a ToolbarPlayback. They stay
-// disabled until connect() receives one. After every change the toolbar re-reads the values through
-// the getters (syncPlayback), so startApp's validation decides what is shown.
+// The playback controls (play/pause, tempo, scale, share, examples) only talk to a ToolbarPlayback.
+// They stay disabled until connect() receives one. After every change the toolbar re-reads the
+// values through the getters (syncPlayback), so startApp's validation decides what is shown. The
+// examples picker only knows the preset names it is given; startApp owns the presets.
+//
+// Tooltips (plain `title`, no library): every control has one, written for a first-time user.
+// Controls whose visible text is a symbol or empty (swatches, arrows, tempo −/+) or whose visible
+// name is a separate <label> (tempo input, scale and examples selects) also get the same text as
+// `aria-label`, starting with the visible label's word. Controls whose own text is already their
+// full name (Paint, Undo, Ghost, Add, Share, ...) get no `aria-label`: the text stays the
+// accessible name and the title is read as the description. Play/Pause has one fixed name,
+// "Pause", and `aria-pressed` carries the state, while its text and title follow the action a
+// click would take.
 
 import {
   DEFAULT_SCALE_ID,
@@ -39,12 +49,20 @@ export interface ToolbarPlayback {
   getScale(): ScaleId;
   setScale(rawValue: string): void;
   share(): void;
+  /** Names of the example paintings, in picker order. Empty disables the picker. */
+  readonly examples: ReadonlyArray<string>;
+  /**
+   * Loads the example at `index` into `examples`, replacing the current pad. startApp validates
+   * the index and may ask before replacing work.
+   */
+  loadExample(index: number): void;
 }
 
 export interface Toolbar {
   /**
    * Wire the buttons to the canvas and the critter tool, and sync the pressed states. Without
-   * `playback` the play/pause, tempo, scale and share controls stay disabled.
+   * `playback` the play/pause, tempo, scale, share and examples controls stay disabled; with no
+   * `playback.examples` the examples picker does.
    */
   connect(canvas: ToolbarCanvas, critterTool: CritterToolHandle, playback?: ToolbarPlayback): void;
   /** Error or info message in the status line; null clears it. */
@@ -67,21 +85,42 @@ const TEMPO_STEP = 5;
 
 const TEMPO_INPUT_ID = 'tp-tempo-input';
 const SCALE_SELECT_ID = 'tp-scale-select';
+const EXAMPLE_SELECT_ID = 'tp-example-select';
+
+/** Value of the examples picker's placeholder; every other option's value is its index. */
+const EXAMPLE_PLACEHOLDER_VALUE = '';
 
 /** Enabled controls that focusFirstControl() may land on, in document order. */
 const FOCUSABLE_CONTROL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled)';
 
-// Mirrors COLOR_PALETTE in src/render/scene/Canvas.ts (index 0-7). Keep the two in sync.
+// Mirrors COLOR_PALETTE in src/render/scene/Canvas.ts (index 0-7). Keep the two in sync. `name` is
+// the colour's display name in its tooltip. Index i plays note i + 1 of the chosen scale; every
+// scale in src/core/scale.ts lists its notes from low to high.
 const SWATCHES: ReadonlyArray<{ readonly hex: number; readonly name: string }> = [
-  { hex: 0xff6b00, name: 'orange' },
-  { hex: 0x8b00ff, name: 'purple' },
-  { hex: 0x00ff41, name: 'green' },
-  { hex: 0xff0040, name: 'red' },
-  { hex: 0xffff00, name: 'yellow' },
-  { hex: 0x00cfff, name: 'cyan' },
-  { hex: 0xff69b4, name: 'pink' },
-  { hex: 0xffffff, name: 'white' },
+  { hex: 0xff6b00, name: 'Orange' },
+  { hex: 0x8b00ff, name: 'Purple' },
+  { hex: 0x00ff41, name: 'Green' },
+  { hex: 0xff0040, name: 'Red' },
+  { hex: 0xffff00, name: 'Yellow' },
+  { hex: 0x00cfff, name: 'Cyan' },
+  { hex: 0xff69b4, name: 'Pink' },
+  { hex: 0xffffff, name: 'White' },
 ];
+
+/** 'Orange: paint with note 1 of 8 (lowest). Each colour is a note of the chosen scale.' */
+function swatchTip(name: string, index: number): string {
+  const note = index + 1;
+  const count = SWATCHES.length;
+  const where = note === 1 ? ' (lowest)' : note === count ? ' (highest)' : '';
+  return `${name}: paint with note ${note} of ${count}${where}. Each colour is a note of the chosen scale.`;
+}
+
+const PLAY_NAME = 'Pause';
+const PAUSE_TIP = 'Pause playback: critters stop and go quiet.';
+const RESUME_TIP = 'Resume playback: critters walk and play again.';
+
+const EXAMPLES_TIP =
+  'Examples: load a ready-made spooky tune to hear how it works. It replaces the current pad.';
 
 const STYLE_ID = 'tp-toolbar-style';
 
@@ -160,10 +199,24 @@ function injectStyle(): void {
   document.head.appendChild(style);
 }
 
+/**
+ * Sets `text` as the control's tooltip. With `asName` the same text is also its aria-label: for a
+ * control whose visible text is a symbol or empty, or whose visible name is a separate <label>.
+ * Without it the control's own text stays its accessible name and the title is its description.
+ */
+function setTip(control: HTMLElement, text: string, asName = false): void {
+  control.title = text;
+  if (asName) control.setAttribute('aria-label', text);
+}
+
 interface ToggleItem<T> {
   readonly value: T;
+  /** Visible text; '' for a colour swatch. */
   readonly label: string;
-  readonly ariaLabel?: string;
+  /** Tooltip, see setTip. */
+  readonly tip: string;
+  /** Also use `tip` as the aria-label (the label is a symbol or empty). */
+  readonly tipIsName?: boolean;
   readonly swatch?: number;
 }
 
@@ -195,10 +248,7 @@ function toggleGroup<T>(
     button.type = 'button';
     button.textContent = item.label;
     button.setAttribute('aria-pressed', 'false');
-    if (item.ariaLabel) {
-      button.setAttribute('aria-label', item.ariaLabel);
-      button.title = item.ariaLabel;
-    }
+    setTip(button, item.tip, item.tipIsName);
     if (item.swatch !== undefined) {
       button.classList.add('tp-swatch');
       button.style.background = `#${item.swatch.toString(16).padStart(6, '0')}`;
@@ -216,15 +266,12 @@ function toggleGroup<T>(
   };
 }
 
-/** A plain button; an `ariaLabel` also becomes the tooltip, as in toggleGroup. */
-function plainButton(label: string, ariaLabel?: string): HTMLButtonElement {
+/** A plain button with a tooltip; `tipIsName` as in ToggleItem. */
+function plainButton(label: string, tip: string, tipIsName = false): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = label;
-  if (ariaLabel) {
-    button.setAttribute('aria-label', ariaLabel);
-    button.title = ariaLabel;
-  }
+  setTip(button, tip, tipIsName);
   return button;
 }
 
@@ -264,9 +311,21 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const tools = toggleGroup<ToolName>(
     'Tool',
     [
-      { value: 'paint', label: 'Paint' },
-      { value: 'erase', label: 'Erase' },
-      { value: 'critter', label: 'Critter' },
+      {
+        value: 'paint',
+        label: 'Paint',
+        tip: 'Paint: click or drag over cells to paint them with the selected colour.',
+      },
+      {
+        value: 'erase',
+        label: 'Erase',
+        tip: 'Erase: click or drag over cells to clear their colour.',
+      },
+      {
+        value: 'critter',
+        label: 'Critter',
+        tip: 'Critter: click a cell to place the selected critter. It walks one cell per beat and plays the colour it lands on.',
+      },
     ],
     (tool) => {
       if (!canvas) return;
@@ -280,7 +339,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
   undoButton.textContent = 'Undo';
-  undoButton.title = 'Undo the last paint or erase';
+  // Canvas keeps the last 10 single-cell paint/erase writes; critter edits are not undone.
+  setTip(undoButton, 'Undo: take back the last painted or erased cell (up to 10).');
   undoButton.addEventListener('click', () => canvas?.undo());
   undoGroup.appendChild(undoButton);
 
@@ -289,7 +349,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     SWATCHES.map((s, i) => ({
       value: i,
       label: '',
-      ariaLabel: `Colour ${i + 1} (${s.name})`,
+      tip: swatchTip(s.name, i),
+      tipIsName: true,
       swatch: s.hex,
     })),
     (index) => {
@@ -301,11 +362,28 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const types = toggleGroup<CritterType>(
     'Critter',
+    // Tones follow the per-type oscillator and filter presets in src/audio/AudioEngine.ts.
     [
-      { value: 'ghost', label: 'Ghost' },
-      { value: 'pumpkin', label: 'Pumpkin' },
-      { value: 'bat', label: 'Bat' },
-      { value: 'spider', label: 'Spider' },
+      {
+        value: 'ghost',
+        label: 'Ghost',
+        tip: 'Ghost: place ghosts with the Critter tool. Soft, pure tone.',
+      },
+      {
+        value: 'pumpkin',
+        label: 'Pumpkin',
+        tip: 'Pumpkin: place pumpkins with the Critter tool. Buzzy, rich tone.',
+      },
+      {
+        value: 'bat',
+        label: 'Bat',
+        tip: 'Bat: place bats with the Critter tool. Bright, hollow tone.',
+      },
+      {
+        value: 'spider',
+        label: 'Spider',
+        tip: 'Spider: place spiders with the Critter tool. Muffled, mellow tone.',
+      },
     ],
     (type) => {
       if (!critterTool) return;
@@ -316,11 +394,32 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const directions = toggleGroup<Direction>(
     'Dir',
+    // Critters reverse at the grid edge (src/core/critters/move.ts).
     [
-      { value: 'up', label: '\u2191', ariaLabel: 'Direction up' },
-      { value: 'down', label: '\u2193', ariaLabel: 'Direction down' },
-      { value: 'left', label: '\u2190', ariaLabel: 'Direction left' },
-      { value: 'right', label: '\u2192', ariaLabel: 'Direction right' },
+      {
+        value: 'up',
+        label: '\u2191',
+        tip: 'Up: new critters walk up and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'down',
+        label: '\u2193',
+        tip: 'Down: new critters walk down and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'left',
+        label: '\u2190',
+        tip: 'Left: new critters walk left and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'right',
+        label: '\u2192',
+        tip: 'Right: new critters walk right and turn back at the edge.',
+        tipIsName: true,
+      },
     ],
     (direction) => {
       if (!critterTool) return;
@@ -332,8 +431,16 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const modes = toggleGroup<CritterToolMode>(
     'Mode',
     [
-      { value: 'add', label: 'Add' },
-      { value: 'remove', label: 'Remove' },
+      {
+        value: 'add',
+        label: 'Add',
+        tip: 'Add: with the Critter tool, each click places the selected critter.',
+      },
+      {
+        value: 'remove',
+        label: 'Remove',
+        tip: 'Remove: with the Critter tool, click a critter to take it off the pad.',
+      },
     ],
     (mode) => {
       if (!critterTool) return;
@@ -344,15 +451,32 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   // Playback controls. The values set here are placeholders for the disabled state; once
   // connect() has a playback, syncPlayback() shows the real ones.
-  const playButton = plainButton('Pause');
+  // One fixed accessible name; aria-pressed="true" means paused. The visible text and the title
+  // show what a click would do, so a paused pad reads "Play" / "Resume playback".
+  const playButton = document.createElement('button');
+  playButton.type = 'button';
   playButton.classList.add('tp-play');
-  playButton.setAttribute('aria-pressed', 'false');
+  playButton.setAttribute('aria-label', PLAY_NAME);
+  const showPaused = (paused: boolean): void => {
+    playButton.setAttribute('aria-pressed', String(paused));
+    playButton.textContent = paused ? 'Play' : 'Pause';
+    playButton.title = paused ? RESUME_TIP : PAUSE_TIP;
+  };
+  showPaused(false);
   const playGroup = document.createElement('div');
   playGroup.className = 'tp-group';
   playGroup.appendChild(playButton);
 
-  const tempoDown = plainButton('\u2212', 'Slower (tempo \u22125)');
-  const tempoUp = plainButton('+', 'Faster (tempo +5)');
+  const tempoDown = plainButton(
+    '\u2212',
+    `Slower: lower the tempo by ${TEMPO_STEP} beats per minute.`,
+    true,
+  );
+  const tempoUp = plainButton(
+    '+',
+    `Faster: raise the tempo by ${TEMPO_STEP} beats per minute.`,
+    true,
+  );
   const tempoInput = document.createElement('input');
   tempoInput.type = 'number';
   tempoInput.id = TEMPO_INPUT_ID;
@@ -361,6 +485,11 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   tempoInput.max = String(TEMPO_MAX);
   tempoInput.step = String(TEMPO_STEP);
   tempoInput.value = String(DEFAULT_TEMPO);
+  setTip(
+    tempoInput,
+    `Tempo: beats per minute, ${TEMPO_MIN} to ${TEMPO_MAX}. Critters take one step per beat.`,
+    true,
+  );
   const tempoGroup = document.createElement('div');
   tempoGroup.className = 'tp-group';
   tempoGroup.setAttribute('role', 'group');
@@ -376,14 +505,32 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     scaleSelect.appendChild(option);
   }
   scaleSelect.value = DEFAULT_SCALE_ID;
+  setTip(
+    scaleSelect,
+    `Scale: the ${SWATCHES.length} notes the colours play. Any painting stays in key.`,
+    true,
+  );
   const scaleGroup = document.createElement('div');
   scaleGroup.className = 'tp-group';
   scaleGroup.append(controlLabel('Scale', SCALE_SELECT_ID), scaleSelect);
 
-  const shareButton = plainButton('Share');
+  const shareButton = plainButton('Share', 'Share: copy a link that reopens this exact pad.');
   const shareGroup = document.createElement('div');
   shareGroup.className = 'tp-group';
   shareGroup.appendChild(shareButton);
+
+  // Options other than the placeholder are built in connect() from playback.examples.
+  const examplePlaceholder = document.createElement('option');
+  examplePlaceholder.value = EXAMPLE_PLACEHOLDER_VALUE;
+  examplePlaceholder.textContent = 'Load an example\u2026';
+  const exampleSelect = document.createElement('select');
+  exampleSelect.id = EXAMPLE_SELECT_ID;
+  exampleSelect.appendChild(examplePlaceholder);
+  exampleSelect.disabled = true;
+  setTip(exampleSelect, EXAMPLES_TIP, true);
+  const exampleGroup = document.createElement('div');
+  exampleGroup.className = 'tp-group';
+  exampleGroup.append(controlLabel('Examples', EXAMPLE_SELECT_ID), exampleSelect);
 
   const playbackControls = [playButton, tempoDown, tempoInput, tempoUp, scaleSelect, shareButton];
   const setPlaybackEnabled = (enabled: boolean): void => {
@@ -393,9 +540,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const syncPlayback = (): void => {
     if (!playback) return;
-    const paused = playback.isPaused();
-    playButton.setAttribute('aria-pressed', String(paused));
-    playButton.textContent = paused ? 'Play' : 'Pause';
+    showPaused(playback.isPaused());
     tempoInput.value = String(playback.getTempo());
     scaleSelect.value = playback.getScale();
   };
@@ -437,11 +582,31 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   shareButton.addEventListener('click', () => playback?.share());
 
+  // The picker is an action, not a setting: after each choice it goes back to the placeholder, so
+  // the same example can be chosen again. The placeholder itself loads nothing (Number('') is 0).
+  exampleSelect.addEventListener('change', () => {
+    const value = exampleSelect.value;
+    if (playback && value !== EXAMPLE_PLACEHOLDER_VALUE) playback.loadExample(Number(value));
+    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
+  });
+
+  const setExamples = (names: ReadonlyArray<string>): void => {
+    const options = names.map((name, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = name;
+      return option;
+    });
+    exampleSelect.replaceChildren(examplePlaceholder, ...options);
+    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
+    exampleSelect.disabled = names.length === 0;
+  };
+
   const copyField = document.createElement('input');
   copyField.type = 'text';
   copyField.readOnly = true;
   copyField.className = 'tp-copy';
-  copyField.setAttribute('aria-label', 'Share link');
+  setTip(copyField, 'Share link: copy it to reopen this exact pad.', true);
   copyField.hidden = true;
 
   const status = document.createElement('p');
@@ -465,6 +630,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     tempoGroup,
     scaleGroup,
     shareGroup,
+    exampleGroup,
     copyField,
     status,
   );
@@ -484,6 +650,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       modes.setPressed(critterTool.getMode());
       playback = nextPlayback ?? null;
       setPlaybackEnabled(playback !== null);
+      setExamples(playback?.examples ?? []);
       syncPlayback();
     },
     setMessage(text) {

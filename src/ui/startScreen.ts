@@ -4,9 +4,14 @@
 // Styling: the overlay injects its own <style id="tp-start-style"> (once) and reuses the toolbar's
 // colours and font from toolbar.ts, so the two files can change independently.
 //
-// One start() routine is reached three ways: the Start button's click, and a window keydown for
-// Enter or Escape. It calls options.onStart() synchronously inside that event handler, so the
-// startAudio() call in onStart runs within the user gesture the browser autoplay policy needs.
+// One start() routine is reached three ways: a click anywhere on the overlay (the Start button's
+// click bubbles up to it), and a window keydown for Enter or Escape. It calls options.onStart()
+// synchronously inside that event handler, so the startAudio() call in onStart runs within the
+// user gesture the browser autoplay policy needs. The background counts too because main.ts
+// starts audio on any first pointerdown; without this, a click beside the panel started sound
+// while the overlay stayed up. It listens for click, not pointerdown: a touch pointerdown is not
+// a user activation, and removing the overlay before the tap's click would let that click land on
+// the control underneath.
 // Browsers do not count an Escape keydown as user activation, so after Escape the AudioContext
 // may stay suspended until the next click (main.ts calls startAudio() on the first pointerdown).
 
@@ -86,9 +91,9 @@ function injectStyle(): void {
 }
 
 /**
- * Show the start overlay inside `container` and focus its Start button. The Start button, Enter,
- * and Escape all run the same start routine once: call `options.onStart()`, then remove the
- * overlay and its listeners.
+ * Show the start overlay inside `container` and focus its Start button. A click anywhere on the
+ * overlay (Start button included), Enter, and Escape all run the same start routine once: call
+ * `options.onStart()`, then remove the overlay and its listeners.
  */
 export function mountStartScreen(
   container: HTMLElement,
@@ -137,7 +142,7 @@ export function mountStartScreen(
   let open = true;
 
   function teardown(): void {
-    button.removeEventListener('click', onClick);
+    overlay.removeEventListener('click', onClick);
     window.removeEventListener('keydown', onKeyDown);
     overlay.remove();
   }
@@ -170,7 +175,8 @@ export function mountStartScreen(
     }
   }
 
-  button.addEventListener('click', onClick);
+  // Covers the Start button (its click, Space included, bubbles here), the panel and the background.
+  overlay.addEventListener('click', onClick);
   window.addEventListener('keydown', onKeyDown);
   button.focus();
 

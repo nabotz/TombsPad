@@ -150,6 +150,30 @@
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796215666031
       }
+    ],
+    "6. Add control tooltips": [
+      {
+        "executionId": "710415d1-ca9e-4dc8-bb57-c9a6f1314c9d",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796232796052
+      },
+      {
+        "executionId": "710415d1-ca9e-4dc8-bb57-c9a6f1314c9d",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796233889284
+      }
+    ],
+    "7. Add example paintings": [
+      {
+        "executionId": "710415d1-ca9e-4dc8-bb57-c9a6f1314c9d",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796232796108
+      },
+      {
+        "executionId": "710415d1-ca9e-4dc8-bb57-c9a6f1314c9d",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796234948817
+      }
     ]
   }
 }
