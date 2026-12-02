@@ -122,6 +122,8 @@ export function initCanvas(container: HTMLElement) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   // Block display removes the inline-canvas line-box gap that would otherwise make the ResizeObserver grow the canvas in a loop.
   renderer.domElement.style.display = 'block';
+  // Start at the fallback size so an auto-height container measures 512px instead of the canvas element's default 300×150.
+  renderer.setSize(FALLBACK_SIZE, FALLBACK_SIZE);
   container.appendChild(renderer.domElement);
 
   // ----- Mesh grid -----
