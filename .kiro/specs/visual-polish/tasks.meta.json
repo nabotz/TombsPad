@@ -1,0 +1,208 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement the glow colour and fade helpers": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220055829
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220062403
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220694468
+      }
+    ],
+    "1.4 Retune the bloom defaults": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220055895
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220062833
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220694682
+      }
+    ],
+    "1.6 Implement the cell flash layer": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220055930
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220701979
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221285639
+      }
+    ],
+    "1.8 Add the critter pulse and rename the per-frame method": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220055969
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220702966
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221285736
+      }
+    ],
+    "1.10 Glow the note particles": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056010
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220703389
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221285809
+      }
+    ],
+    "1.12 Wire the flash and the renamed update into startApp": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056075
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221304027
+      },
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221661830
+      }
+    ],
+    "2. Checkpoint — PR 1 note glow": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056110
+      },
+      {
+        "executionId": "09c2250f-bd20-4409-b231-c5cb86943604",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221833420
+      },
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796224658428
+      }
+    ],
+    "3.1 Implement the lit-colour estimate helpers": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056148
+      }
+    ],
+    "3.4 Replace the lighting rig": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056187
+      }
+    ],
+    "4. Checkpoint — PR 2 lighting": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056226
+      }
+    ],
+    "5.1 Implement the heading and hop helpers": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056265
+      }
+    ],
+    "5.4 Apply heading and hop in the renderer": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056302
+      }
+    ],
+    "5.6 Redraw the ghost model for the top-down view": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056361
+      }
+    ],
+    "5.7 Redraw the pumpkin model for the top-down view": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056417
+      }
+    ],
+    "6. Checkpoint — PR 3a ghost & pumpkin": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056459
+      }
+    ],
+    "7.1 Redraw the bat model for the top-down view": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056495
+      }
+    ],
+    "7.2 Redraw the spider model for the top-down view": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056539
+      }
+    ],
+    "8. Checkpoint — PR 3b bat & spider": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796220056586
+      }
+    ],
+    "1. PR 1 — Note glow (branch `feature/visual-polish-note-glow`)": [
+      {
+        "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796221661912
+      }
+    ]
+  }
+}

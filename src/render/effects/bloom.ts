@@ -1,15 +1,25 @@
 /**
  * bloom.ts
- * Subtle bloom post-processing for TombsPad (Part B, critters spec task 18).
+ * Bloom post-processing for TombsPad (Part B, critters spec task 18; retuned in visual-polish
+ * PR 1 so only note glow blooms).
  *
  * Pass chain: RenderPass -> UnrealBloomPass -> OutputPass.
  * three renders in linear space; with an EffectComposer the sRGB conversion and tone mapping
- * only happen in OutputPass, so it must stay last or every colour comes out too dark.
+ * only happen in OutputPass, so it must stay last or every colour comes out too dark. The
+ * composer's render targets are HalfFloat, so linear values above 1.0 survive until OutputPass.
  *
- * The threshold works on linear luminance (UnrealBloomPass uses a 0.01 smoothstep band). With the
- * default 0.75, most painted cells stay below it (orange 0.32, purple 0.13, green 0.72, red 0.22,
- * cyan 0.52, pink 0.35), while the yellow (0.93) and white (1.0) cells and the bright additive
- * particles bloom.
+ * The threshold works on linear luminance (0.2126 R + 0.7152 G + 0.0722 B): UnrealBloomPass
+ * sends smoothstep(threshold, threshold + 0.01, L) of each pixel to its blur. The default
+ * threshold 1.0 keeps every static surface out of the bloom. The brightest one, a white cell,
+ * sits at exactly 1.0 (each channel is 1.0 and the weights sum to 1.0), and
+ * smoothstep(1.0, 1.01, 1.0) = 0. All other painted cells (yellow 0.93 and below) and the
+ * unpainted cells (0.006) are dimmer still. Only HDR note glow pushed above 1.0 on purpose
+ * blooms: the cell flash, the critter pulse, and the note particles.
+ *
+ * Strength and radius were retuned at the PR 1 checkpoint 2: the first 0.9 / 0.18 gave a strong,
+ * tight halo that read as glare. 0.5 / 0.3 gives a dimmer halo that spreads a little further, so
+ * the glow looks soft and warm. The note glow itself peaks only 0.15 to 0.25 over the threshold
+ * (noteGlow.ts), so the halo stays small.
  *
  * This module never creates DOM, timers or listeners, and never imports Canvas.ts. The owner of
  * the canvas wires it in:
@@ -54,11 +64,15 @@ export interface BloomSetup {
   dispose(): void;
 }
 
-/** Subtle defaults. */
+/**
+ * Defaults: threshold 1.0 so nothing static blooms; strength 0.5 so the halo around a flash is a
+ * soft glow rather than glare (0.9 read as a camera flash); radius 0.3 so that dimmer halo spreads
+ * softly around the cell instead of sitting as a hard bright ring (0.18 was tight and harsh).
+ */
 export const DEFAULT_BLOOM: Readonly<Required<BloomOptions>> = Object.freeze({
-  strength: 0.6,
-  radius: 0.4,
-  threshold: 0.75,
+  strength: 0.5,
+  radius: 0.3,
+  threshold: 1.0,
 });
 
 function validate(options: BloomOptions): void {

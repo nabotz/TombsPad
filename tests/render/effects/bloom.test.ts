@@ -60,7 +60,7 @@ describe('setupBloom', () => {
     expect(pass.strength).toBe(DEFAULT_BLOOM.strength);
     expect(pass.radius).toBe(DEFAULT_BLOOM.radius);
     expect(pass.threshold).toBe(DEFAULT_BLOOM.threshold);
-    expect(DEFAULT_BLOOM).toEqual({ strength: 0.6, radius: 0.4, threshold: 0.75 });
+    expect(DEFAULT_BLOOM).toEqual({ strength: 0.5, radius: 0.3, threshold: 1.0 });
     expect(Object.isFrozen(DEFAULT_BLOOM)).toBe(true);
   });
 
@@ -104,7 +104,7 @@ describe('BloomSetup.setOptions', () => {
     expect(() => bloom.setOptions(options)).toThrow(RangeError);
     expect(() => bloom.setOptions(options)).toThrow(name);
     const pass = bloomPassOf(bloom);
-    expect([pass.strength, pass.radius, pass.threshold]).toEqual([0.6, 0.4, 0.75]);
+    expect([pass.strength, pass.radius, pass.threshold]).toEqual([0.5, 0.3, 1.0]);
   });
 });
 

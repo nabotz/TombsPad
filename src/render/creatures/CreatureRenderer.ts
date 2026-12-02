@@ -1,20 +1,72 @@
 ﻿// CreatureRenderer - Manages Three.js meshes for critters
-// Syncs with game state and interpolates movement between beats
+// Syncs with game state and interpolates movement between beats. The models lead the state by
+// one beat (see update()), so a critter reaches a cell at the beat boundary where its note plays.
 //
-// NOTE: Particles are inert until updateParticles(deltaTime) is called.
-// Whoever builds the render loop (playground page / task 19) must call
-// updateParticles(dt) each frame to animate the particle system.
+// NOTE: Particles and critter pulses are inert until updateEffects(deltaTime) is called.
+// The render loop (startApp) must call updateEffects(dt) each frame, after interpolate(), so a
+// pulse's emissive write lands after the models' own per-frame animate().
 
 import * as THREE from 'three';
 import type { State, Critter, CritterType, NoteEvent } from '../../core/model/types.js';
+import { COLOR_COUNT } from '../../core/model/index.js';
+import { glowEnvelope, noteGlowColor, PULSE_TARGET } from '../effects/noteGlow.js';
 import { createCreatureModel } from './models/index.js';
 import { ParticleSystem } from './particles.js';
+
+/**
+ * Length of a critter pulse in seconds, the same as the cell flash (FLASH_LIFETIME) so a critter
+ * and its cell fade together. The emissive swells from the base to the glow colour over
+ * GLOW_ATTACK, decays back, and the exact base emissive is restored at this age.
+ */
+export const PULSE_LIFETIME = 0.45;
+
+/** A MeshStandardMaterial of one critter's model and its emissive when the model was created. */
+interface MaterialBase {
+  material: THREE.MeshStandardMaterial;
+  baseEmissive: THREE.Color;
+  baseIntensity: number;
+}
 
 interface CritterMesh {
   group: THREE.Group;
   targetPosition: THREE.Vector3;
   currentPosition: THREE.Vector3;
   critter: Critter;
+  /** Every distinct MeshStandardMaterial in the model, each listed once. */
+  materials: MaterialBase[];
+  /** Seconds since the pulse started; null while not pulsing. */
+  pulseAge: number | null;
+  /** Glow colour of the current pulse (linear RGB, HDR). */
+  pulseGlow: THREE.Color;
+}
+
+function isNoteColorIndex(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value < COLOR_COUNT;
+}
+
+/**
+ * Collect the model's MeshStandardMaterials once each and record their base emissive.
+ * Meshes inside one model may share a material (the ghost's two eyes use one), so the Set keeps
+ * each material once. Materials are not shared between critters: every create*() model factory
+ * builds its own materials on each call. A factory that hoisted a material to module scope would
+ * make one critter's pulse light every critter of that type.
+ */
+function collectMaterialBases(group: THREE.Object3D): MaterialBase[] {
+  const unique = new Set<THREE.MeshStandardMaterial>();
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const materials: THREE.Material[] = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    for (const material of materials) {
+      if (material instanceof THREE.MeshStandardMaterial) unique.add(material);
+    }
+  });
+  return Array.from(unique, (material) => ({
+    material,
+    baseEmissive: material.emissive.clone(),
+    baseIntensity: material.emissiveIntensity,
+  }));
 }
 
 /**
@@ -28,6 +80,8 @@ export class CreatureRenderer {
   private cellSize: number = 1.0; // World units per grid cell
   private particleSystem: ParticleSystem | null = null;
   private pendingPixelsPerUnit: number | null = null;
+  /** Reused by applyPulseWeight for the rest emissive, so a pulse frame allocates no Color. */
+  private readonly restScratch = new THREE.Color();
 
   constructor(scene: THREE.Scene, gridSize: { width: number; height: number }) {
     this.scene = scene;
@@ -35,13 +89,33 @@ export class CreatureRenderer {
   }
 
   /**
-   * Update meshes to match current state
-   * Call this after step() to set target positions
+   * Sync the models with `state` and set where each critter travels during the coming beat.
+   *
+   * Visual lead of one beat: a note sounds, and its cell flash and critter pulse fire, at the
+   * beat boundary where step() moves the critter onto the cell. So during the beat before that
+   * boundary the model travels from its cell in `state` to its cell in `next` (the state the
+   * next step will return), and interpolate(1) puts it there exactly at the boundary. For every
+   * critter in `state`:
+   * - currentPosition is its cell in `state` (where interpolate(0) shows it);
+   * - targetPosition is the cell of the critter with the same id in `next`, or its cell in
+   *   `state` when `next` is omitted or has no critter with that id.
+   * With one argument every critter therefore stands still on its state cell (paused).
+   *
+   * `next` is only read for positions. The caller computes it with step(state) and must not push
+   * it to the scheduler or fire its notes.
+   *
+   * A new critter gets a model placed on its state cell. A critter missing from `state` loses its
+   * model, together with any pulse in flight.
    */
-  update(state: State): void {
+  update(state: State, next?: State): void {
     const currentIds = new Set(state.critters.map((c) => c.id));
+    const nextById = new Map<number, Critter>();
+    if (next) {
+      for (const critter of next.critters) nextById.set(critter.id, critter);
+    }
 
-    // Remove meshes for critters that no longer exist
+    // Remove meshes for critters that no longer exist. The pulse state lives on the entry, so it
+    // is dropped with it.
     for (const [id, mesh] of this.critterMeshes.entries()) {
       if (!currentIds.has(id)) {
         this.scene.remove(mesh.group);
@@ -52,32 +126,40 @@ export class CreatureRenderer {
     // Add or update meshes
     for (const critter of state.critters) {
       const existing = this.critterMeshes.get(critter.id);
+      const from = this.gridToWorld(critter.position.x, critter.position.y);
+      const ahead = nextById.get(critter.id);
+      const to = ahead ? this.gridToWorld(ahead.position.x, ahead.position.y) : from.clone();
 
       if (existing) {
-        // Update target position for existing critter
-        existing.targetPosition.copy(this.gridToWorld(critter.position.x, critter.position.y));
+        // Both ends are set from the states, so the result never depends on how far the last
+        // interpolate() got.
+        existing.currentPosition.copy(from);
+        existing.targetPosition.copy(to);
         existing.critter = critter;
       } else {
-        // Create new mesh for new critter
+        // Create new mesh for new critter, standing on its state cell
         const model = this.createCreatureModel(critter.type);
-        const worldPos = this.gridToWorld(critter.position.x, critter.position.y);
 
-        model.position.copy(worldPos);
+        model.position.copy(from);
 
         this.scene.add(model);
 
         this.critterMeshes.set(critter.id, {
           group: model,
-          targetPosition: worldPos.clone(),
-          currentPosition: worldPos.clone(),
+          targetPosition: to,
+          currentPosition: from,
           critter,
+          materials: collectMaterialBases(model),
+          pulseAge: null,
+          pulseGlow: new THREE.Color(),
         });
       }
     }
   }
 
   /**
-   * Interpolate movement between beats
+   * Interpolate movement between beats: currentPosition at 0, targetPosition at 1 (eased).
+   * At 1 the target is also copied into the current position; update() sets both ends anyway.
    * @param beatProgress 0.0 at beat start, 1.0 at next beat
    */
   interpolate(beatProgress: number): void {
@@ -104,9 +186,12 @@ export class CreatureRenderer {
   }
 
   /**
-   * Trigger visual effect when critter plays a note
+   * Trigger visual effect when critter plays a note: pulse the critter's model in the note's
+   * glow colour (skipped when no model has note.critterId) and burst particles at the cell.
    */
   triggerNoteEffect(note: NoteEvent): void {
+    this.startPulse(note);
+
     // Lazily create particle system
     if (!this.particleSystem) {
       this.particleSystem = new ParticleSystem(this.scene);
@@ -126,13 +211,34 @@ export class CreatureRenderer {
   }
 
   /**
-   * Update particle animations
-   * Must be called each frame by the render loop
+   * Advance particles and critter pulses. Must be called each frame by the render loop, after
+   * interpolate(). A pulse blends each material's emissive between its base and the glow colour
+   * by glowEnvelope over PULSE_LIFETIME (fade in over GLOW_ATTACK, then decay), then restores the
+   * exact base emissive and intensity. A deltaTime that is not a finite number > 0 changes
+   * nothing.
    * @param deltaTime Time in seconds since last frame
    */
-  updateParticles(deltaTime: number): void {
+  updateEffects(deltaTime: number): void {
+    if (!Number.isFinite(deltaTime) || deltaTime <= 0) return;
+
     if (this.particleSystem) {
       this.particleSystem.update(deltaTime);
+    }
+
+    for (const mesh of this.critterMeshes.values()) {
+      if (mesh.pulseAge === null) continue;
+      mesh.pulseAge += deltaTime;
+
+      if (mesh.pulseAge >= PULSE_LIFETIME) {
+        mesh.pulseAge = null;
+        for (const base of mesh.materials) {
+          base.material.emissive.copy(base.baseEmissive);
+          base.material.emissiveIntensity = base.baseIntensity;
+        }
+        continue;
+      }
+
+      this.applyPulseWeight(mesh, glowEnvelope(mesh.pulseAge, PULSE_LIFETIME));
     }
   }
 
@@ -158,6 +264,36 @@ export class CreatureRenderer {
     if (this.particleSystem) {
       this.particleSystem.dispose();
       this.particleSystem = null;
+    }
+  }
+
+  /**
+   * Start (or restart at age 0) the pulse of the critter that played the note. Skipped when no
+   * model has note.critterId, or when note.colorIndex is not a palette index (noteGlowColor
+   * would throw, and this runs inside the scheduler's step).
+   */
+  private startPulse(note: NoteEvent): void {
+    const mesh = this.critterMeshes.get(note.critterId);
+    if (!mesh || !isNoteColorIndex(note.colorIndex)) return;
+
+    mesh.pulseGlow.copy(noteGlowColor(note.colorIndex, PULSE_TARGET));
+    mesh.pulseAge = 0;
+    // With the fade-in, the weight at age 0 is 0: the critter shows its rest emissive and the
+    // glow swells in over the next frames.
+    this.applyPulseWeight(mesh, glowEnvelope(0, PULSE_LIFETIME));
+  }
+
+  /**
+   * Set every material of a pulsing critter to the blend from its rest contribution (base colour
+   * x base intensity) to the pulse glow, at intensity 1. At weight 0 this shows the same emissive
+   * as the restored base.
+   */
+  private applyPulseWeight(mesh: CritterMesh, weight: number): void {
+    const rest = this.restScratch;
+    for (const base of mesh.materials) {
+      rest.copy(base.baseEmissive).multiplyScalar(base.baseIntensity);
+      base.material.emissive.lerpColors(rest, mesh.pulseGlow, weight);
+      base.material.emissiveIntensity = 1;
     }
   }
 

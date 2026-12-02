@@ -1,5 +1,6 @@
 // App wiring for TombsPad (Part B): canvas, toolbar, start screen, critters, lighting, bloom,
-// particles, the beat scheduler, and the playback controls (pause, tempo, scale, share).
+// particles, the note flash, the beat scheduler, and the playback controls (pause, tempo, scale,
+// share).
 //
 // One clock, one state. The scheduler (src/audio/scheduler.ts) is the only step loop: it calls
 // the step function installed with setStepFn() once per beat on the audio clock and keeps its own
@@ -22,6 +23,7 @@ import type { State } from '../core/model/index.js';
 import { CreatureRenderer } from '../render/creatures/CreatureRenderer.js';
 import { setupLighting } from '../render/effects/lighting.js';
 import { setupBloom } from '../render/effects/bloom.js';
+import { createNoteFlash } from '../render/effects/noteFlash.js';
 import { bindCritterTool } from './critterTool.js';
 import { resolveInitialState } from './initialState.js';
 import { createPausableStep } from './pausableStep.js';
@@ -31,7 +33,10 @@ import { mountStartScreen } from './startScreen.js';
 import { mountToolbar } from './toolbar.js';
 import type { ToolbarPlayback } from './toolbar.js';
 
-/** Largest particle time step per frame, so a background tab does not jump particles. */
+/**
+ * Largest effect time step per frame (particles, critter pulses, note flashes), so a background
+ * tab does not jump them.
+ */
 const MAX_FRAME_DT = 0.05;
 
 /** Keys whose keydown is not a user activation (MDN, User activation), so cannot resume audio. */
@@ -61,6 +66,12 @@ export function startApp(container: HTMLElement): void {
     width: state.grid.width,
     height: state.grid.height,
   });
+  // Cell flash layer: one InstancedMesh over the cells, off the raycast path. startApp has no
+  // teardown (the page lives until it is closed or reloaded), so flash.dispose() is never called.
+  const flash = createNoteFlash(scene, {
+    width: state.grid.width,
+    height: state.grid.height,
+  });
 
   // Particle point size in drawing-buffer pixels per world unit. Covers the pixel ratio and the
   // frustum that Canvas refits on resize.
@@ -76,9 +87,25 @@ export function startApp(container: HTMLElement): void {
     applyParticleScale();
   };
 
+  // The scheduler keeps calling this one wrapper; pausing only changes what pausable.stepFn does.
+  const pausable = createPausableStep(step);
+
+  // Visual lead of one beat. A step moves a critter onto a cell, and its note sounds (scheduler),
+  // flashes and pulses (step wrapper below) at that beat boundary. So during the beat before it,
+  // the model travels from its cell in `state` to its cell in step(state), and the frame loop's
+  // interpolate(phase) lands it there exactly at the boundary. step() is pure, so this preview is
+  // what the scheduler's next step returns unless an edit lands first, and every edit calls this
+  // again (mid-beat that recomputes the same targets, so nothing jumps). The preview is only read
+  // for positions: it is never pushed to the scheduler and its notes are never fired. While
+  // paused, critters stand on their state cells, where their last note played.
+  const showCritters = (): void => {
+    creatures.update(state, pausable.isPaused() ? undefined : step(state).state);
+  };
+
   canvas.onGridChange = (grid) => {
     state = { ...state, grid };
     setGameState(state);
+    showCritters();
   };
 
   const critterTool = bindCritterTool(canvas, {
@@ -86,15 +113,14 @@ export function startApp(container: HTMLElement): void {
     setState: (next) => {
       state = next;
       setGameState(state);
-      creatures.update(state);
+      // A critter placed mid-beat starts travelling at once, so it appears part of the way
+      // toward its next cell.
+      showCritters();
       toolbar.setMessage(null);
     },
     isActive: () => canvas.getActiveTool() === 'critter',
     onError: (message) => toolbar.setMessage(message),
   });
-
-  // The scheduler keeps calling this one wrapper; pausing only changes what pausable.stepFn does.
-  const pausable = createPausableStep(step);
 
   // Counts the beats whose real step ran, so the frame loop can tell whether the current beat's
   // step (and so its new targets) has arrived. Paused beats are not counted: they set no targets.
@@ -102,23 +128,27 @@ export function startApp(container: HTMLElement): void {
   setStepFn((s) => {
     const result = pausable.stepFn(s);
     // Paused: result is { state: s, notes: [] } and s is already the mirror. Nothing moved, so
-    // there is nothing to mirror, snap, update or burst.
+    // there is nothing to mirror, update or burst.
     if (pausable.isPaused()) return result;
     stepsTaken += 1;
     state = result.state;
-    // CreatureRenderer.interpolate only copies target to current at exactly 1.0; without this
-    // the critters would slide from stale positions.
-    creatures.interpolate(1);
-    creatures.update(state);
-    for (const note of result.notes) creatures.triggerNoteEffect(note);
+    // Not paused, so this is update(state, step(state).state): each critter now stands on the
+    // cell it just reached (its current position) and heads for the next one. update() sets
+    // both ends, so no interpolate(1) is needed first to bring current up to the old target.
+    showCritters();
+    for (const note of result.notes) {
+      creatures.triggerNoteEffect(note);
+      flash.trigger(note);
+    }
     return result;
   });
 
   // Load the starting state. restoreState fires onGridChange, which keeps `state` (critters
-  // included, since `state` is already the initial state) and pushes it to the scheduler.
+  // included, since `state` is already the initial state), pushes it to the scheduler and shows
+  // the critters; the two calls after it repeat that in case it did not fire.
   canvas.restoreState({ grid: state.grid });
   setGameState(state);
-  creatures.update(state);
+  showCritters();
 
   // Share fallback: the clipboard API is missing outside a secure context and can also refuse
   // (permission denied). Either way the link goes into a selectable field above the status line.
@@ -149,9 +179,11 @@ export function startApp(container: HTMLElement): void {
     isPaused: () => pausable.isPaused(),
     setPaused: (paused) => {
       pausable.setPaused(paused);
-      // Snap once to the target cell so critters rest there instead of mid-slide; the frame loop
-      // then holds at 1 for as long as the pad stays paused.
-      if (paused) creatures.interpolate(1);
+      // Pause: update(state), so critters snap back to their state cell, where their last note
+      // played (a small snap back if paused mid-beat), and the frame loop holds them there.
+      // Removing a critter by clicking then matches what is on screen. Resume:
+      // update(state, step(state).state), so they set off toward their next cell again.
+      showCritters();
     },
     getTempo: () => state.tempo,
     setTempo: (rawValue) => {
@@ -215,22 +247,38 @@ export function startApp(container: HTMLElement): void {
   // The scheduler steps from a 16 ms timer, so a frame can land after a beat boundary but before
   // that beat's step has run. The phase has already wrapped to ~0 while current/target are still
   // the previous beat's, which would slide critters back a cell. From the wrap (or any other phase
-  // drop, such as a slower tempo) until stepsTaken changes, hold at 1 (the target cell). While
-  // paused, hold at 1 on every frame.
+  // drop, such as a slower tempo) until stepsTaken changes, hold at 1: the cell the critter has
+  // just reached, where the pending step will play its note. (After a slower tempo mid-beat the
+  // hold shows that cell early and waits there for the note.) While paused, hold at 1 on every
+  // frame; update(state) has set target = current = the state cell, so that is where they rest.
+  // Before audio starts getBeatPhase() is 0, so critters show their state cells.
+  //
+  // The hold flag is cleared while paused and on the first frame after resuming. Paused beats
+  // still wrap the phase but are not counted in stepsTaken, so a flag set then would survive the
+  // resume and park each critter on its next cell (target 1 is now one beat ahead) for up to a
+  // beat before its note.
   let lastFrame: number | null = null;
   let lastPhase = 0;
   let lastSeenSteps = stepsTaken;
+  let lastPaused = pausable.isPaused();
   let holding = false;
   const frame = (now: number): void => {
     const dt = lastFrame === null ? 0 : (now - lastFrame) / 1000;
     lastFrame = now;
     const phase = getBeatPhase();
-    if (stepsTaken !== lastSeenSteps) holding = false;
+    const paused = pausable.isPaused();
+    if (paused || lastPaused || stepsTaken !== lastSeenSteps) holding = false;
     else if (phase < lastPhase) holding = true;
     lastPhase = phase;
     lastSeenSteps = stepsTaken;
-    creatures.interpolate(pausable.isPaused() || holding ? 1 : phase);
-    creatures.updateParticles(Math.min(dt, MAX_FRAME_DT));
+    lastPaused = paused;
+    creatures.interpolate(paused || holding ? 1 : phase);
+    // After interpolate: a model's animate() writes its own emissive there, and the pulse must
+    // overwrite it. Runs paused or not, so effects in flight finish fading. Both ignore dt <= 0,
+    // which the first frame passes.
+    const clampedDt = Math.min(dt, MAX_FRAME_DT);
+    creatures.updateEffects(clampedDt);
+    flash.update(clampedDt);
     bloom.render();
     requestAnimationFrame(frame);
   };

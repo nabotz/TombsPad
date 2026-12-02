@@ -2,13 +2,9 @@
 // Manages a pool of particles with deterministic spawning
 
 import * as THREE from 'three';
+import { COLOR_COUNT } from '../../core/model/index.js';
 import type { CritterType } from '../../core/model/types.js';
-
-// Mirrors COLOR_PALETTE in src/render/scene/Canvas.ts, which Part A keeps private.
-// Replace with a shared export if A exposes one.
-const NOTE_COLORS = [
-  0xff6b00, 0x8b00ff, 0x00ff41, 0xff0040, 0xffff00, 0x00cfff, 0xff69b4, 0xffffff,
-];
+import { noteGlowColor, PARTICLE_TARGET } from '../effects/noteGlow.js';
 
 const MAX_PARTICLES = 1000;
 const PARTICLE_LIFETIME = 0.5; // seconds
@@ -168,13 +164,19 @@ export class ParticleSystem {
 
   trigger(
     position: { readonly x: number; readonly y: number },
-    color: number,
+    colorIndex: number,
     critterType: CritterType,
   ): void {
     if (!this.geometry || !this.particles.length) return;
+    // noteGlowColor throws RangeError on a bad index; a bad note must not throw in the render
+    // loop, so an index that is not an integer in 0..COLOR_COUNT-1 (incl. NaN) spawns nothing.
+    if (!Number.isInteger(colorIndex) || colorIndex < 0 || colorIndex >= COLOR_COUNT) return;
 
     const config = BURST_CONFIGS[critterType];
-    const burstColor = new THREE.Color(NOTE_COLORS[color] ?? 0xffffff);
+    // HDR linear RGB at PARTICLE_TARGET luminance (1.2), computed once per burst. The colour
+    // attribute is Float32 and the shader writes it straight to the composer's HalfFloat target
+    // with no tone mapping, so values above 1.0 reach the bloom pass's threshold of 1.0.
+    const burstColor = noteGlowColor(colorIndex, PARTICLE_TARGET);
     const spawnY = 0.4;
 
     // Spawn particles
