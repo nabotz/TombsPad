@@ -1,6 +1,6 @@
 // App wiring for TombsPad (Part B): canvas, toolbar, start screen, critters, lighting, bloom,
-// particles, the note flash, the beat scheduler, and the playback controls (pause, tempo, scale,
-// share).
+// particles, the note flash, the board decoration, the beat scheduler, and the playback controls
+// (pause, tempo, scale, share).
 //
 // One clock, one state. The scheduler (src/audio/scheduler.ts) is the only step loop: it calls
 // the step function installed with setStepFn() once per beat on the audio clock and keeps its own
@@ -23,6 +23,7 @@ import type { State } from '../core/model/index.js';
 import { CreatureRenderer } from '../render/creatures/CreatureRenderer.js';
 import { setupLighting } from '../render/effects/lighting.js';
 import { setupBloom } from '../render/effects/bloom.js';
+import { createBoardDecor } from '../render/effects/boardDecor.js';
 import { createNoteFlash } from '../render/effects/noteFlash.js';
 import { bindCritterTool } from './critterTool.js';
 import { resolveInitialState } from './initialState.js';
@@ -72,6 +73,12 @@ export function startApp(container: HTMLElement): void {
     width: state.grid.width,
     height: state.grid.height,
   });
+  // Graveyard decoration around the board (frame, ground, tombstones, fog), off the raycast
+  // path. Same as the flash: startApp has no teardown, so decor.dispose() is never called.
+  const decor = createBoardDecor(scene, {
+    width: state.grid.width,
+    height: state.grid.height,
+  });
 
   // Particle point size in drawing-buffer pixels per world unit. Covers the pixel ratio and the
   // frustum that Canvas refits on resize.
@@ -80,11 +87,29 @@ export function startApp(container: HTMLElement): void {
     renderer.getDrawingBufferSize(bufferSize);
     creatures.setParticlePixelsPerUnit(bufferSize.y / (camera.top - camera.bottom));
   };
-  // Canvas's first resize ran inside initCanvas, so read the current sizes from the renderer.
+  // Show the margin decoration that fits inside the camera rect Canvas has just refitted. One
+  // frustum object, refilled on every resize.
+  const frustum = {
+    left: camera.left,
+    right: camera.right,
+    top: camera.top,
+    bottom: camera.bottom,
+  };
+  const applyDecorLayout = (): void => {
+    frustum.left = camera.left;
+    frustum.right = camera.right;
+    frustum.top = camera.top;
+    frustum.bottom = camera.bottom;
+    decor.layout(frustum);
+  };
+  // Canvas's first resize ran inside initCanvas, so read the current sizes from the renderer and
+  // the camera.
   applyParticleScale();
+  applyDecorLayout();
   canvas.onResize = (w, h) => {
     bloom.setSize(w, h);
     applyParticleScale();
+    applyDecorLayout();
   };
 
   // The scheduler keeps calling this one wrapper; pausing only changes what pausable.stepFn does.
