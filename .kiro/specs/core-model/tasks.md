@@ -333,7 +333,7 @@ Semua task hanya membuat, mengubah, atau menghapus file di `src/core/model/` dan
     - _Requirements: 6.4, 6.8, 8.1_
 
   - [x] 11.3 Tulis property test Property 12 di `tests/core/model/defaultStep.prop.test.ts`
-    - **Property 12: step setara createStep(stub)**
+    - **Property 12: step setara createStep(moveCritter)**
     - **Validates: Requirements 6.4**
 
 - [x] 12. Checkpoint: step dan defaultStep

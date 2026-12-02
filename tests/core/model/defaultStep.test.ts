@@ -1,16 +1,11 @@
 // Unit tests for the default `step` export in defaultStep.ts (Requirements 6.4, 6.8, 8.1): its
-// type, its result on an example State compared with createStep(stubMovementRule) and with the
+// type, its result on an example State compared with createStep(moveCritter) and with the
 // expected values, and that `step` and `createStep` from index.ts are functions as soon as the
 // imports finish, whichever of defaultStep.ts and index.ts loads first.
 
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import {
-  createStep,
-  FORMAT_VERSION,
-  isValidState,
-  step,
-  stubMovementRule,
-} from '../../../src/core/model/index';
+import { moveCritter } from '../../../src/core/critters/move';
+import { createStep, FORMAT_VERSION, isValidState, step } from '../../../src/core/model/index';
 import type { NoteEvent, State, StepFunction, StepResult } from '../../../src/core/model/index';
 
 // A 3×2 grid. Row 0 is [empty, color 5, empty] and row 1 is [empty, empty, color 0].
@@ -29,10 +24,12 @@ const EXAMPLE: State = {
     ],
   },
   critters: [
-    // Moves right from (0, 0) onto the color-5 cell at (1, 0), so it plays a note.
+    // (1, 0) is in bounds, so moveCritter moves it right from (0, 0) onto the color-5 cell at
+    // (1, 0), still facing right. It plays a note.
     { id: 4, type: 'ghost', position: { x: 0, y: 0 }, direction: 'right' },
-    // Leaves the color-0 cell at (2, 1). It faces the right edge, so the stub turns it left and
-    // moves it onto the empty cell at (1, 1). It plays no note.
+    // Leaves the color-0 cell at (2, 1). It faces the right edge, so moveCritter turns it left
+    // and moves it onto the empty cell at (1, 1). It plays no note. moveCritter passes counters
+    // through unchanged, so zigzagStep stays 2.
     {
       id: 1,
       type: 'spider',
@@ -78,12 +75,12 @@ describe('step', () => {
     expect(typeof step).toBe('function');
   });
 
-  it('equals createStep(stubMovementRule) on a State whose critter ends on a colored cell', () => {
+  it('equals createStep(moveCritter) on a State whose critter ends on a colored cell', () => {
     expect(isValidState(EXAMPLE)).toBe(true);
 
     const result = step(EXAMPLE);
 
-    expect(result).toStrictEqual(createStep(stubMovementRule)(EXAMPLE));
+    expect(result).toStrictEqual(createStep(moveCritter)(EXAMPLE));
     // Checked against fixed values as well, so the test fails if both functions go wrong the
     // same way.
     expect(result).toStrictEqual(EXPECTED);

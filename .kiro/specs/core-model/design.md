@@ -99,7 +99,7 @@ Garis putus-putus adalah ketergantungan masa depan yang membentuk siklus `index.
 
 ### Keputusan desain: siklus impor aman di segala urutan (Requirement 6 kriteria 8)
 
-Setelah aturan gerak B di-merge, `defaultStep.ts` akan mengimpor `moveCritter` dari `src/core/critters/move.ts`, sementara `move.ts` mengimpor tipe dan helper dari `src/core/model/index.ts`. Dengan ES module, siklus ini berisiko kalau `step` dibangun saat inisialisasi modul:
+Sejak aturan gerak B di-merge, `defaultStep.ts` mengimpor `moveCritter` dari `src/core/critters/move.ts`, sementara `move.ts` mengimpor tipe dan helper dari `src/core/model/index.ts`. Dengan ES module, siklus ini berisiko kalau `step` dibangun saat inisialisasi modul:
 
 ```ts
 // BERISIKO — jangan dipakai:
@@ -112,12 +112,12 @@ Kalau `move.ts` diimpor lebih dulu, ia memicu evaluasi `index.ts`, yang mengeval
 
 ```ts
 // src/core/model/defaultStep.ts
-import { stubMovementRule } from './stubMovement'; // nanti: import { moveCritter } from '../critters/move'
+import { moveCritter } from '../critters/move';
 import { stepWith } from './step';
 import type { State, StepResult } from './types';
 
 export function step(state: State): StepResult {
-  return stepWith(stubMovementRule, state); // nanti: stepWith(moveCritter, state)
+  return stepWith(moveCritter, state);
 }
 ```
 
@@ -235,7 +235,7 @@ export function step(state: State): StepResult; // StepFunction dengan Movement_
 ```
 
 - `createStep(rule)` mengembalikan `(state) => stepWith(rule, state)` tanpa memanggil `rule` saat dibuat (Requirement 6 kriteria 3).
-- Selama aturan B belum di-merge, `step(s)` Deep_Equal dengan `createStep(stubMovementRule)(s)` untuk semua Valid_State (Requirement 6 kriteria 4).
+- `step(s)` Deep_Equal dengan `createStep(moveCritter)(s)` untuk semua Valid_State (Requirement 6 kriteria 4). Sebelum PR #20, Movement_Rule default-nya `stubMovementRule`.
 - `stubMovementRule(critter, grid)` (Requirement 7):
   - Maju satu cell ke arah Direction; kalau In_Bounds → kembalikan posisi itu dan Direction tanpa berubah (kriteria 1).
   - Kalau maju keluar grid tetapi mundur (Opposite_Direction) In_Bounds → kembalikan posisi mundur dan Opposite_Direction (berbalik lalu mundur satu cell dalam satu beat) (kriteria 2).
@@ -486,9 +486,9 @@ Untuk semua Valid_State dengan `nextCritterId < Number.MAX_SAFE_INTEGER`, `alloc
 
 **Validates: Requirements 5.8**
 
-### Property 12: step setara createStep(stub)
+### Property 12: step setara createStep(moveCritter)
 
-Untuk semua Valid_State `s`, `step(s)` Deep_Equal dengan `createStep(stubMovementRule)(s)`.
+Untuk semua Valid_State `s`, `step(s)` Deep_Equal dengan `createStep(moveCritter)(s)`.
 
 **Validates: Requirements 6.4**
 
