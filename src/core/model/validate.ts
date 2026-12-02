@@ -124,7 +124,19 @@ function isInBoundsPosition(value: unknown, width: number, height: number): bool
   );
 }
 
-function isValidCell(value: unknown, width: number, height: number): boolean {
+/**
+ * True when `value` is a valid Cell for a `width` × `height` grid, by the same rules
+ * isValidState applies to each cell (Requirement 4.3, 4.7, 4.8, 4.9, 4.18, 4.21): only the
+ * Cell field names, `colorIndex` null or a strict integer 0..COLOR_COUNT − 1, `special` an
+ * exact CellSpecial name, no optional field set to undefined, and `portalPair` only with
+ * `special: 'portal'` and inside the grid. The portalPair coordinates use the strict integer
+ * rule, so -0 is rejected here, unlike the public isInBounds helper.
+ *
+ * Never throws for the same values as isValidState. `width` and `height` are not checked;
+ * callers pass the dimensions of a grid they already trust. Exported for grid.ts (withCell)
+ * but not re-exported from index.ts, so like isStrictInteger it is not public API.
+ */
+export function isValidCell(value: unknown, width: number, height: number): boolean {
   if (!isRecord(value) || !hasShape(value, CELL_SHAPE)) {
     return false;
   }

@@ -80,6 +80,7 @@ Spec ini mendefinisikan model data bersama TombsPad dan satu jam permainan (`ste
 - **Step_Result**: objek `{ state, notes }` berisi State berikutnya dan daftar Note_Event.
 - **cellAt**: helper `cellAt(grid, x, y)` yang mengembalikan Cell pada koordinat itu.
 - **isInBounds**: helper `isInBounds(grid, x, y)` yang memeriksa apakah koordinat itu In_Bounds.
+- **Cell_Updater**: helper `withCell(grid, x, y, cell)` yang mengembalikan Grid baru dengan Cell pada (x, y) diganti, tanpa mengubah Grid masukan.
 - **State_Validator**: fungsi `isValidState(value)`.
 - **State_Factory**: fungsi `createInitialState(options?)`.
 - **Id_Allocator**: fungsi `allocateCritterId(state)`.
@@ -299,3 +300,20 @@ Spec ini mendefinisikan model data bersama TombsPad dan satu jam permainan (`ste
 7. THE Core_Model_Tests SHALL menempatkan property test untuk setiap kriteria FOR ALL di Requirement 1 sampai 11 di `tests/core/model/<nama>.prop.test.ts`, dengan `<nama>` adalah file `src/core/model/<nama>.ts` yang berisi fungsi atau tipe yang diuji property itu. Property kriteria FOR ALL di Requirement 11 yang menguji State_Generators sendiri ditempatkan di `tests/core/model/arbitraries.prop.test.ts`.
 8. WHEN pull request branch `feature/core-model` ke `main` siap di-merge, THE TombsPad_Repository SHALL berisi perubahan branch itu (file yang dibuat, diubah, dipindah, atau dihapus) hanya di `src/core/model/`, `tests/core/model/`, `.kiro/specs/core-model/`, dan `docs/kiro-log/nabotz.md`, sehingga file shared (`src/main.ts`, `index.html`, `package.json`, `package-lock.json`) serta semua path milik `sendori` dan `zenquessence` menurut peta kepemilikan tidak berubah.
 9. IF sebuah task core-model membutuhkan perubahan pada file di luar path yang diizinkan di kriteria 8, THEN THE TombsPad_Repository SHALL memuat perubahan yang dibutuhkan itu, beserta nama file dan pemiliknya (`sendori`, `zenquessence`, atau `shared` untuk file shared), di bagian "Needs from other parts" pada design core-model.
+
+### Requirement 13: Mengganti satu cell (`withCell`)
+
+**User Story:** Sebagai pengembang A (`sendori`), saya ingin helper murni untuk mengganti satu Cell di sebuah Grid, supaya `src/render/scene/Canvas.ts` bisa melukis dan meng-undo tanpa menulis sendiri logika pembaruan immutable.
+
+#### Acceptance Criteria
+
+1. THE Core_Model SHALL mengekspor `withCell(grid: Grid, x: number, y: number, cell: Cell): Grid` dari `src/core/model/index.ts`, sehingga daftar ekspor runtime publik (Requirement 1 kriteria 1, 7, dan 8) bertambah tepat satu nama, yaitu `withCell`, tanpa mengubah ekspor lain.
+2. WHEN `withCell(grid, x, y, cell)` dipanggil dengan koordinat (x, y) yang In_Bounds dan `cell` yang valid, THE Cell_Updater SHALL mengembalikan objek Grid baru yang `width` dan `height`-nya sama dengan `grid` dan yang `cells`-nya array baru, bukan `grid.cells`.
+3. WHEN Cell_Updater mengembalikan Grid, THE Cell_Updater SHALL menempatkan pada indeks `y * width + x` sebuah Cell baru yang Deep_Equal dengan `cell`, tidak identik menurut `===` dengan `cell`, tidak berbagi objek `portalPair` dengan `cell`, dan tanpa field opsional (`special`, `portalPair`) yang tidak ada pada `cell`.
+4. WHEN Cell_Updater mengembalikan Grid, THE Cell_Updater SHALL membuat setiap elemen `cells` selain pada indeks `y * width + x` identik menurut `===` dengan elemen pada indeks yang sama di `grid.cells`.
+5. WHEN `withCell` dipanggil, THE Cell_Updater SHALL membiarkan `grid` dan `cell` masukan Deep_Equal dengan salinan yang diambil sebelum panggilan, termasuk pada panggilan yang melempar `RangeError`.
+6. IF koordinat (x, y) tidak In_Bounds menurut aturan yang sama dengan `isInBounds` (dengan `-0` dihitung sama dengan 0), THEN THE Cell_Updater SHALL melempar `RangeError` yang pesannya menyebut koordinat itu, tanpa mengembalikan Grid.
+7. IF `cell` bukan Cell yang valid untuk `grid` menurut aturan yang sama dengan yang dipakai State_Validator untuk Cell (Requirement 4 kriteria 3, 7, 8, 9, 18, dan 21: `colorIndex`, `special`, `portalPair` yang In_Bounds untuk Grid ini, tanpa kunci asing, dan tanpa field opsional bernilai `undefined`), THEN THE Cell_Updater SHALL melempar `RangeError` tanpa mengembalikan Grid, sehingga Valid_State tetap valid.
+8. FOR ALL Valid_State `s`, koordinat (x, y) In_Bounds untuk `s.grid`, dan Cell `c` yang valid untuk `s.grid`, THE Cell_Updater SHALL menghasilkan Grid `g = withCell(s.grid, x, y, c)` yang membuat `isValidState({ ...s, grid: g })` bernilai `true`, dengan `cellAt(g, x, y)` Deep_Equal dengan `c` dan `cellAt(g, x2, y2)` Deep_Equal dengan `cellAt(s.grid, x2, y2)` untuk setiap Position lain (x2, y2) yang In_Bounds.
+9. FOR ALL Valid_State `s`, koordinat (x, y) In_Bounds untuk `s.grid`, dan Cell `c` yang valid untuk `s.grid`, dengan `old` sama dengan `cellAt(s.grid, x, y)`, THE Cell_Updater SHALL menghasilkan `withCell(withCell(s.grid, x, y, c), x, y, old)` yang Deep_Equal dengan `s.grid` (round-trip undo).
+10. THE Cell_Updater SHALL menghitung hasilnya hanya dari argumen dan konstanta tingkat modul Core_Model, secara murni dan deterministik, mengikuti aturan Requirement 10.
