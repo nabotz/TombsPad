@@ -6,7 +6,7 @@
 // updateParticles(dt) each frame to animate the particle system.
 
 import * as THREE from 'three';
-import type { State, Critter, CritterType, NoteEvent } from '../../core/model/types.js';
+import type { State, Critter, Direction, NoteEvent } from '../../core/model/types.js';
 import { createCreatureModel } from './models/index.js';
 import { ParticleSystem } from './particles.js';
 
@@ -16,6 +16,13 @@ interface CritterMesh {
   currentPosition: THREE.Vector3;
   critter: Critter;
 }
+
+const HEADING: Readonly<Record<Direction, number>> = {
+  up: Math.PI,
+  down: 0,
+  left: -Math.PI / 2,
+  right: Math.PI / 2,
+};
 
 /**
  * Manages 3D creatures in the scene
@@ -39,12 +46,12 @@ export class CreatureRenderer {
    * Call this after step() to set target positions
    */
   update(state: State): void {
-    const currentIds = new Set(state.critters.map((c) => c.id));
+    const current = new Map(state.critters.map((critter) => [critter.id, critter]));
 
     // Remove meshes for critters that no longer exist
     for (const [id, mesh] of this.critterMeshes.entries()) {
-      if (!currentIds.has(id)) {
-        this.scene.remove(mesh.group);
+      if (current.get(id)?.type !== mesh.critter.type) {
+        this.removeModel(mesh.group);
         this.critterMeshes.delete(id);
       }
     }
@@ -57,12 +64,14 @@ export class CreatureRenderer {
         // Update target position for existing critter
         existing.targetPosition.copy(this.gridToWorld(critter.position.x, critter.position.y));
         existing.critter = critter;
+        existing.group.rotation.y = HEADING[critter.direction];
       } else {
         // Create new mesh for new critter
-        const model = this.createCreatureModel(critter.type);
+        const model = createCreatureModel(critter.type);
         const worldPos = this.gridToWorld(critter.position.x, critter.position.y);
 
         model.position.copy(worldPos);
+        model.rotation.y = HEADING[critter.direction];
 
         this.scene.add(model);
 
@@ -80,9 +89,12 @@ export class CreatureRenderer {
    * Interpolate movement between beats
    * @param beatProgress 0.0 at beat start, 1.0 at next beat
    */
-  interpolate(beatProgress: number): void {
+  interpolate(beatProgress: number, reducedMotion = false): void {
     // Apply easing for smooth movement
     const t = this.easeInOutQuad(beatProgress);
+    // Hold the clay poses in short exposures while the path follows the existing audio clock.
+    const time = reducedMotion ? 0 : Math.floor((performance.now() / 1000) * 12) / 12;
+    const pose = reducedMotion ? 0 : Math.floor(beatProgress * 8) / 8;
 
     for (const mesh of this.critterMeshes.values()) {
       // Interpolate position
@@ -90,8 +102,7 @@ export class CreatureRenderer {
 
       // Call creature-specific animation if available
       if (mesh.group.userData.animate) {
-        const time = performance.now() / 1000;
-        mesh.group.userData.animate(time, beatProgress);
+        mesh.group.userData.animate(time, pose);
       }
     }
 
@@ -151,7 +162,7 @@ export class CreatureRenderer {
    */
   dispose(): void {
     for (const mesh of this.critterMeshes.values()) {
-      this.scene.remove(mesh.group);
+      this.removeModel(mesh.group);
     }
     this.critterMeshes.clear();
 
@@ -176,12 +187,16 @@ export class CreatureRenderer {
     );
   }
 
-  /**
-   * Create 3D model for a creature type
-   * Supports all four creature types: ghost, pumpkin, bat, spider
-   */
-  private createCreatureModel(type: CritterType): THREE.Group {
-    return createCreatureModel(type);
+  private removeModel(model: THREE.Group): void {
+    model.removeFromParent();
+    const disposables = new Set<THREE.BufferGeometry | THREE.Material>();
+    model.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      disposables.add(object.geometry);
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) disposables.add(material);
+    });
+    for (const disposable of disposables) disposable.dispose();
   }
 
   /**

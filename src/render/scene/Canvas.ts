@@ -2,16 +2,18 @@
  * Canvas.ts
  * Main Three.js 3D canvas module for TombsPad.
  *
- * Owns the Three.js scene, OrthographicCamera (toggleable 3D isometric / 2D top view),
+ * Owns the Three.js scene, perspective camera (tilted 3D / top-down 2D),
  * WebGLRenderer, 16x16 raised 3D rune tiles with beat bounce + hover ring, and spooky stage.
  * Handles paint/erase actions, undo stack, and grid state restoration.
  */
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cellAt, withCell } from '../../core/model/grid';
 import { createInitialState } from '../../core/model/state';
 import type { Grid, Cell, ColorIndex } from '../../core/model/types';
 import { createSpookyStage, type SpookyStageHandle } from './spookyStage';
+import { drawRune, RUNES } from './runePalette';
 
 /** Tools selectable on the canvas. */
 export type CanvasTool = 'paint' | 'erase' | 'critter';
@@ -25,33 +27,20 @@ export type CameraViewMode = '3d' | '2d';
 
 const GRID_SIZE = 16; // 16x16 grid
 
-/** 8 Halloween-themed colors, index 0–7 */
-const COLOR_PALETTE: string[] = [
-  '#ff6b00', // orange
-  '#8b00ff', // purple
-  '#00ff41', // green
-  '#ff0040', // red
-  '#ffff00', // yellow
-  '#00cfff', // cyan
-  '#ff69b4', // pink
-  '#ffffff', // white
-];
-
-/** Default unpainted stone tile color */
-const UNPAINTED_COLOR = '#1b1330';
-const UNPAINTED_EMISSIVE = '#0b0618';
+const STONE_TINTS = [0x4e4b55, 0x504d56, 0x54505a, 0x4b4853, 0x514d54];
+const RUNE_EMISSIVE = 0.28;
 
 /** Maximum entries retained in the undo stack */
 const UNDO_STACK_MAX = 10;
 
-const BASE_HALF_EXTENT_3D = 11.2;
+const BASE_HALF_EXTENT_3D = 11.05;
 const BASE_FOV_3D = 34;
-const TILT_DEG = 23;
-const TARGET_Z_3D = 1.3;
+const TILT_DEG = 28;
+const TARGET_Z_3D = 0.8;
 
 const BASE_HALF_EXTENT_2D = 11.4;
 const BASE_FOV_2D = 14;
-const TARGET_Z_2D = 1.4;
+const TARGET_Z_2D = 0;
 
 const TILE_BASE_Y = -0.14;
 const TILE_HEIGHT = 0.28;
@@ -83,8 +72,13 @@ let activeColor = 0;
 /** Camera view mode ('3d' subtle front-tilted perspective default or '2d' top-down) */
 let cameraMode: CameraViewMode = '3d';
 
-/** Flat array of 256 THREE.Mesh objects. Index = row * 16 + col. */
-let meshGrid: THREE.Mesh[] = [];
+type RuneMark = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+type StoneTile = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+
+/** Flat tile arrays. Index = row * 16 + col. The raycaster only sees the stone surfaces. */
+let meshGrid: StoneTile[] = [];
+let runeMarks: RuneMark[] = [];
+let runeMaterials: THREE.MeshBasicMaterial[] = [];
 
 /** Active vertical pulse timers (in seconds remaining) per cell index. */
 const pulseRemaining = new Float32Array(GRID_SIZE * GRID_SIZE);
@@ -100,20 +94,29 @@ let renderOverride: (() => void) | null = null;
 // Internal helpers
 // ---------------------------------------------------------------------------
 
+function createRuneMaterial(path: string, color: string): THREE.MeshBasicMaterial {
+  const map = new THREE.CanvasTexture(drawRune(path));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const ink = new THREE.Color(color).lerp(new THREE.Color('#fff2d7'), 0.36);
+  return new THREE.MeshBasicMaterial({ color: ink, map, transparent: true, depthWrite: false });
+}
+
 function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null): void {
   const index = row * GRID_SIZE + col;
   const mesh = meshGrid[index];
   if (!mesh) return;
-  const material = mesh.material as THREE.MeshStandardMaterial;
+  const material = mesh.material;
+  const mark = runeMarks[index];
+  material.color.set(STONE_TINTS[(col * 3 + row * 7) % STONE_TINTS.length]);
+  mark.visible = colorIndex !== null;
   if (colorIndex !== null) {
-    const hex = COLOR_PALETTE[colorIndex];
-    material.color.set(hex);
+    const hex = RUNES[colorIndex].color;
     material.emissive.set(hex);
-    material.emissiveIntensity = 0.85;
+    material.color.lerp(material.emissive, 0.18);
+    material.emissiveIntensity = RUNE_EMISSIVE;
+    mark.material = runeMaterials[colorIndex];
   } else {
-    material.color.set(UNPAINTED_COLOR);
-    material.emissive.set(UNPAINTED_EMISSIVE);
-    material.emissiveIntensity = 0.18;
+    material.emissive.set(0x000000);
   }
 }
 
@@ -158,7 +161,6 @@ function applyCameraPose(mode: CameraViewMode): void {
  */
 export function initCanvas(container: HTMLElement) {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color('#090614');
 
   if (stageHandle) {
     stageHandle.dispose();
@@ -175,25 +177,26 @@ export function initCanvas(container: HTMLElement) {
 
   // Dark slate mortar plane beneath the 3D tiles.
   const mortarGeo = new THREE.PlaneGeometry(16.1, 16.1);
-  const mortarMat = new THREE.MeshBasicMaterial({ color: '#0c0818' });
+  const mortarMat = new THREE.MeshBasicMaterial({ color: '#211f28' });
   const mortar = new THREE.Mesh(mortarGeo, mortarMat);
   mortar.rotation.x = -Math.PI / 2;
   mortar.position.set(0, -0.275, 0);
   scene.add(mortar);
 
   // Raised 3D bevel rune tiles (top faces sit cleanly at y = 0).
-  const geometry = new THREE.BoxGeometry(0.9, TILE_HEIGHT, 0.9);
+  const geometry = new RoundedBoxGeometry(0.93, TILE_HEIGHT, 0.93, 1, 0.045);
+  const markGeometry = new THREE.PlaneGeometry(0.77, 0.77);
+  markGeometry.rotateX(-Math.PI / 2);
   meshGrid = [];
+  runeMarks = [];
+  runeMaterials = RUNES.map(({ path, color }) => createRuneMaterial(path, color));
   pulseRemaining.fill(0);
 
   for (let row = 0; row < GRID_SIZE; row++) {
     for (let col = 0; col < GRID_SIZE; col++) {
       const material = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(UNPAINTED_COLOR),
-        emissive: new THREE.Color(UNPAINTED_EMISSIVE),
-        emissiveIntensity: 0.18,
-        roughness: 0.72,
-        metalness: 0.14,
+        map: stageHandle.stoneGrain,
+        roughness: 0.96,
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(col - 7.5, TILE_BASE_Y, row - 7.5);
@@ -201,6 +204,11 @@ export function initCanvas(container: HTMLElement) {
 
       scene.add(mesh);
       meshGrid[row * GRID_SIZE + col] = mesh;
+      const mark = new THREE.Mesh(markGeometry, runeMaterials[0]);
+      mark.position.y = TILE_HEIGHT / 2 + 0.007;
+      mesh.add(mark);
+      runeMarks[row * GRID_SIZE + col] = mark;
+      updateMeshColor(col, row, null);
     }
   }
 
@@ -227,7 +235,7 @@ export function initCanvas(container: HTMLElement) {
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(meshGrid);
+    const hits = raycaster.intersectObjects(meshGrid, false);
     if (hits.length === 0) return null;
     return hits[0].object.userData as { col: number; row: number };
   }
@@ -392,31 +400,19 @@ export function initCanvas(container: HTMLElement) {
     },
 
     /** Advance 3D tile bounce animations and spooky lantern/firefly atmosphere. */
-    tickEffects(elapsedSec: number, dt: number): void {
+    tickEffects(elapsedSec: number, dt: number, reducedMotion: boolean): void {
       stageHandle?.update(elapsedSec);
       for (let i = 0; i < GRID_SIZE * GRID_SIZE; i += 1) {
         const rem = pulseRemaining[i];
         const mesh = meshGrid[i];
         if (!mesh) continue;
-        if (rem > 0) {
-          const nextRem = Math.max(0, rem - dt);
-          pulseRemaining[i] = nextRem;
-          const t = nextRem / PULSE_DURATION;
-          const lift = Math.sin(t * Math.PI) * 0.24;
-          mesh.position.y = TILE_BASE_Y + lift;
-          const col = i % GRID_SIZE;
-          const row = Math.floor(i / GRID_SIZE);
-          const hasColor = cellAt(grid, col, row)?.colorIndex !== null;
-          const mat = mesh.material as THREE.MeshStandardMaterial;
-          mat.emissiveIntensity = hasColor ? 0.85 + 0.9 * t : 0.18 + 0.4 * t;
-        } else if (mesh.position.y !== TILE_BASE_Y) {
-          mesh.position.y = TILE_BASE_Y;
-          const col = i % GRID_SIZE;
-          const row = Math.floor(i / GRID_SIZE);
-          const hasColor = cellAt(grid, col, row)?.colorIndex !== null;
-          const mat = mesh.material as THREE.MeshStandardMaterial;
-          mat.emissiveIntensity = hasColor ? 0.85 : 0.18;
-        }
+        if (rem <= 0) continue;
+        const nextRem = Math.max(0, rem - dt);
+        pulseRemaining[i] = nextRem;
+        const t = nextRem / PULSE_DURATION;
+        const lift = reducedMotion ? 0 : Math.sin(t * Math.PI) * 0.14;
+        mesh.position.y = TILE_BASE_Y + lift;
+        mesh.material.emissiveIntensity = RUNE_EMISSIVE + (reducedMotion ? 0.25 : 0.57) * t;
       }
     },
 

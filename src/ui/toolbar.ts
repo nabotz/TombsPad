@@ -1,5 +1,4 @@
-// Plain-DOM Spooky Smoked Glass HUD (floating header transport, toast states, and collapsible
-// bottom tool dock + 4-channel mixer) layered cleanly over the full-screen 3D canvas.
+// Transport, editing tools, and mixer surrounding the playable altar.
 
 import {
   SCALE_IDS,
@@ -17,6 +16,7 @@ import {
   type SampleLoadStatus,
 } from '../audio/AudioEngine.js';
 import type { CameraViewMode } from '../render/scene/Canvas.js';
+import { drawRune, RUNES } from '../render/scene/runePalette.js';
 import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
 import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
@@ -60,26 +60,15 @@ export interface Toolbar {
   syncDawControls(): void;
   syncAudioState(status: SampleLoadStatus, audioStarted: boolean): void;
   pulseBeat(): void;
+  pulseChannel(type: CritterType): void;
   getOverlayElement(): HTMLElement;
 }
-
-// Mirrors COLOR_PALETTE in src/render/scene/Canvas.ts (index 0-7). Keep the two in sync.
-const SWATCHES: ReadonlyArray<{ readonly hex: number; readonly name: string }> = [
-  { hex: 0xff6b00, name: 'orange' },
-  { hex: 0x8b00ff, name: 'purple' },
-  { hex: 0x00ff41, name: 'green' },
-  { hex: 0xff0040, name: 'red' },
-  { hex: 0xffff00, name: 'yellow' },
-  { hex: 0x00cfff, name: 'cyan' },
-  { hex: 0xff69b4, name: 'pink' },
-  { hex: 0xffffff, name: 'white' },
-];
 
 interface ToggleItem<T> {
   readonly value: T;
   readonly label: string;
   readonly ariaLabel?: string;
-  readonly swatch?: number;
+  readonly swatch?: (typeof RUNES)[number];
 }
 
 interface ToggleGroup<T> {
@@ -117,7 +106,8 @@ function toggleGroup<T>(
     }
     if (item.swatch !== undefined) {
       button.classList.add('tp-swatch');
-      button.style.background = `#${item.swatch.toString(16).padStart(6, '0')}`;
+      button.style.setProperty('--tp-rune', item.swatch.color);
+      button.style.setProperty('--tp-rune-cut', `url("${drawRune(item.swatch.path).toDataURL()}")`);
     }
     button.addEventListener('click', () => onSelect(item.value));
     element.appendChild(button);
@@ -133,17 +123,7 @@ function toggleGroup<T>(
   };
 }
 
-function makeDivider(): HTMLElement {
-  const div = document.createElement('span');
-  div.className = 'tp-divider';
-  div.setAttribute('aria-hidden', 'true');
-  return div;
-}
-
-/**
- * Mount the non-blocking Spooky Smoked Glass HUD overlay over `container` (#app) while keeping
- * `#app` as a full-screen 3D WebGL stage.
- */
+/** Frame the 3D stage with the transport and editing console. */
 export function mountToolbar(container: HTMLElement): Toolbar {
   injectSpookyHudStyle();
   container.parentElement?.classList.add('tp-root');
@@ -163,19 +143,16 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const overlay = document.createElement('div');
   overlay.className = 'tp-hud-overlay';
 
-  // -------------------------------------------------------------------------
-  // Top row: floating transport HUD + status toast pill
-  // -------------------------------------------------------------------------
   const topRow = document.createElement('div');
   topRow.className = 'tp-top-row';
 
   const topHud = document.createElement('header');
-  topHud.className = 'tp-glass tp-top-hud';
+  topHud.className = 'tp-top-hud';
 
   const brandWrap = document.createElement('div');
   brandWrap.className = 'tp-brand-wrap';
 
-  const brandTitle = document.createElement('h2');
+  const brandTitle = document.createElement('h1');
   brandTitle.className = 'tp-brand';
   brandTitle.textContent = 'TombsPad';
 
@@ -183,23 +160,23 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   beatLed.className = 'tp-beat-led';
   beatLed.title = 'Beat clock pulse';
 
-  const audioStatePill = document.createElement('span');
-  audioStatePill.className = 'tp-state-pill';
-  audioStatePill.dataset.tone = 'idle';
-  audioStatePill.textContent = 'Click Play for Audio';
+  const audioStatus = document.createElement('div');
+  audioStatus.className = 'tp-audio-status';
+  audioStatus.setAttribute('role', 'status');
+  audioStatus.hidden = true;
 
-  brandWrap.append(brandTitle, beatLed, audioStatePill);
+  brandWrap.append(brandTitle);
 
   const dawGroup = document.createElement('div');
-  dawGroup.className = 'tp-group';
+  dawGroup.className = 'tp-transport';
   dawGroup.setAttribute('role', 'group');
   dawGroup.setAttribute('aria-label', 'DAW Transport');
 
   const playButton = document.createElement('button');
   playButton.type = 'button';
   playButton.className = 'tp-play-btn';
-  playButton.textContent = '\u25b6 Play';
-  playButton.setAttribute('aria-pressed', 'true');
+  playButton.textContent = 'Play';
+  playButton.dataset.playing = 'false';
   playButton.addEventListener('click', () => {
     if (!daw) return;
     daw.setPlaying(!daw.getPlaying());
@@ -207,7 +184,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   });
 
   const bpmWrap = document.createElement('label');
-  bpmWrap.className = 'tp-range-wrap';
+  bpmWrap.className = 'tp-tempo';
   const bpmInput = document.createElement('input');
   bpmInput.type = 'range';
   bpmInput.min = String(TEMPO_MIN);
@@ -216,16 +193,22 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   bpmInput.setAttribute('aria-label', 'Tempo BPM');
   const bpmReadout = document.createElement('span');
   bpmReadout.className = 'tp-bpm-val';
-  bpmReadout.textContent = '120 BPM';
+  bpmReadout.textContent = '120';
+  const bpmUnit = document.createElement('span');
+  bpmUnit.textContent = 'BPM';
+  const bpmDisplay = document.createElement('span');
+  bpmDisplay.className = 'tp-tempo-display';
+  bpmDisplay.append(beatLed, bpmReadout, bpmUnit);
   bpmInput.addEventListener('input', () => {
     if (!daw) return;
     const val = Number(bpmInput.value);
     daw.setTempo(val);
-    bpmReadout.textContent = `${Math.round(val)} BPM`;
+    bpmReadout.textContent = String(Math.round(val));
   });
-  bpmWrap.append(bpmInput, bpmReadout);
+  bpmWrap.append(bpmDisplay, bpmInput);
 
   const scaleSelect = document.createElement('select');
+  scaleSelect.className = 'tp-scale';
   scaleSelect.setAttribute('aria-label', 'Musical scale');
   for (const id of SCALE_IDS) {
     const opt = document.createElement('option');
@@ -242,7 +225,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   masterWrap.className = 'tp-range-wrap';
   const masterLabel = document.createElement('span');
   masterLabel.className = 'tp-label';
-  masterLabel.textContent = 'Vol';
+  masterLabel.textContent = 'Master';
   const masterInput = document.createElement('input');
   masterInput.type = 'range';
   masterInput.min = '0';
@@ -269,7 +252,6 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const demoButton = document.createElement('button');
   demoButton.type = 'button';
-  demoButton.className = 'tp-primary-cta';
   demoButton.textContent = 'Demo';
   demoButton.title = 'Load ready-to-play 4-channel Halloween groove';
   demoButton.addEventListener('click', () => {
@@ -285,16 +267,12 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     void daw?.copyShareLink();
   });
 
-  dawGroup.append(
-    playButton,
-    bpmWrap,
-    scaleSelect,
-    masterWrap,
-    viewToggleBtn,
-    demoButton,
-    shareButton,
-  );
-  topHud.append(brandWrap, dawGroup);
+  const projectGroup = document.createElement('div');
+  projectGroup.className = 'tp-project-controls';
+  projectGroup.append(viewToggleBtn, demoButton, shareButton);
+
+  dawGroup.append(playButton, bpmWrap, scaleSelect, masterWrap);
+  topHud.append(brandWrap, projectGroup, dawGroup);
 
   const toast = document.createElement('div');
   toast.className = 'tp-toast';
@@ -314,16 +292,14 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     toast.textContent = text;
   };
 
-  topRow.append(topHud, toast);
+  topRow.append(topHud);
+  container.append(toast, audioStatus);
 
-  // -------------------------------------------------------------------------
-  // Bottom dock: floating smoked-glass tool bar + collapsible 4-channel mixer
-  // -------------------------------------------------------------------------
   const bottomWrap = document.createElement('div');
   bottomWrap.className = 'tp-bottom-wrap';
 
   const dock = document.createElement('div');
-  dock.className = 'tp-glass tp-dock';
+  dock.className = 'tp-dock';
 
   const toolbar = document.createElement('div');
   toolbar.className = 'tp-toolbar';
@@ -340,7 +316,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     (tool) => {
       if (!canvas) return;
       canvas.setActiveTool(tool);
-      tools.setPressed(canvas.getActiveTool());
+      syncTools();
     },
   );
 
@@ -355,11 +331,11 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const colours = toggleGroup<number>(
     'Runes',
-    SWATCHES.map((s, i) => ({
+    RUNES.map((s, i) => ({
       value: i,
       label: '',
       ariaLabel: `Rune ${i + 1} (${s.name})`,
-      swatch: s.hex,
+      swatch: s,
     })),
     (index) => {
       if (!canvas) return;
@@ -371,7 +347,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const updateSwatchHints = (activeCritter: CritterType): void => {
     const ch = getChannelSettings(activeCritter);
     for (const entry of colours.buttons) {
-      const swatch = SWATCHES[entry.value];
+      const swatch = RUNES[entry.value];
       const kitLabel = getKitColorLabel(ch.presetId, entry.value as ColorIndex);
       const label = kitLabel
         ? `Rune ${entry.value + 1} (${swatch.name}) \u00b7 ${kitLabel}`
@@ -428,15 +404,12 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const mixerToggleBtn = document.createElement('button');
   mixerToggleBtn.type = 'button';
-  mixerToggleBtn.textContent = 'Mixer \u25be';
-  mixerToggleBtn.title = 'Toggle 4-channel DAW instrument rack';
-  mixerToggleBtn.setAttribute('aria-pressed', 'true');
+  mixerToggleBtn.className = 'tp-mixer-toggle';
+  mixerToggleBtn.textContent = 'Mixer';
+  mixerToggleBtn.setAttribute('aria-controls', 'tp-mixer');
   mixerToggleBtn.addEventListener('click', () => {
     if (!mixer) return;
-    const next = !mixer.isVisible();
-    mixer.setVisible(next);
-    mixerToggleBtn.textContent = next ? 'Mixer \u25be' : 'Mixer \u25b8';
-    mixerToggleBtn.setAttribute('aria-pressed', String(next));
+    setMixerVisible(!mixer.isVisible());
   });
 
   mixer = createDawMixer({
@@ -450,15 +423,22 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     },
     onInspectChannel: (type) => daw?.onInspectChannel?.(type),
   });
+  const setMixerVisible = (visible: boolean): void => {
+    mixer?.setVisible(visible);
+    mixerToggleBtn.setAttribute('aria-expanded', String(visible));
+  };
+  const desktopMixer = window.matchMedia('(min-width: 850px)');
+  setMixerVisible(desktopMixer.matches);
+  desktopMixer.addEventListener('change', ({ matches }) => setMixerVisible(matches));
 
   const syncDawUI = (): void => {
     if (!daw) return;
     const isPlayingNow = daw.getPlaying();
-    playButton.textContent = isPlayingNow ? '\u23f8 Pause' : '\u25b6 Play';
-    playButton.setAttribute('aria-pressed', String(isPlayingNow));
+    playButton.textContent = isPlayingNow ? 'Pause' : 'Play';
+    playButton.dataset.playing = String(isPlayingNow);
     const tempo = Math.round(daw.getTempo());
     bpmInput.value = String(tempo);
-    bpmReadout.textContent = `${tempo} BPM`;
+    bpmReadout.textContent = String(tempo);
     scaleSelect.value = daw.getScaleId();
     masterInput.value = String(Math.round(daw.getMasterVolume() * 100));
     if (daw.getCameraMode) {
@@ -469,23 +449,28 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     mixer?.refresh();
   };
 
-  toolbar.append(
-    tools.element,
-    undoGroup,
-    makeDivider(),
-    colours.element,
-    makeDivider(),
-    types.element,
-    directions.element,
-    modes.element,
-    makeDivider(),
-    mixerToggleBtn,
-  );
+  const primaryTools = document.createElement('div');
+  primaryTools.className = 'tp-primary-tools';
+  primaryTools.append(tools.element, undoGroup);
+
+  const critterOptions = document.createElement('div');
+  critterOptions.className = 'tp-critter-options';
+  critterOptions.append(types.element, directions.element, modes.element);
+
+  const syncTools = (): void => {
+    if (!canvas) return;
+    const tool = canvas.getActiveTool();
+    tools.setPressed(tool);
+    colours.element.hidden = tool === 'critter';
+    critterOptions.hidden = tool !== 'critter';
+  };
+
+  toolbar.append(primaryTools, colours.element, critterOptions, mixerToggleBtn);
   dock.append(toolbar, mixer.element);
   bottomWrap.appendChild(dock);
 
-  overlay.append(topRow, bottomWrap);
-  container.after(overlay);
+  container.replaceWith(overlay);
+  overlay.append(topRow, container, bottomWrap);
 
   return {
     connect(nextCanvas, nextCritterTool, nextDaw) {
@@ -494,7 +479,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       daw = nextDaw ?? null;
       canvas.setActiveColor(0);
       colours.setPressed(0);
-      tools.setPressed(canvas.getActiveTool());
+      syncTools();
       const selection = critterTool.getSelection();
       types.setPressed(selection.type);
       directions.setPressed(selection.direction);
@@ -525,23 +510,11 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     },
     syncDawControls: syncDawUI,
     syncAudioState(status, audioStarted) {
-      if (!audioStarted) {
-        audioStatePill.dataset.tone = 'idle';
-        audioStatePill.textContent = 'Click Play for Audio';
-        return;
-      }
-      if (status.loading) {
-        audioStatePill.dataset.tone = 'loading';
-        audioStatePill.textContent = `Loading samples (${status.loaded}/${status.loaded + status.pending})...`;
-        return;
-      }
-      if (status.loaded > 0) {
-        audioStatePill.dataset.tone = 'ready';
-        audioStatePill.textContent = '20 Instruments Ready';
-        return;
-      }
-      audioStatePill.dataset.tone = 'fallback';
-      audioStatePill.textContent = 'Synth Fallback Mode';
+      audioStatus.hidden = !audioStarted || (!status.loading && status.loaded > 0);
+      const label = status.loading
+        ? `Loading samples ${status.loaded}/${status.loaded + status.pending}`
+        : 'Samples unavailable · Synth fallback';
+      if (!audioStatus.hidden && audioStatus.textContent !== label) audioStatus.textContent = label;
     },
     pulseBeat() {
       beatLed.dataset.pulse = 'on';
@@ -552,6 +525,9 @@ export function mountToolbar(container: HTMLElement): Toolbar {
         beatLed.dataset.pulse = 'off';
         beatPulseTimer = null;
       }, 110);
+    },
+    pulseChannel(type) {
+      mixer?.pulseChannel(type);
     },
     getOverlayElement() {
       return overlay;

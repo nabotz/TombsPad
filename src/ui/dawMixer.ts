@@ -25,10 +25,10 @@ interface ChannelMeta {
 }
 
 const CHANNELS: ReadonlyArray<ChannelMeta> = [
-  { type: 'ghost', title: 'Ghost', accent: '#c0b8e0' },
-  { type: 'pumpkin', title: 'Pumpkin', accent: '#ff6b00' },
-  { type: 'bat', title: 'Bat', accent: '#00cfff' },
-  { type: 'spider', title: 'Spider', accent: '#ff69b4' },
+  { type: 'ghost', title: 'Ghost', accent: '#b4c9e4' },
+  { type: 'pumpkin', title: 'Pumpkin', accent: '#e8aa70' },
+  { type: 'bat', title: 'Bat', accent: '#8bc7bb' },
+  { type: 'spider', title: 'Spider', accent: '#d49bac' },
 ];
 
 const CATEGORY_GROUPS: ReadonlyArray<{
@@ -43,12 +43,6 @@ const CATEGORY_GROUPS: ReadonlyArray<{
   { label: 'Drum & Foley Kits (8 Colors)', categories: ['percussion', 'effects'] },
 ];
 
-const ENGINE_BADGES: Readonly<Record<InstrumentPreset['kind'], string>> = {
-  synth: 'SYNTH',
-  sample: 'SAMPLE',
-  kit: '8-KIT',
-};
-
 export interface DawMixerOptions {
   readonly getScaleId: () => ScaleId;
   readonly onAudition?: () => void;
@@ -61,17 +55,24 @@ export interface DawMixerHandle {
   setVisible(visible: boolean): void;
   isVisible(): boolean;
   refresh(): void;
+  pulseChannel(type: CritterType): void;
 }
 
-interface ChannelRowRefs {
-  readonly badge: HTMLElement;
+interface ChannelControls {
+  readonly stone: HTMLElement;
+  readonly signal: HTMLElement;
+  readonly status: HTMLElement;
   readonly select: HTMLSelectElement;
   readonly muteBtn: HTMLButtonElement;
   readonly soloBtn: HTMLButtonElement;
   readonly octaveSelect: HTMLSelectElement;
-  readonly kitTag: HTMLElement;
-  readonly volInput: HTMLInputElement;
-  readonly revInput: HTMLInputElement;
+  readonly volume: RangeControl;
+  readonly reverb: RangeControl;
+}
+
+interface RangeControl {
+  readonly element: HTMLLabelElement;
+  setValue(value: number): void;
 }
 
 function populatePresetOptions(select: HTMLSelectElement): void {
@@ -94,85 +95,119 @@ function populatePresetOptions(select: HTMLSelectElement): void {
 function makeRangeControl(
   labelText: string,
   ariaLabel: string,
-  initialValue: number,
   onInput: (normalized: number) => void,
-): { readonly wrap: HTMLElement; readonly input: HTMLInputElement } {
-  const wrap = document.createElement('label');
-  wrap.className = 'tp-ch-slider';
-  const span = document.createElement('span');
-  span.textContent = labelText;
+  vertical = false,
+): RangeControl {
+  const element = document.createElement('label');
+  element.className = 'tp-ch-slider';
+  const label = document.createElement('span');
+  label.textContent = labelText;
+  const value = document.createElement('span');
+  value.className = 'tp-ch-value';
+  value.setAttribute('aria-hidden', 'true');
   const input = document.createElement('input');
   input.type = 'range';
   input.min = '0';
   input.max = '100';
-  input.value = String(Math.round(initialValue * 100));
   input.setAttribute('aria-label', ariaLabel);
-  input.addEventListener('input', () => onInput(Number(input.value) / 100));
-  wrap.append(span, input);
-  return { wrap, input };
+  if (vertical) {
+    element.classList.add('tp-ch-fader');
+    input.setAttribute('aria-orientation', 'vertical');
+  }
+  const updateReadout = (): void => {
+    value.textContent = `${input.value}%`;
+    input.setAttribute('aria-valuetext', value.textContent);
+  };
+  input.addEventListener('input', () => {
+    onInput(Number(input.value) / 100);
+    updateReadout();
+  });
+  element.append(label, input, value);
+  return {
+    element,
+    setValue(normalized) {
+      input.value = String(Math.round(normalized * 100));
+      updateReadout();
+    },
+  };
 }
 
 export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
-  const container = document.createElement('div');
+  const container = document.createElement('section');
+  container.id = 'tp-mixer';
   container.className = 'tp-mixer';
-  container.setAttribute('role', 'region');
-  container.setAttribute('aria-label', 'DAW Instrument Mixer');
+  container.setAttribute('aria-label', 'Instrument mixer');
 
-  const refs = new Map<CritterType, ChannelRowRefs>();
+  const refs = new Map<CritterType, ChannelControls>();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const syncChannelUI = (type: CritterType, ch: ChannelSettings): void => {
+  const syncChannelUI = (type: CritterType, ch: ChannelSettings, anySolo: boolean): void => {
     const r = refs.get(type);
     if (!r) return;
     const preset = getInstrumentPreset(ch.presetId);
     const isKit = preset?.kind === 'kit';
     r.select.value = ch.presetId;
-    r.badge.textContent = preset ? ENGINE_BADGES[preset.kind] : 'SYNTH';
-    r.badge.dataset.kind = preset?.kind ?? 'synth';
     r.muteBtn.setAttribute('aria-pressed', String(ch.muted));
     r.soloBtn.setAttribute('aria-pressed', String(ch.solo));
-    r.octaveSelect.value = String(ch.octave);
-    r.octaveSelect.hidden = isKit;
-    r.kitTag.hidden = !isKit;
-    r.volInput.value = String(Math.round(ch.volume * 100));
-    r.revInput.value = String(Math.round(ch.reverbSend * 100));
+    const state = ch.muted ? 'muted' : ch.solo ? 'solo' : anySolo ? 'suppressed' : 'ready';
+    r.stone.dataset.state = state;
+    const status = {
+      muted: 'Muted',
+      solo: 'Solo',
+      suppressed: 'Other channel soloed',
+      ready: '',
+    }[state];
+    if (r.status.textContent !== status) r.status.textContent = status;
+    r.octaveSelect.disabled = isKit;
+    r.octaveSelect.value = isKit ? '' : String(ch.octave);
+    r.octaveSelect.title = isKit ? 'Drum and foley kits use one sound per rune' : '';
+    r.volume.setValue(ch.volume);
+    r.reverb.setValue(ch.reverbSend);
   };
 
   const refresh = (): void => {
     const all = getAllChannelSettings();
+    const anySolo = CHANNELS.some(({ type }) => all[type].solo);
     for (const { type } of CHANNELS) {
-      syncChannelUI(type, all[type]);
+      syncChannelUI(type, all[type], anySolo);
     }
   };
 
   for (const meta of CHANNELS) {
-    const card = document.createElement('div');
-    card.className = 'tp-ch-card';
-    card.style.setProperty('--tp-ch-accent', meta.accent);
+    const strip = document.createElement('article');
+    strip.className = 'tp-ch-strip';
+    strip.style.setProperty('--tp-ch-accent', meta.accent);
+    strip.setAttribute('aria-labelledby', `tp-ch-${meta.type}`);
 
     const head = document.createElement('div');
     head.className = 'tp-ch-head';
 
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'tp-ch-title-wrap';
-    titleWrap.style.cursor = 'pointer';
-    titleWrap.title = `Inspect ${meta.title} on the 3D altar`;
-    titleWrap.addEventListener('click', () => options.onInspectChannel?.(meta.type));
-    const dot = document.createElement('span');
-    dot.className = 'tp-ch-dot';
-    const title = document.createElement('span');
+    const title = document.createElement('button');
+    title.type = 'button';
     title.className = 'tp-ch-title';
+    title.id = `tp-ch-${meta.type}`;
     title.textContent = meta.title;
-    const badge = document.createElement('span');
-    badge.className = 'tp-ch-badge';
-    titleWrap.append(dot, title, badge);
+    title.title = `Inspect ${meta.title} on the 3D altar`;
+    title.addEventListener('click', () => options.onInspectChannel?.(meta.type));
+
+    const titleHeading = document.createElement('h2');
+    titleHeading.append(title);
+
+    const signal = document.createElement('span');
+    signal.className = 'tp-ch-signal';
+    signal.setAttribute('aria-hidden', 'true');
+
+    const status = document.createElement('span');
+    status.className = 'tp-ch-status';
+    status.setAttribute('aria-live', 'polite');
 
     const actions = document.createElement('div');
     actions.className = 'tp-ch-actions';
 
     const previewBtn = document.createElement('button');
     previewBtn.type = 'button';
-    previewBtn.className = 'tp-ch-btn';
-    previewBtn.textContent = '\u266a';
+    previewBtn.className = 'tp-ch-btn tp-ch-audition';
+    previewBtn.textContent = 'Audition';
     previewBtn.title = `Audition ${meta.title} instrument`;
     previewBtn.setAttribute('aria-label', `Audition ${meta.title} instrument`);
     previewBtn.addEventListener('click', () => {
@@ -183,7 +218,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
     muteBtn.className = 'tp-ch-btn tp-ch-mute';
-    muteBtn.textContent = 'M';
+    muteBtn.textContent = 'Mute';
     muteBtn.title = `Mute ${meta.title}`;
     muteBtn.setAttribute('aria-label', `Mute ${meta.title}`);
     muteBtn.addEventListener('click', () => {
@@ -195,7 +230,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     const soloBtn = document.createElement('button');
     soloBtn.type = 'button';
     soloBtn.className = 'tp-ch-btn tp-ch-solo';
-    soloBtn.textContent = 'S';
+    soloBtn.textContent = 'Solo';
     soloBtn.title = `Solo ${meta.title}`;
     soloBtn.setAttribute('aria-label', `Solo ${meta.title}`);
     soloBtn.addEventListener('click', () => {
@@ -204,11 +239,13 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       refresh();
     });
 
-    actions.append(previewBtn, muteBtn, soloBtn);
-    head.append(titleWrap, actions);
+    actions.append(muteBtn, soloBtn, previewBtn);
+    head.append(signal, titleHeading, status);
 
-    const selectRow = document.createElement('div');
-    selectRow.className = 'tp-ch-select-row';
+    const body = document.createElement('div');
+    body.className = 'tp-ch-body';
+    const settings = document.createElement('div');
+    settings.className = 'tp-ch-settings';
 
     const select = document.createElement('select');
     select.className = 'tp-ch-select';
@@ -219,11 +256,19 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       refresh();
       options.onChannelChange?.(meta.type);
     });
+    const instrumentControl = document.createElement('label');
+    instrumentControl.className = 'tp-ch-instrument';
+    instrumentControl.append('Instrument', select);
 
     const octaveSelect = document.createElement('select');
     octaveSelect.className = 'tp-ch-oct';
-    octaveSelect.title = `${meta.title} octave shift`;
     octaveSelect.setAttribute('aria-label', `${meta.title} octave`);
+    const kitOctave = document.createElement('option');
+    kitOctave.value = '';
+    kitOctave.textContent = '\u2014';
+    kitOctave.disabled = true;
+    kitOctave.hidden = true;
+    octaveSelect.append(kitOctave);
     for (const oct of [-2, -1, 0, 1, 2]) {
       const opt = document.createElement('option');
       opt.value = String(oct);
@@ -235,35 +280,34 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       refresh();
     });
 
-    const kitTag = document.createElement('span');
-    kitTag.className = 'tp-ch-kittag';
-    kitTag.textContent = '8-Color';
-    kitTag.title = 'Each paint color triggers a different drum or foley sound';
+    const octaveControl = document.createElement('label');
+    octaveControl.className = 'tp-ch-octave';
+    octaveControl.append('Octave', octaveSelect);
 
-    selectRow.append(select, octaveSelect, kitTag);
+    const volume = makeRangeControl(
+      'Level',
+      `${meta.title} volume`,
+      (v) => setChannelVolume(meta.type, v),
+      true,
+    );
+    const reverb = makeRangeControl('Reverb', `${meta.title} reverb send`, (v) =>
+      setChannelReverbSend(meta.type, v),
+    );
 
-    const sliders = document.createElement('div');
-    sliders.className = 'tp-ch-sliders';
-    const init = getAllChannelSettings()[meta.type];
-    const vol = makeRangeControl('Vol', `${meta.title} volume`, init.volume, (v) => {
-      setChannelVolume(meta.type, v);
-    });
-    const rev = makeRangeControl('Rev', `${meta.title} reverb send`, init.reverbSend, (v) => {
-      setChannelReverbSend(meta.type, v);
-    });
-    sliders.append(vol.wrap, rev.wrap);
-
-    card.append(head, selectRow, sliders);
-    container.appendChild(card);
+    settings.append(instrumentControl, octaveControl, reverb.element);
+    body.append(volume.element, settings);
+    strip.append(head, body, actions);
+    container.appendChild(strip);
     refs.set(meta.type, {
-      badge,
+      stone: strip,
+      signal,
+      status,
       select,
       muteBtn,
       soloBtn,
       octaveSelect,
-      kitTag,
-      volInput: vol.input,
-      revInput: rev.input,
+      volume,
+      reverb,
     });
   }
 
@@ -278,5 +322,16 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       return !container.hidden;
     },
     refresh,
+    pulseChannel(type) {
+      const channel = refs.get(type);
+      if (!channel || container.hidden || reducedMotion.matches) return;
+      if (channel.stone.dataset.state === 'muted' || channel.stone.dataset.state === 'suppressed')
+        return;
+      for (const animation of channel.signal.getAnimations()) animation.cancel();
+      channel.signal.animate([{ opacity: 1, scale: '1.4' }, { scale: '1' }], {
+        duration: 280,
+        easing: 'ease-out',
+      });
+    },
   };
 }

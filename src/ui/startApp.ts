@@ -1,5 +1,4 @@
-// App wiring for TombsPad: full-screen 3D altar, Spooky Smoked Glass HUD, world-anchored
-// critter inspector, start card, DAW transport & mixer, critters, lighting, bloom, and clock.
+// App wiring for the 3D altar, editing console, audio clock, and world-anchored critter inspector.
 //
 // One clock, one state. The scheduler (src/audio/scheduler.ts) is the only step loop: it calls
 // the step function installed with setStepFn() once per beat on the audio clock and keeps its own
@@ -46,12 +45,23 @@ export function startApp(container: HTMLElement): void {
   const canvas = initCanvas(container);
   const { scene, camera, renderer } = canvas.getSceneHandles();
 
-  setupLighting(scene);
-  const bloom = setupBloom(renderer, scene, camera);
+  setupLighting(scene, {
+    ambientColor: 0xc2d1e5,
+    ambientIntensity: 1.15,
+    keyColor: 0xffd9ad,
+    keyIntensity: 1.46,
+    keyPosition: { x: -6, y: 11, z: 5 },
+  });
+  const bloom = setupBloom(renderer, scene, camera, {
+    strength: 0.45,
+    radius: 0.32,
+    threshold: 0.83,
+  });
   canvas.setRenderOverride(() => bloom.render());
 
   const initial = resolveInitialState(window.location.hash);
   let state: State = initial.state;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const creatures = new CreatureRenderer(scene, {
     width: state.grid.width,
@@ -70,19 +80,19 @@ export function startApp(container: HTMLElement): void {
   };
 
   let audioUnlocked = false;
-  const syncStatusPill = (): void => {
+  const syncAudioStatus = (): void => {
     const active = audioUnlocked || getAudioContext() !== null;
     toolbar.syncAudioState(getSampleLoadingStatus(), active);
   };
 
   const unlockAndPreload = async (): Promise<void> => {
     audioUnlocked = true;
-    const poll = window.setInterval(syncStatusPill, 150);
+    const poll = window.setInterval(syncAudioStatus, 150);
     try {
       await startAudio();
     } finally {
       window.clearInterval(poll);
-      syncStatusPill();
+      syncAudioStatus();
     }
   };
 
@@ -116,7 +126,7 @@ export function startApp(container: HTMLElement): void {
     },
     onSyncMixer: () => toolbar.syncDawControls(),
   });
-  toolbar.getOverlayElement().appendChild(popover.element);
+  container.appendChild(popover.element);
 
   canvas.onGridChange = (grid) => {
     const wasEmpty = !hasAnyContent(state);
@@ -152,11 +162,12 @@ export function startApp(container: HTMLElement): void {
     stepsTaken += 1;
     const result = step(s);
     state = result.state;
-    creatures.interpolate(1);
+    creatures.interpolate(1, reducedMotion.matches);
     creatures.update(state);
     for (const note of result.notes) {
-      creatures.triggerNoteEffect(note);
+      if (!reducedMotion.matches) creatures.triggerNoteEffect(note);
       canvas.triggerCellPulse(note.x, note.y);
+      toolbar.pulseChannel(note.critterType);
     }
     if (isPlaying() && state.critters.length > 0) {
       toolbar.pulseBeat();
@@ -180,9 +191,9 @@ export function startApp(container: HTMLElement): void {
     setGameState(state);
     creatures.update(state);
     setPlaying(true);
-    popover.focusCritter(demo.critters[0]?.id ?? null);
+    popover.focusCritter(null);
     toolbar.syncDawControls();
-    toolbar.setMessage('Loaded 4-channel Halloween demo (116 BPM · Harmonic Minor).', 'success');
+    toolbar.setMessage('Demo loaded.', 'success');
   };
 
   toolbar.connect(canvas, critterTool, {
@@ -228,11 +239,11 @@ export function startApp(container: HTMLElement): void {
     onAudition: () => {
       audioUnlocked = true;
       dismissHint();
-      window.setTimeout(syncStatusPill, 150);
+      window.setTimeout(syncAudioStatus, 150);
     },
     onChannelChange: () => {
-      syncStatusPill();
-      window.setTimeout(syncStatusPill, 200);
+      syncAudioStatus();
+      window.setTimeout(syncAudioStatus, 200);
       popover.refresh();
     },
     onInspectChannel: (type) => {
@@ -279,9 +290,7 @@ export function startApp(container: HTMLElement): void {
     );
   }
 
-  const overlayEl = toolbar.getOverlayElement();
-  const topRowEl = overlayEl.querySelector('.tp-top-row');
-  const dockEl = overlayEl.querySelector('.tp-dock');
+  const toast = container.querySelector<HTMLElement>('.tp-toast');
 
   let lastFrame: number | null = null;
   let elapsedSec = 0;
@@ -294,17 +303,15 @@ export function startApp(container: HTMLElement): void {
 
     const phase = getBeatPhase();
     const waitingForStep = phase < lastPhase && stepsTaken === lastSeenSteps;
-    creatures.interpolate(waitingForStep ? 1 : phase);
+    creatures.interpolate(waitingForStep ? 1 : phase, reducedMotion.matches);
     lastPhase = phase;
     lastSeenSteps = stepsTaken;
 
     creatures.updateParticles(dt);
-    canvas.tickEffects(elapsedSec, dt);
+    canvas.tickEffects(reducedMotion.matches ? 0 : elapsedSec, dt, reducedMotion.matches);
 
-    const viewH = container.clientHeight;
-    const topSafe = topRowEl ? Math.ceil(topRowEl.getBoundingClientRect().bottom + 8) : 68;
-    const bottomSafe = dockEl ? Math.ceil(viewH - dockEl.getBoundingClientRect().top + 10) : 180;
-    popover.updatePosition(camera, container.clientWidth, viewH, topSafe, bottomSafe);
+    const topSafe = toast && !toast.hidden ? toast.offsetTop + toast.offsetHeight + 8 : 8;
+    popover.updatePosition(camera, container.clientWidth, container.clientHeight, topSafe, 8);
 
     bloom.render();
     requestAnimationFrame(frame);

@@ -1,6 +1,4 @@
-// World-anchored smoked-glass popover inspecting one live critter in 3D space.
-// Follows MengTo's design-glass-game-hud: projects 3D coordinates cleanly, flips when top
-// clearance is tight, and lets users edit direction, instrument, mute, audition, or remove.
+// World-anchored controls for one critter on the altar.
 
 import type * as THREE from 'three';
 import type { Critter, CritterId, CritterType, Direction, ScaleId } from '../core/model/index.js';
@@ -50,7 +48,7 @@ function capitalize(text: string): string {
 
 export function createCritterPopover(callbacks: CritterPopoverCallbacks): CritterPopoverHandle {
   const el = document.createElement('div');
-  el.className = 'tp-glass tp-popover';
+  el.className = 'tp-popover';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Selected critter inspector');
   el.hidden = true;
