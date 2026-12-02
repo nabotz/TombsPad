@@ -151,12 +151,12 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
   - Browser: from the top-down camera the ghost reads as a blob with a tail and the pumpkin as a carved disc; both face their heading and hop on the beat; frame-rate check (20 critters, 120 BPM, bloom on, 10 s)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. PR 3b — Bat & spider for the top-down camera (branch `feature/visual-polish-models-bat-spider`)
-  - [~] 7.1 Redraw the bat model for the top-down view
+- [x] 7. PR 3b — Bat & spider for the top-down camera (branch `feature/visual-polish-models-bat-spider`)
+  - [x] 7.1 Redraw the bat model for the top-down view
     - Edit `src/render/creatures/models/bat.ts`: spread wings on XZ that flap over `time`, top-face glowing eyes, a lighter rim whose emissive contrasts ≥ 3:1 against 0x0d0d1a; forward +z; `animate` moves only children; keep footprint, y ≥ 0, two-arg `animate`
     - _Requirements: 10.3, 10.5, 10.6, 10.7, 10.8_
 
-  - [~] 7.2 Redraw the spider model for the top-down view
+  - [x] 7.2 Redraw the spider model for the top-down view
     - Edit `src/render/creatures/models/spider.ts`: eight legs on XZ that twitch over `time`, top-face glowing eyes, a lighter rim contrasting ≥ 3:1 against 0x0d0d1a; forward +z; `animate` moves only children; keep footprint, y ≥ 0, two-arg `animate`
     - _Requirements: 10.4, 10.5, 10.6, 10.7, 10.8_
 
@@ -169,13 +169,13 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - **Property 8: No material blooms while idle** — **Validates: Requirements 10.5**
     - _Requirements: 10.5_
 
-- [~] 8. Checkpoint — PR 3b bat & spider
+- [-] 8. Checkpoint — PR 3b bat & spider
   - Run `npm test`, `npm run lint`, and the type check; confirm Properties 7 and 8 cover all four models
   - Browser: from the top-down camera the bat reads as flapping wings and the spider as twitching legs; both stand out from the background via the glowing eyes and rim; frame-rate check (20 critters, 120 BPM, bloom on, 10 s)
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. PR 4 — Board decoration (optional; branch `feature/visual-polish-board-decor`)
-  - [ ]* 9.1 Implement the board decoration
+  - [-]* 9.1 Implement the board decoration
     - Create `src/render/effects/boardDecor.ts` with `createBoardDecor(scene, gridSize): BoardDecor` (`layout(frustum)`, `dispose`)
     - Frame around the board, ground plane below y = 0, fixed tombstones and fog in the margin; positions derived only from grid size (no Date/random); every item at y ≥ 0 stays outside the board rectangle; `raycast = () => {}` on each object; materials below `IDLE_LIMIT`; `layout` shows margin items inside the frustum rect and hides the rest; `dispose` frees geometries and materials
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_

@@ -261,6 +261,16 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796220056495
+      },
+      {
+        "executionId": "1f097a61-4ca8-40b5-bc90-a95284a888cc",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796229134228
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796230877589
       }
     ],
     "7.2 Redraw the spider model for the top-down view": [
@@ -268,6 +278,16 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796220056539
+      },
+      {
+        "executionId": "1f097a61-4ca8-40b5-bc90-a95284a888cc",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796229134303
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796230879217
       }
     ],
     "8. Checkpoint — PR 3b bat & spider": [
@@ -275,6 +295,11 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796220056586
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796230910431
       }
     ],
     "1. PR 1 — Note glow (branch `feature/visual-polish-note-glow`)": [
@@ -296,6 +321,30 @@
         "executionId": "a4995cbc-3265-4f94-9389-80df6de90324",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796228170455
+      }
+    ],
+    "9.1 Implement the board decoration": [
+      {
+        "executionId": "1f097a61-4ca8-40b5-bc90-a95284a888cc",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796229134378
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796230910368
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796231405237
+      }
+    ],
+    "7. PR 3b — Bat & spider for the top-down camera (branch `feature/visual-polish-models-bat-spider`)": [
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796230879310
       }
     ]
   }

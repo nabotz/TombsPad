@@ -540,6 +540,36 @@ The materials of the 5.6 ghost and 5.7 pumpkin redraws, measured the same way as
 
 The 5.7 lower bound 0.249 matches an intensity of about 0.463, so its frames did not reach the flicker minimum; the upper end 0.261 agrees. Every bound is far below `IDLE_LIMIT`, so neither model blooms while idle (Property 8 holds for the redrawn materials).
 
+### Checkpoint 8: bat and spider
+
+Measured at the PR 3b checkpoint (task 8) on the combined 7.1 + 7.2 tree with a throwaway Vitest file, deleted afterwards, the same way as checkpoints 4 and 6: `luminance.ts` under `DEFAULT_LIGHTING`, lit colour at `n = +y`, upper bound over all normals (must stay below `IDLE_LIMIT` 0.9), WCAG contrast against 0x0d0d1a. "Emissive contrast" is the emissive colour times its intensity on its own, the Requirement 10.6 check. Neither model's `animate` writes a material, so these are the values in every frame.
+
+| model | material (meshes) | albedo | emissive @ intensity | lit sRGB | contrast | emissive contrast | upper-bound L |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| bat | fur (body + head) | 0x2e2430 | none | 0x221524 | 1.10 | – | 0.0109 |
+| bat | membrane (2 wings) | 0x3a3048 | none | 0x2b1e38 | 1.23 | – | 0.0184 |
+| bat | bones (2 wings) | 0x4a4060 | 0x504070 @ 0.35 | 0x4a3864 | 1.88 | 1.34 | 0.0543 |
+| bat | rim (2 wing rims + ears) | 0x6a6088 | 0x9080b8 @ 0.55 | 0x8672ac | 4.61 | 3.42 | 0.2057 |
+| bat | eyes | 0x3a0808 | 0xff2a2a @ 0.9 | 0xf62929 | 4.84 | 4.73 | 0.2145 |
+| spider | body (cephalothorax, abdomen, 8 leg segments) | 0x15121c | none | 0x0e0914 | 1.02 | – | 0.0035 |
+| spider | rim (abdomen ring + 8 leg strips) | 0x4a4460 | 0x8a82b2 @ 1 | 0x9389be | 6.01 | 5.43 | 0.2794 |
+| spider | hourglass marking | 0x2a2538 | 0x463c64 @ 1 | 0x4d416c | 2.11 | 1.92 | 0.0656 |
+| spider | eyes (8, merged) | 0x0b1f10 | 0x39ff6a @ 0.7 | 0x31db5b | 10.44 | 10.35 | 0.5192 |
+
+Both rims clear 3:1 on emissive alone (bat 3.42, spider 5.43). The highest idle bound per model over a 20,000-frame `animate` sweep is ghost 0.4548 (body), pumpkin 0.2613 (glow), bat 0.2145 (eyes), spider 0.5192 (eyes), all below 0.9. The same sweep (`Box3.setFromObject`, as in `models.test.ts`) gives max X / Z / min y of ghost 0.551 / 0.807 / 0.095, pumpkin 0.800 / 0.800 / -4.2e-9 (float32 noise on the skin's bottom pole, which sits on y = 0), bat 0.820 / 0.352 / 0.188, spider 0.772 / 0.792 / 0.017. Property 7 held for all four: with the group at (1, 2, 3) and `rotation.y` 0.7, 50 `animate` calls left position, rotation, quaternion and scale unchanged.
+
+Meshes and triangles. Every mesh has one material, so one mesh is one draw call.
+
+| model | meshes | triangles per model | 16 critters: draw calls | 16 critters: triangles |
+| --- | --- | --- | --- | --- |
+| ghost | 6 | 1,116 | 96 | 17,856 |
+| pumpkin | 4 | 976 | 64 | 15,616 |
+| bat | 9 (fur 220, ears 12, eyes 128; per wing membrane 23, bones 4, rim 48) | 510 | 144 | 8,160 |
+| spider | 21 (cephalothorax 120, abdomen 168, abdomen rim 64, marking 32, eyes 248; per leg segments 20, rim strip 4) | 824 | 336 | 13,184 |
+| **64 critters** | | | **640** | **54,816** |
+
+640 is over the 500 draw-call line set for this checkpoint, and the spider's 16 leg meshes per model (8 segment meshes of 20 triangles and 8 rim strips of 4) are 256 of them. Proposed, not implemented: put each leg's rim strip into its segment mesh with one leg material (vertex colours for the two albedos, a 2-texel `emissiveMap` picked by UV so only the strip emits), saving 8 per spider (128), and merge the cephalothorax and abdomen with `mergeGeometries` (same material, same parent, never move apart), saving 1 per spider (16). Together 144, so 640 becomes 496. The cost is that the note pulse would lift only the strips, not the dark leg segments. Merging the pumpkin's skin, stem and carving (all non-emissive, one parent) with vertex colours would save another 32 (464) with no visible change, but that edits PR 3a's file. These counts cover the creatures only; Canvas's 256 cell meshes (A) add 256 more draw calls per frame.
+
 ## PR 4: Board decoration (optional)
 
 ### Module organization (PR 4)
