@@ -2,6 +2,10 @@
 // Syncs with game state and interpolates movement between beats. The models lead the state by
 // one beat (see update()), so a critter reaches a cell at the beat boundary where its note plays.
 //
+// The renderer owns each model's group transform: position (the lerp between cells plus the hop
+// from facing.ts) and rotation.y (the heading). A model's userData.animate() moves only its
+// children, never the group.
+//
 // NOTE: Particles and critter pulses are inert until updateEffects(deltaTime) is called.
 // The render loop (startApp) must call updateEffects(dt) each frame, after interpolate(), so a
 // pulse's emissive write lands after the models' own per-frame animate().
@@ -10,6 +14,7 @@ import * as THREE from 'three';
 import type { State, Critter, CritterType, NoteEvent } from '../../core/model/types.js';
 import { COLOR_COUNT } from '../../core/model/index.js';
 import { glowEnvelope, noteGlowColor, PULSE_TARGET } from '../effects/noteGlow.js';
+import { directionToAngle, hopHeight } from './facing.js';
 import { createCreatureModel } from './models/index.js';
 import { ParticleSystem } from './particles.js';
 
@@ -101,8 +106,13 @@ export class CreatureRenderer {
    *   `state` when `next` is omitted or has no critter with that id.
    * With one argument every critter therefore stands still on its state cell (paused).
    *
-   * `next` is only read for positions. The caller computes it with step(state) and must not push
-   * it to the scheduler or fire its notes.
+   * Each model's rotation.y is snapped to directionToAngle() of the direction it travels this
+   * beat: the direction of the same-id critter in `next` when there is one, otherwise its
+   * direction in `state`. At an edge, step() reverses the direction and moves the critter one cell
+   * back, so `next` already carries the bounce and the model faces the way it actually moves.
+   *
+   * `next` is only read for positions and headings. The caller computes it with step(state) and
+   * must not push it to the scheduler or fire its notes.
    *
    * A new critter gets a model placed on its state cell. A critter missing from `state` loses its
    * model, together with any pulse in flight.
@@ -129,18 +139,21 @@ export class CreatureRenderer {
       const from = this.gridToWorld(critter.position.x, critter.position.y);
       const ahead = nextById.get(critter.id);
       const to = ahead ? this.gridToWorld(ahead.position.x, ahead.position.y) : from.clone();
+      const heading = directionToAngle((ahead ?? critter).direction);
 
       if (existing) {
         // Both ends are set from the states, so the result never depends on how far the last
         // interpolate() got.
         existing.currentPosition.copy(from);
         existing.targetPosition.copy(to);
+        existing.group.rotation.y = heading;
         existing.critter = critter;
       } else {
         // Create new mesh for new critter, standing on its state cell
         const model = this.createCreatureModel(critter.type);
 
         model.position.copy(from);
+        model.rotation.y = heading;
 
         this.scene.add(model);
 
@@ -158,17 +171,22 @@ export class CreatureRenderer {
   }
 
   /**
-   * Interpolate movement between beats: currentPosition at 0, targetPosition at 1 (eased).
+   * Interpolate movement between beats: currentPosition at 0, targetPosition at 1 (eased) on X/Z,
+   * and the group raised by hopHeight(beatProgress) on Y. The hop is 0 at both beat ends, so a
+   * critter rests on the ground at each boundary and while paused (the frame loop holds at 1).
    * At 1 the target is also copied into the current position; update() sets both ends anyway.
    * @param beatProgress 0.0 at beat start, 1.0 at next beat
    */
   interpolate(beatProgress: number): void {
     // Apply easing for smooth movement
     const t = this.easeInOutQuad(beatProgress);
+    const hop = hopHeight(beatProgress);
 
     for (const mesh of this.critterMeshes.values()) {
-      // Interpolate position
+      // Interpolate position on X/Z. The cell centres sit on the ground plane (y = 0, see
+      // gridToWorld), so the hop height is the group's whole y.
       mesh.group.position.lerpVectors(mesh.currentPosition, mesh.targetPosition, t);
+      mesh.group.position.y = hop;
 
       // Call creature-specific animation if available
       if (mesh.group.userData.animate) {

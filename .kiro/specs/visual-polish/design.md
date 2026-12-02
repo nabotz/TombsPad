@@ -431,7 +431,7 @@ Measured at the PR 2 checkpoint (task 4) with a throwaway Vitest file, deleted a
 | material | albedo | emissive @ intensity | lit sRGB | linear L | upper-bound L | contrast | white-ish | hue |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ghost body, rest | 0xf0f0f0 | 0x404040 @ 0.2 | 0xbea7c2 | 0.426 | 0.455 | 8.74 | yes (max/min 1.157) | 291.7° |
-| ghost body, beat peak | 0xf0f0f0 | 0x404040 @ 0.8 | 0xc3adc7 | 0.457 | 0.486 | 9.30 | yes (max/min 1.146) | 291.7° |
+| ghost body, beat peak (superseded, see below) | 0xf0f0f0 | 0x404040 @ 0.8 | 0xc3adc7 | 0.457 | 0.486 | 9.30 | yes (max/min 1.146) | 291.7° |
 | ghost eyes | 0x101010 | none | 0x0a070a | 0.002 | 0.003 | 1.04 | no | 291.1° |
 | pumpkin body | 0xff7a18 | none | 0xc85211 | 0.184 | 0.202 | 4.29 | no | 21.3° |
 | pumpkin stem | 0x2f7d32 | none | 0x235426 | 0.069 | 0.073 | 2.18 | no | 124.0° |
@@ -440,6 +440,8 @@ Measured at the PR 2 checkpoint (task 4) with a throwaway Vitest file, deleted a
 | bat wings | 0x1b1b22 | none | 0x130f19 | 0.005 | 0.006 | 1.02 | no | 262.3° |
 | spider body | 0x0f0f12 | none | 0x09070c | 0.002 | 0.002 | 1.04 | no | 266.8° |
 | spider legs | 0x1c1c22 | none | 0x131019 | 0.006 | 0.006 | 1.02 | no | 264.6° |
+
+**Superseded by the task 5.6 ghost redraw:** the ghost's beat-synced emissive ramp (`0.2 + 0.6 × beat`) is gone, so the "beat peak" row and every beat-peak figure in this section no longer apply; the ghost body now stays at 0x404040 @ 0.2 and only the note pulse raises it (new numbers in "Checkpoint 6: measured ghost and pumpkin materials").
 
 Requirement 8 targets, all met:
 
@@ -523,6 +525,20 @@ Each model keeps `name`, the two-arg `userData.animate(time, beatProgress)`, the
 - **Spider (3b):** a round body with eight legs spread on XZ that twitch over `time`; glowing eyes; a lighter rim on the body.
 
 **Eyes and rim.** Eyes use a MeshStandardMaterial with a faint emissive whose `estimateLitUpperBound` luminance stays below `IDLE_LIMIT`, so they do not bloom while idle, and the PR 1 pulse lifts them with the rest of the body (the pulse walks every MeshStandardMaterial). The bat and spider rim uses an emissive colour whose own WCAG contrast against 0x0d0d1a is at least 3:1, which is what makes those two readable; measured at the PR 3b checkpoint and asserted in `models.test.ts`.
+
+### Checkpoint 6: measured ghost and pumpkin materials
+
+The materials of the 5.6 ghost and 5.7 pumpkin redraws, measured the same way as checkpoint 4 (`luminance.ts` under `DEFAULT_LIGHTING`, lit colour at `n = +y`, upper bound over all normals, which must stay below `IDLE_LIMIT` 0.9). The ghost's `animate` no longer writes any material. The pumpkin's `animate` flickers the glow's `emissiveIntensity` by ±8% around 0.45 (0.414 to 0.486). The skin (bound 0.202) and stem (0.073) are unchanged from checkpoint 4.
+
+| material | albedo | emissive @ intensity | lit sRGB | upper-bound L | source |
+| --- | --- | --- | --- | --- | --- |
+| ghost body | 0xf0f0f0 | 0x404040 @ 0.2, constant | 0xbea7c2 | 0.4548 | 5.6 agent; re-measured at checkpoint 6 |
+| ghost eyes | 0x101010 | 0x3048c0 @ 0.3 | 0x1c2870 | 0.0298 | 5.6 agent; re-measured at checkpoint 6 |
+| pumpkin glow | 0x2a1206 | 0xffb040 @ 0.45 ±8% | 0xb77d2c | 0.249 to 0.261 | 5.7 agent, over its sampled frames |
+| pumpkin glow, full flicker | 0x2a1206 | 0xffb040 @ 0.414 to 0.486 | 0xaf7629 to 0xbb7f2d (0xb57b2b at 0.45) | 0.223 to 0.261 (0.242 at 0.45) | checkpoint 6, 20,000 `animate` frames |
+| pumpkin carving | 0x1a0d05 | none | 0x120603 | 0.003 | checkpoint 6 (replaces the old eyes-and-mouth 0x15100c) |
+
+The 5.7 lower bound 0.249 matches an intensity of about 0.463, so its frames did not reach the flicker minimum; the upper end 0.261 agrees. Every bound is far below `IDLE_LIMIT`, so neither model blooms while idle (Property 8 holds for the redrawn materials).
 
 ## PR 4: Board decoration (optional)
 

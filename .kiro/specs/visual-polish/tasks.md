@@ -110,8 +110,8 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
   - Browser: ghost reads white-ish, pumpkin reads orange, moonlit mood; no creature blooms while idle; frame-rate check (20 critters, 120 BPM, bloom on, 10 s)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. PR 3a — Ghost & pumpkin for the top-down camera (branch `feature/visual-polish-models-ghost-pumpkin`)
-  - [~] 5.1 Implement the heading and hop helpers
+- [x] 5. PR 3a — Ghost & pumpkin for the top-down camera (branch `feature/visual-polish-models-ghost-pumpkin`)
+  - [x] 5.1 Implement the heading and hop helpers
     - Create `src/render/creatures/facing.ts`: `directionToAngle(direction)` mapping +z onto each direction's grid step (up→-z, down→+z, left→-x, right→+x), `hopHeight(beatProgress)` (0 at 0 and 1, peak `HOP_AMPLITUDE = 0.08` mid-beat, 0 for input outside [0,1]), importing `Direction`
     - _Requirements: 9.1, 9.4_
 
@@ -125,7 +125,7 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - **Property 6: Hop height shape and guards** — **Validates: Requirements 9.4**
     - _Requirements: 9.1, 9.4_
 
-  - [~] 5.4 Apply heading and hop in the renderer
+  - [x] 5.4 Apply heading and hop in the renderer
     - Edit `src/render/creatures/CreatureRenderer.ts`: `update(state)` sets `group.rotation.y = directionToAngle(direction)`; `interpolate(beatProgress)` adds `group.position.y = hopHeight(beatProgress)` on top of the lerp; the group transform is owned by the renderer, models animate children only
     - _Requirements: 9.2, 9.3, 9.5_
 
@@ -133,11 +133,11 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - Create `tests/render/creatures/creatureRenderer.facing.test.ts`: after `update(state)` each model's `rotation.y` equals `directionToAngle(dir)`; at a mid beatProgress the group's y equals `hopHeight(progress)`
     - _Requirements: 9.2, 9.3_
 
-  - [~] 5.6 Redraw the ghost model for the top-down view
+  - [x] 5.6 Redraw the ghost model for the top-down view
     - Edit `src/render/creatures/models/ghost.ts`: rounded blob body with a wavy tail toward -z, two top-face eyes with a faint emissive (below `IDLE_LIMIT`), forward +z; keep a low body emissive for the pulse; `animate` moves only children; stay within the 0.85 footprint and y ≥ 0; keep the two-arg `animate`
     - _Requirements: 10.1, 10.5, 10.7, 10.8_
 
-  - [~] 5.7 Redraw the pumpkin model for the top-down view
+  - [x] 5.7 Redraw the pumpkin model for the top-down view
     - Edit `src/render/creatures/models/pumpkin.ts`: ribbed disc body read from above, centre green stem, carved eyes and mouth on the top face, top-face eyes with faint emissive; forward +z; `animate` moves only children; keep footprint, y ≥ 0, and the two-arg `animate`
     - _Requirements: 10.2, 10.5, 10.7, 10.8_
 
@@ -146,7 +146,7 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - **Property 7: Models animate only their children** — **Validates: Requirements 9.5, 10.5, 10.8**
     - _Requirements: 9.5, 10.7, 10.8_
 
-- [~] 6. Checkpoint — PR 3a ghost & pumpkin
+- [x] 6. Checkpoint — PR 3a ghost & pumpkin
   - Run `npm test`, `npm run lint`, and the type check; confirm Properties 5, 6, 7 pass and the footprint/sink guards hold
   - Browser: from the top-down camera the ghost reads as a blob with a tail and the pumpkin as a carved disc; both face their heading and hop on the beat; frame-rate check (20 critters, 120 BPM, bloom on, 10 s)
   - Ensure all tests pass, ask the user if questions arise.
