@@ -1,0 +1,155 @@
+{
+  "pbtResults": {
+    "1.9 Property test for the share round trip (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796215559499
+    }
+  },
+  "executionHistory": {
+    "1.1 Implement the pausable step wrapper": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214743709
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214754743
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215399763
+      }
+    ],
+    "1.4 Implement tempo and scale validation": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214743767
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214755750
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215400768
+      }
+    ],
+    "1.7 Implement the share URL builder": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214743825
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214756745
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215401250
+      }
+    ],
+    "1.9 Property test for the share round trip (required)": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214743873
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215413439
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215665978
+      }
+    ],
+    "2. Build the start screen overlay module": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214743914
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214757741
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215402753
+      }
+    ],
+    "3. Add playback and share controls to the toolbar": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214743961
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214758013
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215402882
+      }
+    ],
+    "4. Integrate controls, holds, and the start screen in startApp": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214744011
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215671460
+      },
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796216400534
+      }
+    ],
+    "5. Checkpoint - core onboarding and controls": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214744074
+      },
+      {
+        "executionId": "5d11f1dd-69ad-462f-9293-4dcea99cde30",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796217916525
+      }
+    ],
+    "8. Final checkpoint - build and browser pass": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796214744117
+      }
+    ],
+    "1. Pure playback and share logic with tests": [
+      {
+        "executionId": "afa03144-5faa-49e1-9728-9c3197664998",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796215666031
+      }
+    ]
+  }
+}
