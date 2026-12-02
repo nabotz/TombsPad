@@ -66,7 +66,7 @@ const CRITTER_TYPES: Readonly<Record<CritterType, true>> = {
  * the UI and from decoded share links, so the State must never hold a type that
  * `isValidState` rejects.
  */
-function isValidCritterType(value: unknown): value is CritterType {
+export function isValidCritterType(value: unknown): value is CritterType {
   return typeof value === 'string' && Object.hasOwn(CRITTER_TYPES, value);
 }
 

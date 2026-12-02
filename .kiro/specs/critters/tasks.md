@@ -146,7 +146,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Verify state remains unchanged on error
   - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-- [ ] 15. Integrate placement logic with Cell_Clicked_Event
+- [x] 15. Integrate placement logic with Cell_Clicked_Event
   - Connect placement functions to Part A's Cell_Clicked_Event from pointer/raycast system
   - Handle add mode: call `placeCritter()` with selected type and direction
   - Handle remove mode: call `removeCritter()` at clicked position
