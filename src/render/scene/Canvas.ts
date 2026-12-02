@@ -11,6 +11,9 @@ import { cellAt, withCell } from '../../core/model/grid';
 import { createInitialState } from '../../core/model/state';
 import type { Grid, Cell, ColorIndex } from '../../core/model/types';
 
+/** Tools selectable on the canvas. */
+export type CanvasTool = 'paint' | 'erase' | 'critter';
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -35,6 +38,12 @@ const UNPAINTED_COLOR = '#1a0a2e';
 /** Maximum entries retained in the undo stack */
 const UNDO_STACK_MAX = 10;
 
+/** Half-extent of the orthographic frustum on its shorter axis, in world units */
+const CAMERA_HALF_EXTENT = 8;
+
+/** Fallback canvas size in CSS pixels when the container reports 0 */
+const FALLBACK_SIZE = 512;
+
 // ---------------------------------------------------------------------------
 // Module-level state (initialized by initCanvas)
 // ---------------------------------------------------------------------------
@@ -49,8 +58,8 @@ let grid: Grid = createInitialState().grid;
 /** LIFO stack of { col, row, prev } snapshots, max length UNDO_STACK_MAX */
 const undoStack: Array<{ col: number; row: number; prev: Cell }> = [];
 
-/** Currently active tool: 'paint' | 'erase' | 'critter' */
-let activeTool: 'paint' | 'erase' | 'critter' = 'paint';
+/** Currently active tool */
+let activeTool: CanvasTool = 'paint';
 
 /** Currently active color index (0–7) */
 let activeColor = 0;
@@ -92,17 +101,25 @@ export function initCanvas(container: HTMLElement) {
   scene.background = new THREE.Color('#0d0d1a');
 
   // ----- Camera -----
-  // OrthographicCamera(-8, 8, 8, -8, 0.1, 100) looking straight down the Y-axis
-  camera = new THREE.OrthographicCamera(-8, 8, 8, -8, 0.1, 100);
+  // OrthographicCamera looking straight down the Y-axis. The frustum starts square
+  // and is refitted to the container's aspect ratio by resize() below.
+  camera = new THREE.OrthographicCamera(
+    -CAMERA_HALF_EXTENT,
+    CAMERA_HALF_EXTENT,
+    CAMERA_HALF_EXTENT,
+    -CAMERA_HALF_EXTENT,
+    0.1,
+    100,
+  );
   camera.position.set(0, 10, 0);
   camera.lookAt(0, 0, 0);
   camera.up.set(0, 0, -1);
 
   // ----- Renderer -----
+  // Sized by resize() once the public API object exists.
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  const width = container.clientWidth || 512;
-  const height = container.clientHeight || 512;
-  renderer.setSize(width, height);
+  // Block display removes the inline-canvas line-box gap that would otherwise make the ResizeObserver grow the canvas in a loop.
+  renderer.domElement.style.display = 'block';
   container.appendChild(renderer.domElement);
 
   // ----- Mesh grid -----
@@ -128,9 +145,6 @@ export function initCanvas(container: HTMLElement) {
       meshGrid[row * GRID_SIZE + col] = mesh;
     }
   }
-
-  // ----- Initial render -----
-  renderer.render(scene, camera);
 
   // ----- Raycasting pointer interaction -----
   const raycaster = new THREE.Raycaster();
@@ -188,6 +202,20 @@ export function initCanvas(container: HTMLElement) {
     onCellClick: null as ((col: number, row: number, event: PointerEvent) => boolean | void) | null,
 
     /**
+     * Optional callback fired after paint, erase, undo and restoreState with the new
+     * immutable Grid. Not fired when a write fails or is rejected.
+     * main.ts should use it to keep `state.grid` in sync, e.g.
+     * `canvas.onGridChange = (grid) => { state = { ...state, grid }; }`.
+     */
+    onGridChange: null as ((grid: Grid) => void) | null,
+
+    /**
+     * Fires after the canvas has been resized, with the new size in CSS pixels.
+     * Use it to resize post-processing, e.g. `canvas.onResize = (w, h) => bloom.setSize(w, h)`.
+     */
+    onResize: null as ((width: number, height: number) => void) | null,
+
+    /**
      * Returns the ColorIndex stored for the cell at (col, row), or null if unpainted.
      */
     getCellColor(col: number, row: number): number | null {
@@ -213,6 +241,7 @@ export function initCanvas(container: HTMLElement) {
         undoStack.pop();
         return;
       }
+      api.onGridChange?.(grid);
       updateMeshColor(col, row, colorIndex as ColorIndex);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -233,6 +262,7 @@ export function initCanvas(container: HTMLElement) {
         undoStack.pop();
         return;
       }
+      api.onGridChange?.(grid);
       updateMeshColor(col, row, null);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -251,6 +281,7 @@ export function initCanvas(container: HTMLElement) {
         return;
       }
       undoStack.pop();
+      api.onGridChange?.(grid);
       updateMeshColor(entry.col, entry.row, entry.prev.colorIndex ?? null);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -268,6 +299,7 @@ export function initCanvas(container: HTMLElement) {
      */
     restoreState(state: { grid: Grid }): void {
       grid = state.grid;
+      api.onGridChange?.(grid);
       // re-render all meshes
       for (let row = 0; row < GRID_SIZE; row++) {
         for (let col = 0; col < GRID_SIZE; col++) {
@@ -282,8 +314,15 @@ export function initCanvas(container: HTMLElement) {
     /**
      * Set the active tool.
      */
-    setActiveTool(tool: 'paint' | 'erase' | 'critter'): void {
+    setActiveTool(tool: CanvasTool): void {
       activeTool = tool;
+    },
+
+    /**
+     * Returns the currently active tool.
+     */
+    getActiveTool(): CanvasTool {
+      return activeTool;
     },
 
     /**
@@ -315,6 +354,48 @@ export function initCanvas(container: HTMLElement) {
       renderOverride = fn;
     },
   };
+
+  // ----- Resize handling -----
+
+  /**
+   * Match the renderer to the container size and refit the orthographic frustum
+   * so the whole 16×16 grid stays visible and cells stay square.
+   * Defined after `api` so it can never run before `api` is assigned.
+   */
+  function resize(): void {
+    if (!renderer || !camera) return;
+    const w = container.clientWidth || FALLBACK_SIZE;
+    const h = container.clientHeight || FALLBACK_SIZE;
+    renderer.setSize(w, h);
+
+    const aspect = w / h;
+    if (aspect >= 1) {
+      camera.left = -CAMERA_HALF_EXTENT * aspect;
+      camera.right = CAMERA_HALF_EXTENT * aspect;
+      camera.top = CAMERA_HALF_EXTENT;
+      camera.bottom = -CAMERA_HALF_EXTENT;
+    } else {
+      camera.left = -CAMERA_HALF_EXTENT;
+      camera.right = CAMERA_HALF_EXTENT;
+      camera.top = CAMERA_HALF_EXTENT / aspect;
+      camera.bottom = -CAMERA_HALF_EXTENT / aspect;
+    }
+    camera.updateProjectionMatrix();
+
+    api.onResize?.(w, h);
+
+    if (renderOverride) renderOverride();
+    else if (scene) renderer.render(scene, camera);
+  }
+
+  // Size the renderer and frustum before the first frame.
+  resize();
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(resize).observe(container);
+  } else {
+    window.addEventListener('resize', resize);
+  }
 
   return api;
 }
