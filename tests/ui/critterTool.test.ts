@@ -5,9 +5,9 @@ import {
   bindCritterTool,
   type CellClickSource,
   type CritterToolOptions,
-} from '../../../src/ui/critterTool.js';
-import { createInitialState } from '../../../src/core/model/state.js';
-import type { State } from '../../../src/core/model/types.js';
+} from '../../src/ui/critterTool.js';
+import { createInitialState } from '../../src/core/model/state.js';
+import type { State } from '../../src/core/model/types.js';
 
 const EVENT = {} as PointerEvent;
 
