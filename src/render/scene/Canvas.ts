@@ -11,6 +11,9 @@ import { cellAt, withCell } from '../../core/model/grid';
 import { createInitialState } from '../../core/model/state';
 import type { Grid, Cell, ColorIndex } from '../../core/model/types';
 
+/** Tools selectable on the canvas. */
+export type CanvasTool = 'paint' | 'erase' | 'critter';
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -49,8 +52,8 @@ let grid: Grid = createInitialState().grid;
 /** LIFO stack of { col, row, prev } snapshots, max length UNDO_STACK_MAX */
 const undoStack: Array<{ col: number; row: number; prev: Cell }> = [];
 
-/** Currently active tool: 'paint' | 'erase' | 'critter' */
-let activeTool: 'paint' | 'erase' | 'critter' = 'paint';
+/** Currently active tool */
+let activeTool: CanvasTool = 'paint';
 
 /** Currently active color index (0–7) */
 let activeColor = 0;
@@ -188,6 +191,14 @@ export function initCanvas(container: HTMLElement) {
     onCellClick: null as ((col: number, row: number, event: PointerEvent) => boolean | void) | null,
 
     /**
+     * Optional callback fired after paint, erase, undo and restoreState with the new
+     * immutable Grid. Not fired when a write fails or is rejected.
+     * main.ts should use it to keep `state.grid` in sync, e.g.
+     * `canvas.onGridChange = (grid) => { state = { ...state, grid }; }`.
+     */
+    onGridChange: null as ((grid: Grid) => void) | null,
+
+    /**
      * Returns the ColorIndex stored for the cell at (col, row), or null if unpainted.
      */
     getCellColor(col: number, row: number): number | null {
@@ -213,6 +224,7 @@ export function initCanvas(container: HTMLElement) {
         undoStack.pop();
         return;
       }
+      api.onGridChange?.(grid);
       updateMeshColor(col, row, colorIndex as ColorIndex);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -233,6 +245,7 @@ export function initCanvas(container: HTMLElement) {
         undoStack.pop();
         return;
       }
+      api.onGridChange?.(grid);
       updateMeshColor(col, row, null);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -251,6 +264,7 @@ export function initCanvas(container: HTMLElement) {
         return;
       }
       undoStack.pop();
+      api.onGridChange?.(grid);
       updateMeshColor(entry.col, entry.row, entry.prev.colorIndex ?? null);
       if (renderOverride) renderOverride();
       else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -268,6 +282,7 @@ export function initCanvas(container: HTMLElement) {
      */
     restoreState(state: { grid: Grid }): void {
       grid = state.grid;
+      api.onGridChange?.(grid);
       // re-render all meshes
       for (let row = 0; row < GRID_SIZE; row++) {
         for (let col = 0; col < GRID_SIZE; col++) {
@@ -282,8 +297,15 @@ export function initCanvas(container: HTMLElement) {
     /**
      * Set the active tool.
      */
-    setActiveTool(tool: 'paint' | 'erase' | 'critter'): void {
+    setActiveTool(tool: CanvasTool): void {
       activeTool = tool;
+    },
+
+    /**
+     * Returns the currently active tool.
+     */
+    getActiveTool(): CanvasTool {
+      return activeTool;
     },
 
     /**
