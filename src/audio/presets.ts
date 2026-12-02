@@ -502,7 +502,7 @@ export const INSTRUMENT_PRESETS: ReadonlyArray<InstrumentPreset> = [
   // -------------------------------------------------------------------------
   {
     id: 'kit-graveyard',
-    name: 'Graveyard Drum Kit (8 Colors)',
+    name: 'Graveyard Drum Kit',
     category: 'percussion',
     kind: 'kit',
     defaultOctave: 0,
@@ -533,7 +533,7 @@ export const INSTRUMENT_PRESETS: ReadonlyArray<InstrumentPreset> = [
   },
   {
     id: 'kit-haunted-fx',
-    name: 'Haunted Foley Kit (8 Colors)',
+    name: 'Haunted Foley Kit',
     category: 'effects',
     kind: 'kit',
     defaultOctave: 0,

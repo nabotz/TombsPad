@@ -21,12 +21,20 @@ import {
   type InstrumentPreset,
   type SynthVoiceSpec,
 } from './presets';
-import { getSampleBuffer, loadSampleBuffer, preloadPresetSamples } from './sampleLoader';
+import {
+  getSampleBuffer,
+  getSampleLoadingStatus,
+  loadSampleBuffer,
+  preloadPresetSamples,
+  type SampleLoadStatus,
+} from './sampleLoader';
 import { colorToNote, midiToHz } from '../core/scale';
 import type { ColorIndex, CritterType, ScaleId } from '../core/model';
 
 export type { ChannelSettings, InstrumentPreset } from './presets';
+export type { SampleLoadStatus };
 export { INSTRUMENT_PRESETS, getInstrumentPreset, getKitColorLabel } from './presets';
+export { getSampleLoadingStatus };
 
 const CRITTER_TYPES: readonly CritterType[] = ['ghost', 'pumpkin', 'bat', 'spider'];
 

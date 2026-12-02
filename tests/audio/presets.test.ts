@@ -16,6 +16,7 @@ import {
   computeEffectiveChannelGain,
   getAllChannelSettings,
   getChannelSettings,
+  getSampleLoadingStatus,
   resetChannelsToDefaults,
   setChannelMuted,
   setChannelOctave,
@@ -107,5 +108,9 @@ describe('Hybrid DAW audio presets and mixer state', () => {
     expect(getKitColorLabel('kit-graveyard', 0)).toBe('Kick');
     expect(getKitColorLabel('kit-haunted-fx', 0)).toBe('Tombstone Hit');
     expect(getKitColorLabel('whisper-choir', 0)).toBeNull();
+
+    const loadStatus = getSampleLoadingStatus();
+    expect(loadStatus.loading).toBe(false);
+    expect(loadStatus.pending).toBe(0);
   });
 });

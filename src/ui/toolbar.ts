@@ -1,9 +1,5 @@
-// Minimal plain-DOM toolbar and DAW transport + mixer container for TombsPad.
-// No framework, no external CSS files: one <style> element is injected.
-//
-// mountToolbar() runs before initCanvas() so the layout (and so the size of #app) is final when
-// Canvas measures its container. connect() wires the buttons once the canvas, critter tool, and
-// optional DAW transport/mixer controls exist.
+// Plain-DOM Spooky Smoked Glass HUD (floating header transport, toast states, and collapsible
+// bottom tool dock + 4-channel mixer) layered cleanly over the full-screen 3D canvas.
 
 import {
   SCALE_IDS,
@@ -15,12 +11,20 @@ import {
   type ScaleId,
 } from '../core/model/index.js';
 import { SCALES } from '../core/scale.js';
-import { getChannelSettings, getKitColorLabel } from '../audio/AudioEngine.js';
+import {
+  getChannelSettings,
+  getKitColorLabel,
+  type SampleLoadStatus,
+} from '../audio/AudioEngine.js';
+import type { CameraViewMode } from '../render/scene/Canvas.js';
 import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
+import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
 
 /** Mirrors CanvasTool in src/render/scene/Canvas.ts. */
 export type ToolName = 'paint' | 'erase' | 'critter';
+
+export type ToastTone = 'info' | 'error' | 'success' | 'empty';
 
 /** The part of Canvas's api the toolbar uses. */
 export interface ToolbarCanvas {
@@ -30,7 +34,7 @@ export interface ToolbarCanvas {
   undo(): void;
 }
 
-/** Optional DAW transport & composition callbacks wired by startApp(). */
+/** DAW transport, camera, and project callbacks wired by startApp(). */
 export interface DawControls {
   getTempo(): number;
   setTempo(tempo: number): void;
@@ -40,20 +44,23 @@ export interface DawControls {
   setPlaying(playing: boolean): void;
   getMasterVolume(): number;
   setMasterVolume(volume: number): void;
+  getCameraMode?: () => CameraViewMode;
+  setCameraMode?: (mode: CameraViewMode) => void;
   loadDemo(): void;
   copyShareLink(): Promise<boolean> | boolean;
   onAudition?: () => void;
+  onChannelChange?: (type: CritterType) => void;
+  onInspectChannel?: (type: CritterType) => void;
 }
 
 export interface Toolbar {
-  /** Wire the buttons to the canvas, critter tool, and optional DAW transport/mixer controls. */
   connect(canvas: ToolbarCanvas, critterTool: CritterToolHandle, daw?: DawControls): void;
-  /** Error or info message in the status line; null clears it. */
-  setMessage(text: string | null): void;
-  /** Hint in the status line (e.g. "click to start sound"); null clears it. */
+  setMessage(text: string | null, tone?: ToastTone): void;
   setHint(text: string | null): void;
-  /** Re-sync DAW control values after state changes externally (e.g. demo load). */
   syncDawControls(): void;
+  syncAudioState(status: SampleLoadStatus, audioStarted: boolean): void;
+  pulseBeat(): void;
+  getOverlayElement(): HTMLElement;
 }
 
 // Mirrors COLOR_PALETTE in src/render/scene/Canvas.ts (index 0-7). Keep the two in sync.
@@ -67,137 +74,6 @@ const SWATCHES: ReadonlyArray<{ readonly hex: number; readonly name: string }> =
   { hex: 0xff69b4, name: 'pink' },
   { hex: 0xffffff, name: 'white' },
 ];
-
-const STYLE_ID = 'tp-toolbar-style';
-
-const CSS = `
-.tp-root {
-  margin: 0;
-  height: 100vh;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #0d0d1a;
-  color: #e8e0ff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: 12px;
-}
-.tp-chrome {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  border-bottom: 1px solid #2a2440;
-  background: #100e20;
-}
-.tp-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 6px 12px;
-}
-.tp-group { display: flex; align-items: center; gap: 4px; }
-.tp-label { color: #8a80b0; margin-right: 2px; }
-.tp-toolbar button,
-.tp-toolbar select,
-.tp-mixer button,
-.tp-mixer select {
-  font: inherit;
-  color: inherit;
-  background: #1a1530;
-  border: 1px solid #3a3260;
-  border-radius: 4px;
-  padding: 3px 7px;
-  cursor: pointer;
-}
-.tp-toolbar button:hover,
-.tp-toolbar select:hover,
-.tp-mixer button:hover,
-.tp-mixer select:hover { border-color: #6a5ca0; }
-.tp-toolbar button[aria-pressed='true'] { background: #ff6b00; border-color: #ff6b00; color: #0d0d1a; }
-.tp-toolbar button:focus-visible,
-.tp-toolbar select:focus-visible,
-.tp-toolbar input:focus-visible,
-.tp-mixer button:focus-visible,
-.tp-mixer select:focus-visible,
-.tp-mixer input:focus-visible { outline: 2px solid #00cfff; outline-offset: 2px; }
-.tp-toolbar .tp-swatch { width: 20px; height: 20px; padding: 0; }
-.tp-toolbar .tp-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px #0d0d1a, 0 0 0 4px #ffffff; }
-.tp-range-wrap { display: flex; align-items: center; gap: 5px; color: #c0b8e0; }
-.tp-range-wrap input[type='range'] { width: 72px; accent-color: #ff6b00; cursor: pointer; }
-.tp-bpm-val { min-width: 52px; color: #ffad66; }
-.tp-play-btn[aria-pressed='true'] { background: #00ff41; border-color: #00ff41; color: #0d0d1a; }
-.tp-status { flex-basis: 100%; margin: 0; min-height: 1.3em; color: #c0b8e0; font-size: 11px; }
-.tp-status .tp-message { color: #ff6b8a; }
-.tp-status .tp-hint + .tp-message:not(:empty)::before { content: ' '; }
-.tp-mixer {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(180px, 1fr));
-  gap: 8px;
-  padding: 6px 12px 8px;
-  border-top: 1px solid #221c38;
-  background: #0c0a17;
-}
-.tp-mixer[hidden] { display: none; }
-@media (max-width: 900px) {
-  .tp-mixer { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
-}
-.tp-ch-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 8px;
-  background: #151128;
-  border: 1px solid #2d264a;
-  border-left: 3px solid var(--tp-ch-accent, #ff6b00);
-  border-radius: 5px;
-}
-.tp-ch-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.tp-ch-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.tp-ch-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tp-ch-accent, #ff6b00); flex: none; }
-.tp-ch-title { font-weight: 700; color: #f0ebff; }
-.tp-ch-badge {
-  font-size: 9px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: #231d3d;
-  color: #a99ed6;
-  border: 1px solid #393060;
-}
-.tp-ch-badge[data-kind='sample'] { color: #00cfff; border-color: #1c5a70; }
-.tp-ch-badge[data-kind='kit'] { color: #ff69b4; border-color: #6b2952; }
-.tp-ch-badge[data-kind='synth'] { color: #00ff41; border-color: #195b2a; }
-.tp-ch-actions { display: flex; align-items: center; gap: 3px; }
-.tp-ch-btn { padding: 1px 6px; font-size: 11px; line-height: 1.3; }
-.tp-ch-mute[aria-pressed='true'] { background: #ff0040; border-color: #ff0040; color: #fff; }
-.tp-ch-solo[aria-pressed='true'] { background: #ffff00; border-color: #ffff00; color: #0d0d1a; }
-.tp-ch-select-row { display: flex; align-items: center; gap: 4px; }
-.tp-ch-select { flex: 1 1 auto; min-width: 0; font-size: 11px; padding: 2px 5px; }
-.tp-ch-oct { flex: none; width: 46px; font-size: 11px; padding: 2px 4px; }
-.tp-ch-kittag {
-  flex: none;
-  font-size: 10px;
-  padding: 2px 5px;
-  border-radius: 3px;
-  background: #26162d;
-  color: #ff9fd2;
-  border: 1px solid #592647;
-}
-.tp-ch-sliders { display: flex; align-items: center; gap: 8px; }
-.tp-ch-slider { display: flex; align-items: center; gap: 4px; flex: 1 1 0; color: #9c92c6; font-size: 10px; }
-.tp-ch-slider input[type='range'] { width: 100%; min-width: 40px; accent-color: var(--tp-ch-accent, #ff6b00); cursor: pointer; }
-/* #app: takes all the height the toolbar leaves, so Canvas never falls back to 512px. */
-.tp-stage { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; }
-`;
-
-function injectStyle(): void {
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = CSS;
-  document.head.appendChild(style);
-}
 
 interface ToggleItem<T> {
   readonly value: T;
@@ -257,12 +133,19 @@ function toggleGroup<T>(
   };
 }
 
+function makeDivider(): HTMLElement {
+  const div = document.createElement('span');
+  div.className = 'tp-divider';
+  div.setAttribute('aria-hidden', 'true');
+  return div;
+}
+
 /**
- * Build the toolbar + DAW mixer chrome, insert it before `container` (#app), and lay out the page
- * so `container` fills the rest of the viewport.
+ * Mount the non-blocking Spooky Smoked Glass HUD overlay over `container` (#app) while keeping
+ * `#app` as a full-screen 3D WebGL stage.
  */
 export function mountToolbar(container: HTMLElement): Toolbar {
-  injectStyle();
+  injectSpookyHudStyle();
   container.parentElement?.classList.add('tp-root');
   container.classList.add('tp-stage');
 
@@ -270,114 +153,46 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   let critterTool: CritterToolHandle | null = null;
   let daw: DawControls | null = null;
   let mixer: DawMixerHandle | null = null;
+  let beatPulseTimer: number | null = null;
+  let toastClearTimer: number | null = null;
 
-  const chrome = document.createElement('div');
-  chrome.className = 'tp-chrome';
+  let currentHint: string | null = null;
+  let currentMessage: string | null = null;
+  let currentTone: ToastTone = 'info';
 
-  const toolbar = document.createElement('div');
-  toolbar.className = 'tp-toolbar';
-  toolbar.setAttribute('role', 'toolbar');
-  toolbar.setAttribute('aria-label', 'TombsPad tools');
+  const overlay = document.createElement('div');
+  overlay.className = 'tp-hud-overlay';
 
-  const tools = toggleGroup<ToolName>(
-    'Tool',
-    [
-      { value: 'paint', label: 'Paint' },
-      { value: 'erase', label: 'Erase' },
-      { value: 'critter', label: 'Critter' },
-    ],
-    (tool) => {
-      if (!canvas) return;
-      canvas.setActiveTool(tool);
-      tools.setPressed(canvas.getActiveTool());
-    },
-  );
+  // -------------------------------------------------------------------------
+  // Top row: floating transport HUD + status toast pill
+  // -------------------------------------------------------------------------
+  const topRow = document.createElement('div');
+  topRow.className = 'tp-top-row';
 
-  const undoGroup = document.createElement('div');
-  undoGroup.className = 'tp-group';
-  const undoButton = document.createElement('button');
-  undoButton.type = 'button';
-  undoButton.textContent = 'Undo';
-  undoButton.title = 'Undo the last paint or erase';
-  undoButton.addEventListener('click', () => canvas?.undo());
-  undoGroup.appendChild(undoButton);
+  const topHud = document.createElement('header');
+  topHud.className = 'tp-glass tp-top-hud';
 
-  const colours = toggleGroup<number>(
-    'Colour',
-    SWATCHES.map((s, i) => ({
-      value: i,
-      label: '',
-      ariaLabel: `Colour ${i + 1} (${s.name})`,
-      swatch: s.hex,
-    })),
-    (index) => {
-      if (!canvas) return;
-      canvas.setActiveColor(index);
-      colours.setPressed(index);
-    },
-  );
+  const brandWrap = document.createElement('div');
+  brandWrap.className = 'tp-brand-wrap';
 
-  const updateSwatchHints = (activeCritter: CritterType): void => {
-    const ch = getChannelSettings(activeCritter);
-    for (const entry of colours.buttons) {
-      const swatch = SWATCHES[entry.value];
-      const kitLabel = getKitColorLabel(ch.presetId, entry.value as ColorIndex);
-      const label = kitLabel
-        ? `Colour ${entry.value + 1} (${swatch.name}) \u00b7 ${kitLabel}`
-        : `Colour ${entry.value + 1} (${swatch.name})`;
-      entry.button.title = label;
-      entry.button.setAttribute('aria-label', label);
-    }
-  };
+  const brandTitle = document.createElement('h2');
+  brandTitle.className = 'tp-brand';
+  brandTitle.textContent = 'TombsPad';
 
-  const types = toggleGroup<CritterType>(
-    'Critter',
-    [
-      { value: 'ghost', label: 'Ghost' },
-      { value: 'pumpkin', label: 'Pumpkin' },
-      { value: 'bat', label: 'Bat' },
-      { value: 'spider', label: 'Spider' },
-    ],
-    (type) => {
-      if (!critterTool) return;
-      critterTool.setSelection({ ...critterTool.getSelection(), type });
-      const selectedType = critterTool.getSelection().type;
-      types.setPressed(selectedType);
-      updateSwatchHints(selectedType);
-    },
-  );
+  const beatLed = document.createElement('span');
+  beatLed.className = 'tp-beat-led';
+  beatLed.title = 'Beat clock pulse';
 
-  const directions = toggleGroup<Direction>(
-    'Dir',
-    [
-      { value: 'up', label: '\u2191', ariaLabel: 'Direction up' },
-      { value: 'down', label: '\u2193', ariaLabel: 'Direction down' },
-      { value: 'left', label: '\u2190', ariaLabel: 'Direction left' },
-      { value: 'right', label: '\u2192', ariaLabel: 'Direction right' },
-    ],
-    (direction) => {
-      if (!critterTool) return;
-      critterTool.setSelection({ ...critterTool.getSelection(), direction });
-      directions.setPressed(critterTool.getSelection().direction);
-    },
-  );
+  const audioStatePill = document.createElement('span');
+  audioStatePill.className = 'tp-state-pill';
+  audioStatePill.dataset.tone = 'idle';
+  audioStatePill.textContent = 'Click Play for Audio';
 
-  const modes = toggleGroup<CritterToolMode>(
-    'Mode',
-    [
-      { value: 'add', label: 'Add' },
-      { value: 'remove', label: 'Remove' },
-    ],
-    (mode) => {
-      if (!critterTool) return;
-      critterTool.setMode(mode);
-      modes.setPressed(critterTool.getMode());
-    },
-  );
+  brandWrap.append(brandTitle, beatLed, audioStatePill);
 
-  // DAW Transport & Song Controls
   const dawGroup = document.createElement('div');
   dawGroup.className = 'tp-group';
+  dawGroup.setAttribute('role', 'group');
   dawGroup.setAttribute('aria-label', 'DAW Transport');
 
   const playButton = document.createElement('button');
@@ -387,8 +202,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   playButton.setAttribute('aria-pressed', 'true');
   playButton.addEventListener('click', () => {
     if (!daw) return;
-    const next = !daw.getPlaying();
-    daw.setPlaying(next);
+    daw.setPlaying(!daw.getPlaying());
     syncDawUI();
   });
 
@@ -441,20 +255,21 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   });
   masterWrap.append(masterLabel, masterInput);
 
-  const mixerToggleBtn = document.createElement('button');
-  mixerToggleBtn.type = 'button';
-  mixerToggleBtn.textContent = 'Mixer';
-  mixerToggleBtn.title = 'Toggle 4-channel DAW instrument rack';
-  mixerToggleBtn.setAttribute('aria-pressed', 'true');
-  mixerToggleBtn.addEventListener('click', () => {
-    if (!mixer) return;
-    const next = !mixer.isVisible();
-    mixer.setVisible(next);
-    mixerToggleBtn.setAttribute('aria-pressed', String(next));
+  const viewToggleBtn = document.createElement('button');
+  viewToggleBtn.type = 'button';
+  viewToggleBtn.textContent = '3D Tilt';
+  viewToggleBtn.title = 'Toggle 3D tilted / 2D top camera view';
+  viewToggleBtn.setAttribute('aria-pressed', 'true');
+  viewToggleBtn.addEventListener('click', () => {
+    if (!daw?.getCameraMode || !daw.setCameraMode) return;
+    const next: CameraViewMode = daw.getCameraMode() === '3d' ? '2d' : '3d';
+    daw.setCameraMode(next);
+    syncDawUI();
   });
 
   const demoButton = document.createElement('button');
   demoButton.type = 'button';
+  demoButton.className = 'tp-primary-cta';
   demoButton.textContent = 'Demo';
   demoButton.title = 'Load ready-to-play 4-channel Halloween groove';
   demoButton.addEventListener('click', () => {
@@ -475,29 +290,165 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     bpmWrap,
     scaleSelect,
     masterWrap,
-    mixerToggleBtn,
+    viewToggleBtn,
     demoButton,
     shareButton,
   );
+  topHud.append(brandWrap, dawGroup);
 
-  const status = document.createElement('p');
-  status.className = 'tp-status';
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  const hint = document.createElement('span');
-  hint.className = 'tp-hint';
-  const message = document.createElement('span');
-  message.className = 'tp-message';
-  status.append(hint, message);
+  const toast = document.createElement('div');
+  toast.className = 'tp-toast';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  toast.hidden = true;
+
+  const updateToast = (): void => {
+    const text = currentMessage ?? currentHint;
+    if (!text) {
+      toast.hidden = true;
+      toast.textContent = '';
+      return;
+    }
+    toast.hidden = false;
+    toast.dataset.tone = currentMessage !== null ? currentTone : 'info';
+    toast.textContent = text;
+  };
+
+  topRow.append(topHud, toast);
+
+  // -------------------------------------------------------------------------
+  // Bottom dock: floating smoked-glass tool bar + collapsible 4-channel mixer
+  // -------------------------------------------------------------------------
+  const bottomWrap = document.createElement('div');
+  bottomWrap.className = 'tp-bottom-wrap';
+
+  const dock = document.createElement('div');
+  dock.className = 'tp-glass tp-dock';
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'tp-toolbar';
+  toolbar.setAttribute('role', 'toolbar');
+  toolbar.setAttribute('aria-label', 'TombsPad tools');
+
+  const tools = toggleGroup<ToolName>(
+    'Tool',
+    [
+      { value: 'paint', label: 'Paint' },
+      { value: 'erase', label: 'Erase' },
+      { value: 'critter', label: 'Critter' },
+    ],
+    (tool) => {
+      if (!canvas) return;
+      canvas.setActiveTool(tool);
+      tools.setPressed(canvas.getActiveTool());
+    },
+  );
+
+  const undoGroup = document.createElement('div');
+  undoGroup.className = 'tp-group';
+  const undoButton = document.createElement('button');
+  undoButton.type = 'button';
+  undoButton.textContent = 'Undo';
+  undoButton.title = 'Undo the last paint or erase';
+  undoButton.addEventListener('click', () => canvas?.undo());
+  undoGroup.appendChild(undoButton);
+
+  const colours = toggleGroup<number>(
+    'Runes',
+    SWATCHES.map((s, i) => ({
+      value: i,
+      label: '',
+      ariaLabel: `Rune ${i + 1} (${s.name})`,
+      swatch: s.hex,
+    })),
+    (index) => {
+      if (!canvas) return;
+      canvas.setActiveColor(index);
+      colours.setPressed(index);
+    },
+  );
+
+  const updateSwatchHints = (activeCritter: CritterType): void => {
+    const ch = getChannelSettings(activeCritter);
+    for (const entry of colours.buttons) {
+      const swatch = SWATCHES[entry.value];
+      const kitLabel = getKitColorLabel(ch.presetId, entry.value as ColorIndex);
+      const label = kitLabel
+        ? `Rune ${entry.value + 1} (${swatch.name}) \u00b7 ${kitLabel}`
+        : `Rune ${entry.value + 1} (${swatch.name})`;
+      entry.button.title = label;
+      entry.button.setAttribute('aria-label', label);
+    }
+  };
+
+  const types = toggleGroup<CritterType>(
+    'Critter',
+    [
+      { value: 'ghost', label: 'Ghost' },
+      { value: 'pumpkin', label: 'Pumpkin' },
+      { value: 'bat', label: 'Bat' },
+      { value: 'spider', label: 'Spider' },
+    ],
+    (type) => {
+      if (!critterTool) return;
+      critterTool.setSelection({ ...critterTool.getSelection(), type });
+      const selectedType = critterTool.getSelection().type;
+      types.setPressed(selectedType);
+      updateSwatchHints(selectedType);
+    },
+  );
+
+  const directions = toggleGroup<Direction>(
+    'Dir',
+    [
+      { value: 'up', label: '\u2191', ariaLabel: 'Direction up' },
+      { value: 'down', label: '\u2193', ariaLabel: 'Direction down' },
+      { value: 'left', label: '\u2190', ariaLabel: 'Direction left' },
+      { value: 'right', label: '\u2192', ariaLabel: 'Direction right' },
+    ],
+    (direction) => {
+      if (!critterTool) return;
+      critterTool.setSelection({ ...critterTool.getSelection(), direction });
+      directions.setPressed(critterTool.getSelection().direction);
+    },
+  );
+
+  const modes = toggleGroup<CritterToolMode>(
+    'Mode',
+    [
+      { value: 'add', label: 'Add' },
+      { value: 'remove', label: 'Remove' },
+    ],
+    (mode) => {
+      if (!critterTool) return;
+      critterTool.setMode(mode);
+      modes.setPressed(critterTool.getMode());
+    },
+  );
+
+  const mixerToggleBtn = document.createElement('button');
+  mixerToggleBtn.type = 'button';
+  mixerToggleBtn.textContent = 'Mixer \u25be';
+  mixerToggleBtn.title = 'Toggle 4-channel DAW instrument rack';
+  mixerToggleBtn.setAttribute('aria-pressed', 'true');
+  mixerToggleBtn.addEventListener('click', () => {
+    if (!mixer) return;
+    const next = !mixer.isVisible();
+    mixer.setVisible(next);
+    mixerToggleBtn.textContent = next ? 'Mixer \u25be' : 'Mixer \u25b8';
+    mixerToggleBtn.setAttribute('aria-pressed', String(next));
+  });
 
   mixer = createDawMixer({
     getScaleId: () => daw?.getScaleId() ?? 'pentatonic_minor',
     onAudition: () => daw?.onAudition?.(),
-    onChannelChange: () => {
+    onChannelChange: (type) => {
       if (critterTool) {
         updateSwatchHints(critterTool.getSelection().type);
       }
+      daw?.onChannelChange?.(type);
     },
+    onInspectChannel: (type) => daw?.onInspectChannel?.(type),
   });
 
   const syncDawUI = (): void => {
@@ -510,28 +461,37 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     bpmReadout.textContent = `${tempo} BPM`;
     scaleSelect.value = daw.getScaleId();
     masterInput.value = String(Math.round(daw.getMasterVolume() * 100));
+    if (daw.getCameraMode) {
+      const mode = daw.getCameraMode();
+      viewToggleBtn.textContent = mode === '3d' ? '3D Tilt' : '2D Top';
+      viewToggleBtn.setAttribute('aria-pressed', String(mode === '3d'));
+    }
     mixer?.refresh();
   };
 
   toolbar.append(
     tools.element,
     undoGroup,
+    makeDivider(),
     colours.element,
+    makeDivider(),
     types.element,
     directions.element,
     modes.element,
-    dawGroup,
-    status,
+    makeDivider(),
+    mixerToggleBtn,
   );
-  chrome.append(toolbar, mixer.element);
-  container.before(chrome);
+  dock.append(toolbar, mixer.element);
+  bottomWrap.appendChild(dock);
+
+  overlay.append(topRow, bottomWrap);
+  container.after(overlay);
 
   return {
     connect(nextCanvas, nextCritterTool, nextDaw) {
       canvas = nextCanvas;
       critterTool = nextCritterTool;
       daw = nextDaw ?? null;
-      // Canvas has no colour getter, so set the shown default explicitly.
       canvas.setActiveColor(0);
       colours.setPressed(0);
       tools.setPressed(canvas.getActiveTool());
@@ -542,12 +502,59 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       updateSwatchHints(selection.type);
       syncDawUI();
     },
-    setMessage(text) {
-      message.textContent = text ?? '';
+    setMessage(text, tone = 'error') {
+      if (toastClearTimer !== null) {
+        window.clearTimeout(toastClearTimer);
+        toastClearTimer = null;
+      }
+      currentMessage = text;
+      currentTone = text === null ? 'info' : tone;
+      updateToast();
+      if (text !== null && (tone === 'success' || tone === 'info')) {
+        toastClearTimer = window.setTimeout(() => {
+          currentMessage = null;
+          currentTone = 'info';
+          toastClearTimer = null;
+          updateToast();
+        }, 4200);
+      }
     },
     setHint(text) {
-      hint.textContent = text ?? '';
+      currentHint = text;
+      updateToast();
     },
     syncDawControls: syncDawUI,
+    syncAudioState(status, audioStarted) {
+      if (!audioStarted) {
+        audioStatePill.dataset.tone = 'idle';
+        audioStatePill.textContent = 'Click Play for Audio';
+        return;
+      }
+      if (status.loading) {
+        audioStatePill.dataset.tone = 'loading';
+        audioStatePill.textContent = `Loading samples (${status.loaded}/${status.loaded + status.pending})...`;
+        return;
+      }
+      if (status.loaded > 0) {
+        audioStatePill.dataset.tone = 'ready';
+        audioStatePill.textContent = '20 Instruments Ready';
+        return;
+      }
+      audioStatePill.dataset.tone = 'fallback';
+      audioStatePill.textContent = 'Synth Fallback Mode';
+    },
+    pulseBeat() {
+      beatLed.dataset.pulse = 'on';
+      if (beatPulseTimer !== null) {
+        window.clearTimeout(beatPulseTimer);
+      }
+      beatPulseTimer = window.setTimeout(() => {
+        beatLed.dataset.pulse = 'off';
+        beatPulseTimer = null;
+      }, 110);
+    },
+    getOverlayElement() {
+      return overlay;
+    },
   };
 }

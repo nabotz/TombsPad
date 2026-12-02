@@ -4,8 +4,16 @@
 import { getPresetAudioPaths } from './presets';
 import type { InstrumentPreset } from './presets';
 
+export interface SampleLoadStatus {
+  readonly loaded: number;
+  readonly pending: number;
+  readonly failed: number;
+  readonly loading: boolean;
+}
+
 const decodedBuffers = new Map<string, AudioBuffer>();
 const inflightLoads = new Map<string, Promise<AudioBuffer | null>>();
+const failedPaths = new Set<string>();
 
 function resolveBaseUrl(): string {
   const metaEnv = (import.meta as { env?: { BASE_URL?: string } }).env;
@@ -18,6 +26,16 @@ export function getSampleBuffer(path: string): AudioBuffer | null {
   return decodedBuffers.get(path) ?? null;
 }
 
+/** Return aggregate sample buffer loading metrics for UI state badges. */
+export function getSampleLoadingStatus(): SampleLoadStatus {
+  return {
+    loaded: decodedBuffers.size,
+    pending: inflightLoads.size,
+    failed: failedPaths.size,
+    loading: inflightLoads.size > 0,
+  };
+}
+
 /** Fetch and decode an audio file once, deduplicating concurrent requests. */
 export function loadSampleBuffer(ctx: AudioContext, path: string): Promise<AudioBuffer | null> {
   const cached = decodedBuffers.get(path);
@@ -28,15 +46,23 @@ export function loadSampleBuffer(ctx: AudioContext, path: string): Promise<Audio
 
   const promise = (async (): Promise<AudioBuffer | null> => {
     try {
-      if (typeof fetch !== 'function') return null;
+      if (typeof fetch !== 'function') {
+        failedPaths.add(path);
+        return null;
+      }
       const url = `${resolveBaseUrl()}${path}`;
       const response = await fetch(url);
-      if (!response.ok) return null;
+      if (!response.ok) {
+        failedPaths.add(path);
+        return null;
+      }
       const arrayBuffer = await response.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arrayBuffer);
+      failedPaths.delete(path);
       decodedBuffers.set(path, decoded);
       return decoded;
     } catch {
+      failedPaths.add(path);
       return null;
     } finally {
       inflightLoads.delete(path);
@@ -57,8 +83,9 @@ export async function preloadPresetSamples(
   await Promise.all(paths.map((path) => loadSampleBuffer(ctx, path)));
 }
 
-/** Clear cached buffers (intended for tests). */
+/** Clear cached buffers and counters (intended for tests). */
 export function clearSampleCache(): void {
   decodedBuffers.clear();
   inflightLoads.clear();
+  failedPaths.clear();
 }

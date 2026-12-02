@@ -53,6 +53,7 @@ export interface DawMixerOptions {
   readonly getScaleId: () => ScaleId;
   readonly onAudition?: () => void;
   readonly onChannelChange?: (type: CritterType) => void;
+  readonly onInspectChannel?: (type: CritterType) => void;
 }
 
 export interface DawMixerHandle {
@@ -153,6 +154,9 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'tp-ch-title-wrap';
+    titleWrap.style.cursor = 'pointer';
+    titleWrap.title = `Inspect ${meta.title} on the 3D altar`;
+    titleWrap.addEventListener('click', () => options.onInspectChannel?.(meta.type));
     const dot = document.createElement('span');
     dot.className = 'tp-ch-dot';
     const title = document.createElement('span');
