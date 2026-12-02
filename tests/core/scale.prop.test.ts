@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
+import type { ColorIndex } from '../../src/core/model';
 import { colorToNote, midiToHz, SCALE_IDS } from '../../src/core/scale';
 
 describe('ScaleSystem property tests', () => {
@@ -7,7 +8,7 @@ describe('ScaleSystem property tests', () => {
     for (const id of SCALE_IDS) {
       fc.assert(
         fc.property(fc.integer({ min: 0, max: 7 }), (i) => {
-          const note = colorToNote(id, i);
+          const note = colorToNote(id, i as ColorIndex);
           return note !== null && Number.isInteger(note) && note >= 21 && note <= 108;
         }),
       );
@@ -18,7 +19,7 @@ describe('ScaleSystem property tests', () => {
     for (const id of SCALE_IDS) {
       fc.assert(
         fc.property(fc.integer({ min: 0, max: 7 }), (i) => {
-          return colorToNote(id, i) === colorToNote(id, i);
+          return colorToNote(id, i as ColorIndex) === colorToNote(id, i as ColorIndex);
         }),
       );
     }
@@ -28,8 +29,8 @@ describe('ScaleSystem property tests', () => {
     for (const id of SCALE_IDS) {
       fc.assert(
         fc.property(fc.integer({ min: 0, max: 6 }), (i) => {
-          const a = colorToNote(id, i);
-          const b = colorToNote(id, i + 1);
+          const a = colorToNote(id, i as ColorIndex);
+          const b = colorToNote(id, (i + 1) as ColorIndex);
           return a !== null && b !== null && a <= b;
         }),
       );
@@ -40,7 +41,7 @@ describe('ScaleSystem property tests', () => {
     fc.assert(
       fc.property(
         fc.oneof(fc.integer({ max: -1 }), fc.integer({ min: 8 })),
-        (i) => colorToNote('pentatonic_minor', i) === null,
+        (i) => colorToNote('pentatonic_minor', i as unknown as ColorIndex) === null,
       ),
     );
   });
