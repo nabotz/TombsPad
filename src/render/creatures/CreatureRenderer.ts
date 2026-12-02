@@ -1,9 +1,14 @@
 ﻿// CreatureRenderer - Manages Three.js meshes for critters
 // Syncs with game state and interpolates movement between beats
+//
+// NOTE: Particles are inert until updateParticles(deltaTime) is called.
+// Whoever builds the render loop (playground page / task 19) must call
+// updateParticles(dt) each frame to animate the particle system.
 
 import * as THREE from 'three';
-import type { State, Critter, CritterType } from '../../core/model/types.js';
+import type { State, Critter, CritterType, NoteEvent } from '../../core/model/types.js';
 import { createCreatureModel } from './models/index.js';
+import { ParticleSystem } from './particles.js';
 
 interface CritterMesh {
   group: THREE.Group;
@@ -21,6 +26,7 @@ export class CreatureRenderer {
   private gridSize: { width: number; height: number };
   private critterMeshes: Map<number, CritterMesh> = new Map();
   private cellSize: number = 1.0; // World units per grid cell
+  private particleSystem: ParticleSystem | null = null;
 
   constructor(scene: THREE.Scene, gridSize: { width: number; height: number }) {
     this.scene = scene;
@@ -99,10 +105,32 @@ export class CreatureRenderer {
   /**
    * Trigger visual effect when critter plays a note
    */
-  triggerNoteEffect(critterType: CritterType, position: { x: number; y: number }): void {
-    // TODO: Task 16 - Implement particle system
-    // For now, just log
-    console.log(`Note triggered by ${critterType} at (${position.x}, ${position.y})`);
+  triggerNoteEffect(note: NoteEvent): void {
+    // Lazily create particle system
+    if (!this.particleSystem) {
+      this.particleSystem = new ParticleSystem(this.scene);
+    }
+
+    // Map grid coordinates to world position
+    const worldPos = this.gridToWorld(note.x, note.y);
+
+    // Trigger particle burst
+    this.particleSystem.trigger(
+      { x: worldPos.x, y: worldPos.z },
+      note.colorIndex,
+      note.critterType,
+    );
+  }
+
+  /**
+   * Update particle animations
+   * Must be called each frame by the render loop
+   * @param deltaTime Time in seconds since last frame
+   */
+  updateParticles(deltaTime: number): void {
+    if (this.particleSystem) {
+      this.particleSystem.update(deltaTime);
+    }
   }
 
   /**
@@ -113,6 +141,11 @@ export class CreatureRenderer {
       this.scene.remove(mesh.group);
     }
     this.critterMeshes.clear();
+
+    if (this.particleSystem) {
+      this.particleSystem.dispose();
+      this.particleSystem = null;
+    }
   }
 
   /**

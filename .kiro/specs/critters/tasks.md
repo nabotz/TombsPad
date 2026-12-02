@@ -154,7 +154,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - **Dependency**: Requires Part A to expose Cell_Clicked_Event from `src/render/scene/`
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 16. Implement particle system for note triggers
+- [x] 16. Implement particle system for note triggers
   - Create `src/render/creatures/particles.ts` with ParticleSystem class
   - Implement `constructor(scene: THREE.Scene)`
   - Implement `trigger(position, color, critterType)` to spawn particle burst
