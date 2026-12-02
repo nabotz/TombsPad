@@ -118,6 +118,8 @@ export function initCanvas(container: HTMLElement) {
   // ----- Renderer -----
   // Sized by resize() once the public API object exists.
   renderer = new THREE.WebGLRenderer({ antialias: true });
+  // Sharp on HiDPI screens; capped at 2 to keep phones with 3x screens fast.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   // Block display removes the inline-canvas line-box gap that would otherwise make the ResizeObserver grow the canvas in a loop.
   renderer.domElement.style.display = 'block';
   container.appendChild(renderer.domElement);
@@ -181,6 +183,12 @@ export function initCanvas(container: HTMLElement) {
 
   renderer.domElement.addEventListener('pointerdown', (event) => {
     isPointerDown = true;
+    // Capture the pointer so pointerup still reaches the canvas when the button is released outside it.
+    try {
+      renderer?.domElement.setPointerCapture(event.pointerId);
+    } catch {
+      // Throws for an inactive pointer id; painting still works without capture.
+    }
     handlePointerHit(event);
   });
 
@@ -189,9 +197,13 @@ export function initCanvas(container: HTMLElement) {
     handlePointerHit(event);
   });
 
-  renderer.domElement.addEventListener('pointerup', () => {
+  // Releasing the button, a cancelled gesture, or lost capture all end the stroke.
+  const endStroke = (): void => {
     isPointerDown = false;
-  });
+  };
+  renderer.domElement.addEventListener('pointerup', endStroke);
+  renderer.domElement.addEventListener('pointercancel', endStroke);
+  renderer.domElement.addEventListener('lostpointercapture', endStroke);
 
   // ----- Public API object -----
   const api = {
@@ -231,6 +243,8 @@ export function initCanvas(container: HTMLElement) {
         console.warn(`paintCell: colorIndex ${colorIndex} is out of range 0–7, ignoring`);
         return;
       }
+      // Skip no-op writes so a drag inside one cell does not flood the undo stack.
+      if (cellAt(grid, col, row)?.colorIndex === colorIndex) return;
       const existing = cellAt(grid, col, row);
       const prev: Cell = existing ?? { colorIndex: null };
       if (undoStack.length >= UNDO_STACK_MAX) undoStack.shift();
@@ -252,6 +266,8 @@ export function initCanvas(container: HTMLElement) {
      * Pushes the previous state onto the undo stack (capped at UNDO_STACK_MAX).
      */
     eraseCell(col: number, row: number): void {
+      // Skip no-op writes so a drag inside one cell does not flood the undo stack.
+      if ((cellAt(grid, col, row)?.colorIndex ?? null) === null) return;
       const existing = cellAt(grid, col, row);
       const prev: Cell = existing ?? { colorIndex: null };
       if (undoStack.length >= UNDO_STACK_MAX) undoStack.shift();
@@ -299,6 +315,8 @@ export function initCanvas(container: HTMLElement) {
      */
     restoreState(state: { grid: Grid }): void {
       grid = state.grid;
+      // Entries from the previous painting must not apply to the restored one.
+      undoStack.length = 0;
       api.onGridChange?.(grid);
       // re-render all meshes
       for (let row = 0; row < GRID_SIZE; row++) {
