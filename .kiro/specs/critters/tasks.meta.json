@@ -1,0 +1,148 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create temporary types until Part C delivers shared model": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138399884
+      }
+    ],
+    "2. Implement ghost-only movement logic with boundary handling": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138403514
+      }
+    ],
+    "3. Write unit tests for ghost movement": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138406735
+      }
+    ],
+    "4. Write property test for grid bounds invariant": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138409989
+      }
+    ],
+    "5. Write property test for deterministic movement": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138413432
+      }
+    ],
+    "6. Create ghost 3D model": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138417089
+      }
+    ],
+    "7. Implement basic CreatureRenderer for ghost only": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138420347
+      }
+    ],
+    "8. Checkpoint - Vertical slice integration": [
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138424031
+      },
+      {
+        "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796138538220
+      }
+    ],
+    "9. Create pumpkin 3D model": [
+      {
+        "executionId": "6ef4d43b-644a-408b-b023-ab10087cac17",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796141263360
+      }
+    ],
+    "13. Implement critter placement and removal logic": [
+      {
+        "executionId": "e6d0e770-8f2a-402b-828d-25c3e8de3994",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796142868740
+      }
+    ],
+    "16. Implement particle system for note triggers": [
+      {
+        "executionId": "d1c4f26b-1ce0-4280-a1e4-bac19d6d5f30",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796184158202
+      },
+      {
+        "executionId": "4c5f498e-c3d5-4e7c-b74c-68b3ab7a2986",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796184917311
+      },
+      {
+        "executionId": "4c5f498e-c3d5-4e7c-b74c-68b3ab7a2986",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796185328679
+      },
+      {
+        "executionId": "c4d839db-52c2-49c7-9a72-175b42943f8a",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796185466851
+      },
+      {
+        "executionId": "c4d839db-52c2-49c7-9a72-175b42943f8a",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796185833830
+      },
+      {
+        "executionId": "8eb771cf-da50-43cd-ad00-42eecb29f9d5",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796185967254
+      },
+      {
+        "executionId": "8eb771cf-da50-43cd-ad00-42eecb29f9d5",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796186283397
+      }
+    ],
+    "15. Integrate placement logic with Cell_Clicked_Event": [
+      {
+        "executionId": "458dfdcc-6a05-4684-9ea3-f6a0b6cafddd",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796191228056
+      }
+    ],
+    "17. Implement scene lighting setup": [
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192559820
+      },
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192989664
+      }
+    ],
+    "18. Implement bloom post-processing": [
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192559997
+      },
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192989971
+      }
+    ]
+  }
+}
