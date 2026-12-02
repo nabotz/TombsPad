@@ -38,6 +38,12 @@ const UNPAINTED_COLOR = '#1a0a2e';
 /** Maximum entries retained in the undo stack */
 const UNDO_STACK_MAX = 10;
 
+/** Half-extent of the orthographic frustum on its shorter axis, in world units */
+const CAMERA_HALF_EXTENT = 8;
+
+/** Fallback canvas size in CSS pixels when the container reports 0 */
+const FALLBACK_SIZE = 512;
+
 // ---------------------------------------------------------------------------
 // Module-level state (initialized by initCanvas)
 // ---------------------------------------------------------------------------
@@ -95,17 +101,25 @@ export function initCanvas(container: HTMLElement) {
   scene.background = new THREE.Color('#0d0d1a');
 
   // ----- Camera -----
-  // OrthographicCamera(-8, 8, 8, -8, 0.1, 100) looking straight down the Y-axis
-  camera = new THREE.OrthographicCamera(-8, 8, 8, -8, 0.1, 100);
+  // OrthographicCamera looking straight down the Y-axis. The frustum starts square
+  // and is refitted to the container's aspect ratio by resize() below.
+  camera = new THREE.OrthographicCamera(
+    -CAMERA_HALF_EXTENT,
+    CAMERA_HALF_EXTENT,
+    CAMERA_HALF_EXTENT,
+    -CAMERA_HALF_EXTENT,
+    0.1,
+    100,
+  );
   camera.position.set(0, 10, 0);
   camera.lookAt(0, 0, 0);
   camera.up.set(0, 0, -1);
 
   // ----- Renderer -----
+  // Sized by resize() once the public API object exists.
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  const width = container.clientWidth || 512;
-  const height = container.clientHeight || 512;
-  renderer.setSize(width, height);
+  // Block display removes the inline-canvas line-box gap that would otherwise make the ResizeObserver grow the canvas in a loop.
+  renderer.domElement.style.display = 'block';
   container.appendChild(renderer.domElement);
 
   // ----- Mesh grid -----
@@ -131,9 +145,6 @@ export function initCanvas(container: HTMLElement) {
       meshGrid[row * GRID_SIZE + col] = mesh;
     }
   }
-
-  // ----- Initial render -----
-  renderer.render(scene, camera);
 
   // ----- Raycasting pointer interaction -----
   const raycaster = new THREE.Raycaster();
@@ -197,6 +208,12 @@ export function initCanvas(container: HTMLElement) {
      * `canvas.onGridChange = (grid) => { state = { ...state, grid }; }`.
      */
     onGridChange: null as ((grid: Grid) => void) | null,
+
+    /**
+     * Fires after the canvas has been resized, with the new size in CSS pixels.
+     * Use it to resize post-processing, e.g. `canvas.onResize = (w, h) => bloom.setSize(w, h)`.
+     */
+    onResize: null as ((width: number, height: number) => void) | null,
 
     /**
      * Returns the ColorIndex stored for the cell at (col, row), or null if unpainted.
@@ -337,6 +354,48 @@ export function initCanvas(container: HTMLElement) {
       renderOverride = fn;
     },
   };
+
+  // ----- Resize handling -----
+
+  /**
+   * Match the renderer to the container size and refit the orthographic frustum
+   * so the whole 16×16 grid stays visible and cells stay square.
+   * Defined after `api` so it can never run before `api` is assigned.
+   */
+  function resize(): void {
+    if (!renderer || !camera) return;
+    const w = container.clientWidth || FALLBACK_SIZE;
+    const h = container.clientHeight || FALLBACK_SIZE;
+    renderer.setSize(w, h);
+
+    const aspect = w / h;
+    if (aspect >= 1) {
+      camera.left = -CAMERA_HALF_EXTENT * aspect;
+      camera.right = CAMERA_HALF_EXTENT * aspect;
+      camera.top = CAMERA_HALF_EXTENT;
+      camera.bottom = -CAMERA_HALF_EXTENT;
+    } else {
+      camera.left = -CAMERA_HALF_EXTENT;
+      camera.right = CAMERA_HALF_EXTENT;
+      camera.top = CAMERA_HALF_EXTENT / aspect;
+      camera.bottom = -CAMERA_HALF_EXTENT / aspect;
+    }
+    camera.updateProjectionMatrix();
+
+    api.onResize?.(w, h);
+
+    if (renderOverride) renderOverride();
+    else if (scene) renderer.render(scene, camera);
+  }
+
+  // Size the renderer and frustum before the first frame.
+  resize();
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(resize).observe(container);
+  } else {
+    window.addEventListener('resize', resize);
+  }
 
   return api;
 }
