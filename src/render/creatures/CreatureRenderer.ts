@@ -27,6 +27,7 @@ export class CreatureRenderer {
   private critterMeshes: Map<number, CritterMesh> = new Map();
   private cellSize: number = 1.0; // World units per grid cell
   private particleSystem: ParticleSystem | null = null;
+  private pendingPixelsPerUnit: number | null = null;
 
   constructor(scene: THREE.Scene, gridSize: { width: number; height: number }) {
     this.scene = scene;
@@ -109,6 +110,8 @@ export class CreatureRenderer {
     // Lazily create particle system
     if (!this.particleSystem) {
       this.particleSystem = new ParticleSystem(this.scene);
+      if (this.pendingPixelsPerUnit !== null)
+        this.particleSystem.setPixelsPerUnit(this.pendingPixelsPerUnit);
     }
 
     // Map grid coordinates to world position
@@ -131,6 +134,16 @@ export class CreatureRenderer {
     if (this.particleSystem) {
       this.particleSystem.update(deltaTime);
     }
+  }
+
+  /**
+   * Set the particle point size scale: drawing-buffer pixels per world unit.
+   * The value is kept and applied to the particle system when it is created lazily, so this can
+   * be called before the first note. Call it again after every resize.
+   */
+  setParticlePixelsPerUnit(pxPerUnit: number): void {
+    this.pendingPixelsPerUnit = pxPerUnit;
+    if (this.particleSystem) this.particleSystem.setPixelsPerUnit(pxPerUnit);
   }
 
   /**
