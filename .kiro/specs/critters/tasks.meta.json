@@ -119,6 +119,30 @@
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796191228056
       }
+    ],
+    "17. Implement scene lighting setup": [
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192559820
+      },
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192989664
+      }
+    ],
+    "18. Implement bloom post-processing": [
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192559997
+      },
+      {
+        "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796192989971
+      }
     ]
   }
 }

@@ -164,7 +164,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Connect to `CreatureRenderer.triggerNoteEffect()` method
   - _Requirements: 4.5, 7.4_
 
-- [ ] 17. Implement scene lighting setup
+- [x] 17. Implement scene lighting setup
   - Create `src/render/effects/lighting.ts` with lighting functions
   - Implement `setupLighting(scene: THREE.Scene): LightingSetup`
   - Add low amber ambient light (0x402010, intensity 0.3)
@@ -174,7 +174,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - **Dependency**: Get scene object from Part A's getter function (e.g., `getSceneContext()`)
   - _Requirements: 7.1, 7.3, 7.6_
 
-- [ ] 18. Implement bloom post-processing
+- [x] 18. Implement bloom post-processing
   - Create `src/render/effects/bloom.ts` with bloom setup functions
   - Implement `setupBloom(renderer, scene, camera): BloomSetup`
   - Use THREE.EffectComposer and THREE.UnrealBloomPass
