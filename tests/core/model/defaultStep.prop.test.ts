@@ -1,12 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  MAX_CRITTERS,
-  createStep,
-  isValidState,
-  step,
-  stubMovementRule,
-} from '../../../src/core/model/index';
+import { moveCritter } from '../../../src/core/critters/move';
+import { MAX_CRITTERS, createStep, isValidState, step } from '../../../src/core/model/index';
 import type { State } from '../../../src/core/model/index';
 import { stateArb } from './arbitraries';
 
@@ -42,12 +37,13 @@ function statesArb(): fc.Arbitrary<State> {
 describe('defaultStep properties', () => {
   // **Validates: Requirements 6.4**
   //
-  // Requirement 6.4 holds only while B's movement rule is not wired in. When defaultStep.ts
-  // switches from stubMovementRule to moveCritter from src/core/critters/move.ts, this property
-  // must compare step(s) against createStep(moveCritter)(s) instead.
-  it('Feature: core-model, Property 12: step setara createStep(stub)', () => {
+  // The default movement rule in defaultStep.ts is now moveCritter from
+  // src/core/critters/move.ts, so this property compares step(s) against
+  // createStep(moveCritter)(s). Requirement 6.4 and Property 12 in the core-model spec still
+  // name the stub, which was the default before the swap.
+  it('Feature: core-model, Property 12: step setara createStep(moveCritter)', () => {
     const numRuns = 200;
-    const stubStep = createStep(stubMovementRule);
+    const moveCritterStep = createStep(moveCritter);
     let withCrittersRuns = 0;
     let withNotesRuns = 0;
     let fullStateRuns = 0;
@@ -56,7 +52,7 @@ describe('defaultStep properties', () => {
       fc.property(statesArb(), (s) => {
         expect(isValidState(s)).toBe(true);
 
-        const expected = stubStep(s);
+        const expected = moveCritterStep(s);
         expect(step(s)).toStrictEqual(expected);
 
         if (s.critters.length > 0) {
