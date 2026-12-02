@@ -9,7 +9,7 @@ Spec ini mendefinisikan model data bersama TombsPad dan satu jam permainan (`ste
 - Tipe data `State`, `Grid`, `Cell`, `Critter`, `NoteEvent`, dan konstanta batasnya di `src/core/model/`.
 - Helper `cellAt(grid, x, y)` dan `isInBounds(grid, x, y)`.
 - Pembuat State awal (`createInitialState`), validator State (`isValidState`), dan pemberi id critter (`allocateCritterId`).
-- Fungsi murni `step(state) → { state, notes }` yang memanggil aturan gerak lewat tipe `MovementRule`. Selama aturan gerak B belum di-merge, `step` memakai aturan sementara (stub) di `src/core/model/`.
+- Fungsi murni `step(state) → { state, notes }` yang memanggil aturan gerak lewat tipe `MovementRule`. `step` bawaan memakai aturan gerak B (`moveCritter` dari `src/core/critters/move.ts`). Sebelum aturan itu di-merge, `step` memakai aturan sementara (stub) di `src/core/model/`, yang tetap diekspor.
 - Generator fast-check bersama untuk State yang valid di `tests/core/model/`.
 
 **Di luar cakupan:**
@@ -192,7 +192,7 @@ Spec ini mendefinisikan model data bersama TombsPad dan satu jam permainan (`ste
 1. THE Core_Model SHALL mendefinisikan `MovementRule` sebagai tipe fungsi `(critter: Critter, grid: Grid) => CritterMove`.
 2. THE Core_Model SHALL mendefinisikan CritterMove dengan tepat dua field wajib, yaitu `position` bertipe Position dan `direction` bertipe Direction, serta satu field opsional `counters` bertipe Critter_Counters, dengan ketiga field itu dideklarasikan `readonly`.
 3. THE Core_Model SHALL mengekspor dari `src/core/model/index.ts` fungsi `createStep(rule: MovementRule): StepFunction` yang mengembalikan Step_Function tanpa memanggil `rule`.
-4. WHILE aturan gerak B dari `src/core/critters/` belum di-merge ke `main` dan belum disambungkan sebagai Movement_Rule default, THE Core_Model SHALL mengekspor `step` yang, untuk setiap Valid_State `s`, mengembalikan Step_Result yang Deep_Equal dengan hasil `createStep(Stub_Movement_Rule)(s)`.
+4. THE Core_Model SHALL mengekspor `step` yang, untuk setiap Valid_State `s`, mengembalikan Step_Result yang Deep_Equal dengan hasil `createStep(moveCritter)(s)`, dengan `moveCritter` adalah Movement_Rule milik B dari `src/core/critters/move.ts`. Sebelum aturan B disambungkan (PR #20), Movement_Rule default-nya Stub_Movement_Rule.
 5. THE Core_Model SHALL menentukan Movement_Rule default untuk export `step` di tepat satu file di `src/core/model/`, dan file itu menjadi satu-satunya file di `src/core/model/` yang mengimpor dari `src/core/critters/`. Dengan begitu, penggantian Stub_Movement_Rule dengan aturan B hanya mengubah file itu, tanpa mengubah file di `src/core/critters/`, tanpa mengubah tipe `MovementRule`, `CritterMove`, dan `StepFunction`, dan tanpa mengubah signature `step` dan `createStep`.
 6. WHEN Step_Function hasil `createStep(rule)` dipanggil, THE Step_Function SHALL memakai `rule` sebagai satu-satunya Movement_Rule dan menyusun Step_Result dari nilai kembalian `rule` sesuai Requirement 8 dan Requirement 9.
 7. IF `rule` melempar error saat dipanggil oleh Step_Function, THEN THE Step_Function SHALL melempar ulang error yang sama ke pemanggil tanpa mengembalikan Step_Result, dan State masukan tetap Deep_Equal dengan salinan yang diambil sebelum panggilan.
