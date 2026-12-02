@@ -81,8 +81,8 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
   - Frame-rate check: 20 critters on painted cells at 120 BPM with bloom on for 10 s, compared with main before the PR; record the final `DEFAULT_BLOOM.strength`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. PR 2 — Lighting (branch `feature/visual-polish-lighting`)
-  - [~] 3.1 Implement the lit-colour estimate helpers
+- [x] 3. PR 2 — Lighting (branch `feature/visual-polish-lighting`)
+  - [x] 3.1 Implement the lit-colour estimate helpers
     - Create `src/render/effects/luminance.ts`: `estimateLitColor(material, lights, normal)`, `estimateLitUpperBound(material, lights)`, `linearLuminance` re-export or shared, `wcagContrast(a, b)`, `isWhiteIsh(c)`, `srgbHueDegrees(c)`, `IDLE_LIMIT = 0.9`, `BACKGROUND = 0x0d0d1a`
     - Lambert diffuse (directional divided by PI) plus hemisphere and emissive, linear RGB; the upper bound takes each light at its most favourable normal
     - _Requirements: 2.2, 8.5_
@@ -96,7 +96,7 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - **Property 8: No material blooms while idle** — **Validates: Requirements 2.1, 2.2, 8.5** (sweep every Creature_Model material and every palette colour under the default rig; bound < `IDLE_LIMIT`, palette ≤ 1.0)
     - _Requirements: 2.1, 2.2, 8.5_
 
-  - [~] 3.4 Replace the lighting rig
+  - [x] 3.4 Replace the lighting rig
     - Edit `src/render/effects/lighting.ts`: `setupLighting` adds a `HemisphereLight(skyColor, groundColor, hemiIntensity)` and a warm `DirectionalLight(keyColor, keyIntensity)` at `keyPosition`; new frozen `DEFAULT_LIGHTING` (sky 0x9aa8d8, ground 0x201a2a, hemi 2.6, key 0xffa060, key 1.2); validate every option before adding; `dispose()` removes and disposes every light
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.6, 8.7_
 
@@ -104,7 +104,7 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - Edit `tests/render/effects/lighting.test.ts`: a HemisphereLight and a DirectionalLight are added; ghost lit estimate is white-ish; pumpkin hue is 15–45°; each body contrasts ≥ 3:1 against 0x0d0d1a; both stay below `IDLE_LIMIT`; invalid options throw and add nothing; dispose cleans up
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.6, 8.7_
 
-- [~] 4. Checkpoint — PR 2 lighting
+- [x] 4. Checkpoint — PR 2 lighting
   - Run `npm test`, `npm run lint`, and the type check; confirm Property 8 passes under the new rig
   - Measure the final rig with a throwaway script (as the critters spec did) and record the lit ghost and pumpkin colours in design.md
   - Browser: ghost reads white-ish, pumpkin reads orange, moonlit mood; no creature blooms while idle; frame-rate check (20 critters, 120 BPM, bloom on, 10 s)

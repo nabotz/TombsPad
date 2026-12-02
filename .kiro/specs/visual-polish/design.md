@@ -375,11 +375,13 @@ The cell grid uses `MeshBasicMaterial`, so the lights only touch the `MeshStanda
 A small Lambert model, enough to choose light colours and to prove nothing blooms, without a GPU. For a MeshStandardMaterial with albedo `a` (linear), emissive `e` (linear) and intensity `ei`, under a set of lights, the outgoing linear colour for a surface normal `n` is:
 
 ```
-HemisphereLight(sky, ground, I):  a * mix(ground, sky, 0.5 + 0.5 * n·up) * I
-AmbientLight(c, I):               a * c * I
-DirectionalLight(c, I at dir d):  a * c * I * max(0, n·d) / PI      // three divides diffuse by PI
+HemisphereLight(sky, ground, I):  a * mix(ground, sky, 0.5 + 0.5 * n·up) * I / PI
+AmbientLight(c, I):               a * c * I / PI
+DirectionalLight(c, I at dir d):  a * c * I * max(0, n·d) / PI
 plus emissive:                    e * ei
 ```
+
+Every light term is divided by PI. three 0.187 applies `BRDF_Lambert(diffuseColor) = RECIPROCAL_PI * diffuseColor` (`shaders/ShaderChunk/common.glsl.js:103`) to the directional key in `RE_Direct_Physical` (`lights_physical_pars_fragment.glsl.js:618`) and to the summed ambient and hemisphere irradiance in `RE_IndirectDiffuse_Physical` (`lights_physical_pars_fragment.glsl.js:651`). An earlier version of this block left `/ PI` off the ambient and hemisphere terms. `luminance.ts` and the measured numbers below always divided every term by PI.
 
 ```typescript
 export interface LightSample { /* discriminated union mirroring the rig's lights */ }
@@ -422,14 +424,43 @@ export const DEFAULT_LIGHTING = Object.freeze({
 
 `setupLighting(scene, options?)` adds a `THREE.HemisphereLight(skyColor, groundColor, hemiIntensity)` and a `THREE.DirectionalLight(keyColor, keyIntensity)` at `keyPosition` aimed at the origin. It keeps the existing shape: validate every option first (RangeError naming the bad option, nothing added on failure), return `{ hemisphere, key, dispose() }`, and `dispose()` removes and disposes every light.
 
-Measured lit bodies under this rig (normal facing the camera, `n = +y`; the key contributes `n·d = 0.816`):
+### Checkpoint 4: measured lit colours
 
-| body | albedo | lit sRGB | linear L | white-ish / hue | contrast vs bg |
-| --- | --- | --- | --- | --- | --- |
-| ghost | 0xf0f0f0 (+ emissive 0x404040@0.8 after PR 3a eye/body tune) | ~0xc3adc7 | 0.457 | white-ish (max/min ≈ 1.14) | ~9.3 |
-| pumpkin | 0xff7a18 | ~0xc85211 | 0.184 | hue ≈ 24° (orange) | ~4.3 |
+Measured at the PR 2 checkpoint (task 4) with a throwaway Vitest file, deleted afterwards, the way the critters spec measured its lighting. Each of the four models was built with `createCreatureModel`, and every MeshStandardMaterial was run through `luminance.ts` under the lights `setupLighting` adds with `DEFAULT_LIGHTING`. The ghost was measured a second time after `animate(0, 1)`, which raises its body `emissiveIntensity` from 0.2 to the beat-peak value 0.8 (`0.2 + beatProgress * 0.6` in `ghost.ts`). "Lit sRGB" and "linear L" are `estimateLitColor` at the normal facing the camera, `n = +y`, where the hemisphere gives the full sky colour and the key gives `n·d = 0.8165`. "Upper-bound L" is `estimateLitUpperBound`, which must stay below `IDLE_LIMIT` 0.9. Contrast is WCAG against the background 0x0d0d1a.
 
-Both clear the 3:1 contrast bar and stay well under `IDLE_LIMIT`. Bat (0x2b2b33) and spider (0x0f0f12) remain dark under any rig within reach (their albedo, not the light, is the limit, as the current `lighting.ts` comment records); PR 3b fixes their readability with glowing eyes and a lighter rim, not with more light. The final rig numbers are confirmed with a throwaway measurement script at the PR 2 checkpoint, the way the critters spec did for lighting.
+| material | albedo | emissive @ intensity | lit sRGB | linear L | upper-bound L | contrast | white-ish | hue |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ghost body, rest | 0xf0f0f0 | 0x404040 @ 0.2 | 0xbea7c2 | 0.426 | 0.455 | 8.74 | yes (max/min 1.157) | 291.7° |
+| ghost body, beat peak | 0xf0f0f0 | 0x404040 @ 0.8 | 0xc3adc7 | 0.457 | 0.486 | 9.30 | yes (max/min 1.146) | 291.7° |
+| ghost eyes | 0x101010 | none | 0x0a070a | 0.002 | 0.003 | 1.04 | no | 291.1° |
+| pumpkin body | 0xff7a18 | none | 0xc85211 | 0.184 | 0.202 | 4.29 | no | 21.3° |
+| pumpkin stem | 0x2f7d32 | none | 0x235426 | 0.069 | 0.073 | 2.18 | no | 124.0° |
+| pumpkin eyes and mouth | 0x15100c | none | 0x0e0707 | 0.003 | 0.003 | 1.03 | no | 0.7° |
+| bat body | 0x2b2b33 | none | 0x1f1a27 | 0.012 | 0.013 | 1.14 | no | 264.8° |
+| bat wings | 0x1b1b22 | none | 0x130f19 | 0.005 | 0.006 | 1.02 | no | 262.3° |
+| spider body | 0x0f0f12 | none | 0x09070c | 0.002 | 0.002 | 1.04 | no | 266.8° |
+| spider legs | 0x1c1c22 | none | 0x131019 | 0.006 | 0.006 | 1.02 | no | 264.6° |
+
+Requirement 8 targets, all met:
+
+- 8.2: the ghost body is White_Ish at rest (max/min 1.157, L 0.426) and at the beat peak (1.146, L 0.457).
+- 8.3: the pumpkin body hue is 21.3°, inside 15–45°.
+- 8.4: ghost body contrast is 8.74 at rest and 9.30 at the peak, and pumpkin body contrast is 4.29. All are at or above 3:1. The ghost body is transparent (opacity 0.85), which the estimate ignores. Blended 0.85 over the background it is still 0xb19cb4 at rest (contrast 7.58) and 0xb5a1b9 at the peak (8.06).
+- 8.5 and Property 8: the highest upper bound is the ghost body at the beat peak, 0.486, below `IDLE_LIMIT` 0.9. The cells use unlit MeshBasicMaterial, so their bound is the palette luminance itself: the highest is white at 1.000, then yellow at 0.928, and the unpainted colour is 0.006. All are at most 1.0.
+
+Before and after, the four bodies at `n = +y`. "Before" is the rig on `origin/main` (5c2cbc2): ambient 0x402010 @ 0.3 and key 0xff9944 @ 0.6 at (5, 10, 5). The models are the same on main and on this branch.
+
+| body | before lit sRGB | before contrast | after lit sRGB | after contrast |
+| --- | --- | --- | --- | --- |
+| ghost, rest | 0x6c4225 | 2.25 | 0xbea7c2 | 8.74 |
+| ghost, beat peak | 0x76533f | 2.81 | 0xc3adc7 | 9.30 |
+| pumpkin | 0x701900 | 1.68 | 0xc85211 | 4.29 |
+| bat | 0x0d0401 | 1.05 | 0x1f1a27 | 1.14 |
+| spider | 0x030100 | 1.08 | 0x09070c | 1.04 |
+
+Bat (0x2b2b33) and spider (0x0f0f12) stay near the background under this rig as expected: their albedo is the limit, not the light, as the `lighting.ts` comment on main recorded. The spider body was a silhouette darker than the background before and is now about as bright as the background, so its contrast falls from 1.08 to 1.04. PR 3b fixes both with glowing eyes and a lighter rim, not with more light.
+
+The PR 2 numbers above are final for this rig (`DEFAULT_LIGHTING` sky 0x9aa8d8, ground 0x201a2a, hemi 2.6, key 0xffa060 @ 1.2 at (5, 10, 5)).
 
 ## PR 3a and PR 3b: Top-down creature models
 

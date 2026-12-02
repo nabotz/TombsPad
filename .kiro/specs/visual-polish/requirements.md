@@ -51,7 +51,7 @@ This spec covers the visual polish for the TombsPad demo video. It ships as five
 - **App_Wiring**: `startApp` in `src/ui/startApp.ts` (B), which installs the step wrapper and runs the frame loop.
 - **NoteEvent**: `{ critterId, critterType, x, y, colorIndex }` from `src/core/model/` (C). Read-only here.
 - **Lighting_Rig**: `setupLighting` and `DEFAULT_LIGHTING` in `src/render/effects/lighting.ts` (B).
-- **Lit_Estimate**: `estimateLitColor(material, lights, normal?)` in `src/render/effects/luminance.ts` (B): Lambert diffuse plus emissive in linear RGB for a surface normal; without a normal, an upper bound over all normals.
+- **Lit_Estimate**: `estimateLitColor(material, lights, normal)` in `src/render/effects/luminance.ts` (B): Lambert diffuse (every light divided by PI) plus emissive in linear RGB for a given surface normal, which is required. The Lit_Estimate upper bound is `estimateLitUpperBound(material, lights)` in the same file: the bound over all normals, with each light at its most favourable normal.
 - **Idle_Limit**: 0.9, the highest Linear_Luminance a Lit_Estimate may reach. The 10% headroom below the bloom threshold covers the specular term the estimate leaves out.
 - **Idle_Scene**: The app paused for at least 0.5 s (the longest effect lifetime), with all eight colours painted and at least one critter of each type placed.
 - **White_Ish**: An sRGB colour whose largest channel is at most 1.25 times its smallest channel and whose Linear_Luminance is at least 0.35.

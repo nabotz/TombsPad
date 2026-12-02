@@ -1,66 +1,56 @@
 // Scene lighting for TombsPad (Part B).
-// Dark-warm Halloween lighting for the creatures. Part A's grid uses MeshBasicMaterial, so these
-// lights only affect the MeshStandardMaterial creatures; the painted cells look the same with or
-// without them. The scene comes from Part A's canvas.getSceneHandles(); this module only takes a
-// THREE.Scene and never imports Canvas.ts.
+// Moonlit lighting for the creatures: a cool hemisphere sky light plus a warm directional key.
+// Part A's grid uses MeshBasicMaterial, so these lights only affect the MeshStandardMaterial
+// creatures; the painted cells look the same with or without them. The scene comes from Part A's
+// canvas.getSceneHandles(); this module only takes a THREE.Scene and never imports Canvas.ts.
 
 import * as THREE from 'three';
 
 export interface LightingOptions {
-  readonly ambientColor?: number;
-  readonly ambientIntensity?: number;
+  /** HemisphereLight colour from above. */
+  readonly skyColor?: number;
+  /** HemisphereLight colour from below. */
+  readonly groundColor?: number;
+  readonly hemiIntensity?: number;
   readonly keyColor?: number;
   readonly keyIntensity?: number;
   readonly keyPosition?: { readonly x: number; readonly y: number; readonly z: number };
-  /** Optional highlight light, default false. */
-  readonly pointLight?: boolean;
-  readonly pointColor?: number;
-  readonly pointIntensity?: number;
 }
 
 export interface LightingSetup {
-  readonly ambient: THREE.AmbientLight;
+  readonly hemisphere: THREE.HemisphereLight;
   readonly key: THREE.DirectionalLight;
-  readonly point: THREE.PointLight | null;
   /** Removes every light this setup added and disposes it. Safe to call more than once. */
   dispose(): void;
 }
 
 // Why these defaults (three 0.187, physically based lighting, no tone mapping):
-// Lambert diffuse for both AmbientLight and DirectionalLight is irradiance * albedo / PI, so
-// for a body facing the camera (normal (0, 1, 0)) the outgoing linear colour is
-//   albedo * (ambient * ambientIntensity + key * keyIntensity * cos(theta)) / PI
+// The mood is moonlight with a warm accent. The HemisphereLight lights the creatures from above
+// with a cool blue-white sky (0x9aa8d8) and from below with a dark violet ground bounce
+// (0x201a2a), so their tops catch moonlight and their undersides sink into the dusk. The warm
+// DirectionalLight key (0xffa060) at (5, 10, 5) adds orange on the lit side, so the pumpkin reads
+// orange rather than brown, while the cool sky keeps the ghost white-ish rather than amber.
+// three applies Lambert diffuse (albedo / PI) to both lights, so for a unit normal n the outgoing
+// linear colour is
+//   albedo * (mix(ground, sky, 0.5 + 0.5 * n.y) * hemiIntensity
+//             + key * keyIntensity * max(0, n . d)) / PI
 //     + emissive * emissiveIntensity
-// with all colours sRGB hex -> linear (THREE.Color), and cos(theta) = 0.8165 for the key light
-// at (5, 10, 5) aiming at the origin. Measured with the spec values (ambient 0x402010 @ 0.3,
-// key 0xff9944 @ 0.6), WCAG contrast against the background 0x0d0d1a:
-//
-//   creature | body     | lit sRGB | contrast | >= 1.5
-//   ghost    | 0xf0f0f0 | 0x6c4225 |    2.243 | yes
-//   pumpkin  | 0xff7a18 | 0x701900 |    1.678 | yes (still orange, R > G > B)
-//   bat      | 0x2b2b33 | 0x0d0401 |    1.053 | no
-//   spider   | 0x0f0f12 | 0x030100 |    1.081 | no (reads as a silhouette darker than the bg)
-//
-// Raising the lights does not fix bat or spider within keyIntensity <= 6 (ambient <= key / 2,
-// 0.1 grid). At ambient 3.0 / key 6.0 the bat only reaches 1.232 and the spider drops to 1.021,
-// while the ghost washes out to 0xffb456. With ambient = key / 2 the bat would need key ~11.1
-// and the spider key ~55.8. Their albedo is the limit, not the light, so the spec values stay
-// and the bat/spider body colours are left as an open design decision.
-export const DEFAULT_LIGHTING: Readonly<Required<Omit<LightingOptions, 'keyPosition'>>> & {
-  keyPosition: { x: number; y: number; z: number };
-} = Object.freeze({
-  ambientColor: 0x402010, // low amber
-  ambientIntensity: 0.3,
-  keyColor: 0xff9944, // warm orange
-  keyIntensity: 0.6,
+// with colours sRGB hex -> linear (THREE.Color) and d the unit vector from the origin toward the
+// key. For a body facing the camera (n = (0, 1, 0)) the hemisphere gives the full sky colour and
+// n . d = 10 / sqrt(150) = 0.8165. The targets (Requirement 8): a white-ish ghost, a pumpkin hue
+// of 15 to 45 degrees, WCAG contrast of at least 3:1 for both against the background 0x0d0d1a,
+// and every creature material below the 0.9 idle limit, so nothing blooms at threshold 1.0.
+// The exact lit colours under this rig are measured and recorded in design.md at checkpoint 4.
+// Bat and spider stay dark under any rig within reach because their albedo is the limit, not the
+// light; PR 3b gives them glowing eyes and a lighter rim instead of more light.
+export const DEFAULT_LIGHTING: Readonly<Required<LightingOptions>> = Object.freeze({
+  skyColor: 0x9aa8d8, // cool moonlight
+  groundColor: 0x201a2a, // dark violet bounce
+  hemiIntensity: 2.6,
+  keyColor: 0xffa060, // warm accent
+  keyIntensity: 1.2,
   keyPosition: Object.freeze({ x: 5, y: 10, z: 5 }),
-  pointLight: false,
-  pointColor: 0xffaa55, // candle-like highlight
-  pointIntensity: 8, // candela; physically based decay 2, so ~0.22 irradiance at the grid centre
 });
-
-/** Highlight sits above the centre of the 16x16 grid, under the camera at y = 10. */
-const POINT_POSITION = Object.freeze({ x: 0, y: 6, z: 0 });
 
 function checkIntensity(name: string, value: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
@@ -90,30 +80,24 @@ function checkPosition(
 }
 
 /**
- * Add the creature lighting to `scene`: a low amber ambient light, a warm directional key light
- * and, when `options.pointLight` is true, a warm point light for highlights.
+ * Add the creature lighting to `scene`: a cool HemisphereLight (sky above, dark violet ground
+ * below) and a warm directional key light aimed at the grid centre.
  * All options are validated before anything is added; invalid values throw a RangeError that
  * names the option.
  */
 export function setupLighting(scene: THREE.Scene, options: LightingOptions = {}): LightingSetup {
   const d = DEFAULT_LIGHTING;
-  const ambientColor = checkColor('ambientColor', options.ambientColor ?? d.ambientColor);
-  const ambientIntensity = checkIntensity(
-    'ambientIntensity',
-    options.ambientIntensity ?? d.ambientIntensity,
-  );
+  const skyColor = checkColor('skyColor', options.skyColor ?? d.skyColor);
+  const groundColor = checkColor('groundColor', options.groundColor ?? d.groundColor);
+  const hemiIntensity = checkIntensity('hemiIntensity', options.hemiIntensity ?? d.hemiIntensity);
   const keyColor = checkColor('keyColor', options.keyColor ?? d.keyColor);
   const keyIntensity = checkIntensity('keyIntensity', options.keyIntensity ?? d.keyIntensity);
   const keyPosition = checkPosition('keyPosition', options.keyPosition ?? d.keyPosition);
-  const pointColor = checkColor('pointColor', options.pointColor ?? d.pointColor);
-  const pointIntensity = checkIntensity(
-    'pointIntensity',
-    options.pointIntensity ?? d.pointIntensity,
-  );
-  const withPoint = options.pointLight ?? d.pointLight;
 
-  const ambient = new THREE.AmbientLight(ambientColor, ambientIntensity);
-  ambient.name = 'lighting-ambient';
+  // The HemisphereLight keeps its default position (0, 1, 0), so the sky colour comes from
+  // straight above and the ground colour from straight below.
+  const hemisphere = new THREE.HemisphereLight(skyColor, groundColor, hemiIntensity);
+  hemisphere.name = 'lighting-hemisphere';
 
   const key = new THREE.DirectionalLight(keyColor, keyIntensity);
   key.name = 'lighting-key';
@@ -123,22 +107,13 @@ export function setupLighting(scene: THREE.Scene, options: LightingOptions = {})
   // castShadow stays false: Part A's renderer has no shadowMap enabled.
   key.castShadow = false;
 
-  let point: THREE.PointLight | null = null;
-  if (withPoint) {
-    point = new THREE.PointLight(pointColor, pointIntensity);
-    point.name = 'lighting-point';
-    point.position.set(POINT_POSITION.x, POINT_POSITION.y, POINT_POSITION.z);
-    point.castShadow = false; // no shadowMap on Part A's renderer
-  }
-
-  const lights: THREE.Light[] = point ? [ambient, key, point] : [ambient, key];
+  const lights: THREE.Light[] = [hemisphere, key];
   for (const light of lights) scene.add(light);
 
   let disposed = false;
   return {
-    ambient,
+    hemisphere,
     key,
-    point,
     dispose(): void {
       if (disposed) return;
       disposed = true;

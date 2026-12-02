@@ -125,6 +125,16 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796220056148
+      },
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796224724522
+      },
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796225233503
       }
     ],
     "3.4 Replace the lighting rig": [
@@ -132,6 +142,16 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796220056187
+      },
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796224726321
+      },
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796225233588
       }
     ],
     "4. Checkpoint — PR 2 lighting": [
@@ -139,6 +159,16 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796220056226
+      },
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796225239436
+      },
+      {
+        "executionId": "a4995cbc-3265-4f94-9389-80df6de90324",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796226437926
       }
     ],
     "5.1 Implement the heading and hop helpers": [
@@ -202,6 +232,13 @@
         "executionId": "d63c9b27-45d8-488b-9dc0-9c5ecec0010c",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796221661912
+      }
+    ],
+    "3. PR 2 — Lighting (branch `feature/visual-polish-lighting`)": [
+      {
+        "executionId": "657ef923-64b4-49e1-b8ab-6161478102ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796225233649
       }
     ]
   }
