@@ -338,6 +338,11 @@
         "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796231405237
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796232120819
       }
     ],
     "7. PR 3b — Bat & spider for the top-down camera (branch `feature/visual-polish-models-bat-spider`)": [
@@ -345,6 +350,25 @@
         "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796230879310
+      }
+    ],
+    "9. PR 4 — Board decoration (optional; branch `feature/visual-polish-board-decor`)": [
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796232120864
+      }
+    ],
+    "9.3 Wire the decoration into startApp": [
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796232120923
+      },
+      {
+        "executionId": "55550656-31c8-40b1-86f2-0ca812f9a2ed",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796232349065
       }
     ]
   }

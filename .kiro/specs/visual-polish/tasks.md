@@ -174,8 +174,8 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
   - Browser: from the top-down camera the bat reads as flapping wings and the spider as twitching legs; both stand out from the background via the glowing eyes and rim; frame-rate check (20 critters, 120 BPM, bloom on, 10 s)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. PR 4 — Board decoration (optional; branch `feature/visual-polish-board-decor`)
-  - [-]* 9.1 Implement the board decoration
+- [x] 9. PR 4 — Board decoration (optional; branch `feature/visual-polish-board-decor`)
+  - [x]* 9.1 Implement the board decoration
     - Create `src/render/effects/boardDecor.ts` with `createBoardDecor(scene, gridSize): BoardDecor` (`layout(frustum)`, `dispose`)
     - Frame around the board, ground plane below y = 0, fixed tombstones and fog in the margin; positions derived only from grid size (no Date/random); every item at y ≥ 0 stays outside the board rectangle; `raycast = () => {}` on each object; materials below `IDLE_LIMIT`; `layout` shows margin items inside the frustum rect and hides the rest; `dispose` frees geometries and materials
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
@@ -185,7 +185,7 @@ Sub-tasks marked `*` are optional (tests and the whole PR 4 group). The language
     - **Property 10: Board decoration is deterministic and stays off the board** — **Validates: Requirements 11.2, 11.4, 11.5**
     - _Requirements: 11.2, 11.4, 11.5, 11.6, 11.7_
 
-  - [ ]* 9.3 Wire the decoration into startApp
+  - [x]* 9.3 Wire the decoration into startApp
     - Edit `src/ui/startApp.ts`: `createBoardDecor(scene, { width, height })`; call `decor.layout(frustum)` from `canvas.onResize` alongside the existing `bloom.setSize` / particle-scale calls; dispose on teardown
     - _Requirements: 11.1, 11.3_
 
