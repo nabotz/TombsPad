@@ -172,7 +172,12 @@ export function initCanvas(container: HTMLElement) {
   applyCameraPose(cameraMode);
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
+  // Sharp on HiDPI screens; capped at 2 to keep phones with 3x screens fast.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Block display removes the inline-canvas line-box gap that would otherwise make the ResizeObserver grow the canvas in a loop.
   renderer.domElement.style.display = 'block';
+  // Start at the fallback size so an auto-height container measures 512px instead of the canvas element's default 300×150.
+  renderer.setSize(FALLBACK_SIZE, FALLBACK_SIZE);
   container.appendChild(renderer.domElement);
 
   // Dark slate mortar plane beneath the 3D tiles.
@@ -262,6 +267,12 @@ export function initCanvas(container: HTMLElement) {
   renderer.domElement.addEventListener('pointerdown', (event) => {
     isPointerDown = true;
     lastPaintedKey = '';
+    // Capture the pointer so pointerup still reaches the canvas when the button is released outside it.
+    try {
+      renderer?.domElement.setPointerCapture(event.pointerId);
+    } catch {
+      // Throws for an inactive pointer id; painting still works without capture.
+    }
     handlePointerHit(event);
   });
 
@@ -279,10 +290,14 @@ export function initCanvas(container: HTMLElement) {
     handlePointerHit(event);
   });
 
-  renderer.domElement.addEventListener('pointerup', () => {
+  // Releasing the button, a cancelled gesture, or lost capture all end the stroke.
+  const endStroke = (): void => {
     isPointerDown = false;
     lastPaintedKey = '';
-  });
+  };
+  renderer.domElement.addEventListener('pointerup', endStroke);
+  renderer.domElement.addEventListener('pointercancel', endStroke);
+  renderer.domElement.addEventListener('lostpointercapture', endStroke);
 
   renderer.domElement.addEventListener('pointerleave', () => {
     isPointerDown = false;
@@ -305,6 +320,8 @@ export function initCanvas(container: HTMLElement) {
         console.warn(`paintCell: colorIndex ${colorIndex} is out of range 0–7, ignoring`);
         return;
       }
+      // Skip no-op writes so a drag inside one cell does not flood the undo stack.
+      if (cellAt(grid, col, row)?.colorIndex === colorIndex) return;
       const existing = cellAt(grid, col, row);
       const prev: Cell = existing ?? { colorIndex: null };
       if (undoStack.length >= UNDO_STACK_MAX) undoStack.shift();
@@ -323,6 +340,8 @@ export function initCanvas(container: HTMLElement) {
     },
 
     eraseCell(col: number, row: number): void {
+      // Skip no-op writes so a drag inside one cell does not flood the undo stack.
+      if ((cellAt(grid, col, row)?.colorIndex ?? null) === null) return;
       const existing = cellAt(grid, col, row);
       const prev: Cell = existing ?? { colorIndex: null };
       if (undoStack.length >= UNDO_STACK_MAX) undoStack.shift();
@@ -360,6 +379,8 @@ export function initCanvas(container: HTMLElement) {
 
     restoreState(state: { grid: Grid }): void {
       grid = state.grid;
+      // Entries from the previous painting must not apply to the restored one.
+      undoStack.length = 0;
       api.onGridChange?.(grid);
       for (let row = 0; row < GRID_SIZE; row++) {
         for (let col = 0; col < GRID_SIZE; col++) {
