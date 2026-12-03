@@ -18,7 +18,9 @@ src/
   main.ts            wires core, audio, render, and ui together        [shared, PR only]
 tests/
   core/              mirrors src/core
+  audio/             mirrors src/audio                                 [A]
   render/
+    scene/           mirrors src/render/scene                          [A]
     creatures/       mirrors src/render/creatures                      [B]
     effects/         mirrors src/render/effects                        [B]
   ui/                mirrors src/ui                                    [B]
@@ -32,5 +34,5 @@ docs/                team docs and per-person Kiro logs
 - Tests mirror source paths. `src/core/foo.ts` is tested in `tests/core/foo.test.ts` (unit) and `tests/core/foo.prop.test.ts` (property-based). `src/core/critters/move.ts` is tested in `tests/core/critters/move.test.ts`.
 - Tests are written by the owner of the code they test. Shared fast-check generators for valid states live in `tests/core/model/` [C].
 - `src/render/scene/` [A] owns the renderer, camera, and scene. It exposes them to `src/render/effects/` [B] through a function; effects code doesn't edit `scene/`.
-- Logic that needs tests belongs in `src/core`. Render and UI code may also have automated tests if they run in Node without a browser (for example Three.js objects, but no WebGL renderer, DOM, or Web Audio). Those tests live in `tests/render/` and `tests/ui/` and mirror the source path, for example `src/render/effects/bloom.ts` in `tests/render/effects/bloom.test.ts`. Everything else in `audio/`, `render/`, and `ui/` is checked in the browser.
+- Logic that needs tests belongs in `src/core`. Audio, render and UI code may also have automated tests if they run in Node without a browser (for example Three.js objects, but no WebGL renderer, DOM, or Web Audio). Those tests live in `tests/audio/`, `tests/render/` and `tests/ui/` and mirror the source path, for example `src/render/effects/bloom.ts` in `tests/render/effects/bloom.test.ts`. Everything else in `audio/`, `render/`, and `ui/` is checked in the browser.
 - If a new file doesn't fit an existing folder, ask before creating a new folder. A new folder also needs an entry in `.kiro/ownership.json`, which only nabotz changes.
