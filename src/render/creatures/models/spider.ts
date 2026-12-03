@@ -1,87 +1,73 @@
-// Spider 3D model - procedural geometry
-// Black sphere body with 8 radial cylinder legs
-
 import * as THREE from 'three';
 
-/**
- * Create a spider creature model
- *
- * Visual design:
- * - Black sphere body
- * - 8 dark cylinder legs arranged radially
- * - Slight leg twitch animation
- * - Dark-warm palette
- *
- * @returns THREE.Group containing the spider model
- */
+/** A clay spider with an alternating, articulated gait. */
 export function createSpider(): THREE.Group {
   const spider = new THREE.Group();
   spider.name = 'spider';
 
-  // Body - black sphere
-  const bodyGeometry = new THREE.SphereGeometry(0.22, 12, 12);
-  const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: 0x0f0f12, // Nearly black
+  const clay = new THREE.MeshStandardMaterial({
+    color: 0x765867,
+    emissive: 0x4a2536,
+    emissiveIntensity: 0.12,
+    roughness: 0.95,
   });
-  const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-  body.position.y = 0.25; // Body above the leg tips, which stay on the grid plane
-  body.castShadow = true;
+  const legsMaterial = new THREE.MeshStandardMaterial({ color: 0x857182, roughness: 0.94 });
+  const body = new THREE.Group();
+  body.position.y = 0.235;
   spider.add(body);
 
-  // Leg material
-  const legMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1c1c22, // Dark gray
-  });
+  const round = new THREE.SphereGeometry(1, 14, 10);
+  const abdomen = new THREE.Mesh(round, clay);
+  abdomen.scale.set(0.182, 0.144, 0.211);
+  abdomen.position.z = -0.085;
+  body.add(abdomen);
 
-  // Create 8 legs arranged radially
-  const legs: THREE.Mesh[] = [];
-  const legCount = 8;
-  const legLength = 0.24;
-  const legRadius = 0.02;
+  const head = new THREE.Mesh(round, clay);
+  head.scale.set(0.116, 0.092, 0.114);
+  head.position.set(0, -0.032, 0.142);
+  body.add(head);
 
-  for (let i = 0; i < legCount; i++) {
-    const angle = (i / legCount) * Math.PI * 2;
-
-    // Leg geometry - thin cylinder
-    const legGeometry = new THREE.CylinderGeometry(legRadius, legRadius, legLength, 6);
-    const leg = new THREE.Mesh(legGeometry, legMaterial);
-
-    // Position leg extending from body
-    const bodyRadius = 0.22;
-    const startX = Math.cos(angle) * bodyRadius;
-    const startZ = Math.sin(angle) * bodyRadius;
-
-    // Rotate leg to point outward and down
-    leg.rotation.z = -angle - Math.PI / 2;
-    leg.rotation.x = Math.PI / 4; // Angle downward
-
-    // Position at body edge, lifted enough that the leg tips stay above the grid plane
-    leg.position.set(
-      startX + Math.cos(angle) * legLength * 0.3,
-      0.22,
-      startZ + Math.sin(angle) * legLength * 0.3,
-    );
-
-    spider.add(leg);
-    legs.push(leg);
+  const eyes = new THREE.MeshBasicMaterial({ color: 0xf2cdb6 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(round, eyes);
+    eye.scale.set(0.024, 0.022, 0.024);
+    eye.position.set(side * 0.044, 0.028, 0.219);
+    body.add(eye);
   }
 
-  // Animation function stored in userData
-  // Called by CreatureRenderer during interpolation
-  spider.userData.animate = (time: number, beatProgress: number) => {
-    // Slight body rotation
-    body.rotation.y = time * 0.3;
-
-    // Leg twitch - alternate legs move slightly, wider spread on the beat
-    legs.forEach((leg, index) => {
-      const phase = (index % 2) * Math.PI;
-      const twitch = Math.sin(time * 5.0 + phase) * 0.05;
-      leg.rotation.x = Math.PI / 4 + twitch - beatProgress * 0.08;
-    });
-
-    // Body swells a little on the beat
-    body.scale.setScalar(1 + beatProgress * 0.06);
+  const segment = new THREE.CylinderGeometry(0.027, 0.031, 1, 6);
+  const up = new THREE.Vector3(0, 1, 0);
+  const attachBone = (leg: THREE.Group, base: THREE.Vector3, tip: THREE.Vector3): void => {
+    const bone = new THREE.Mesh(segment, legsMaterial);
+    const direction = tip.clone().sub(base);
+    bone.position.copy(base).lerp(tip, 0.5);
+    bone.scale.y = direction.length();
+    bone.quaternion.setFromUnitVectors(up, direction.normalize());
+    leg.add(bone);
   };
 
+  const legs: { pivot: THREE.Group; side: number; phase: number }[] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i += 1) {
+      const spread = (i - 1.5) * 0.081;
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.115, 0.186, spread);
+      const knee = new THREE.Vector3(side * 0.139, 0.044, spread * 0.48);
+      const foot = new THREE.Vector3(side * 0.239, -0.107, spread * 0.81);
+      attachBone(pivot, new THREE.Vector3(), knee);
+      attachBone(pivot, knee, foot);
+      spider.add(pivot);
+      legs.push({ pivot, side, phase: (i + (side === 1 ? 1 : 0)) * Math.PI });
+    }
+  }
+
+  spider.userData.animate = (_time: number, beatProgress: number) => {
+    for (const { pivot, side, phase } of legs) {
+      const stride = beatProgress * Math.PI * 4 + phase;
+      pivot.rotation.y = Math.sin(stride) * side * 0.22;
+      pivot.rotation.z = Math.max(0, Math.cos(stride)) * side * 0.24;
+    }
+    body.position.y = 0.235 + Math.abs(Math.sin(beatProgress * Math.PI * 4)) * 0.022;
+  };
   return spider;
 }

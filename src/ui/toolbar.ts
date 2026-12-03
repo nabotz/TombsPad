@@ -1,26 +1,33 @@
-// Minimal plain-DOM toolbar for TombsPad (Part B). No framework, no CSS files: one <style>
-// element is injected. The canvas is typed structurally so this file does not import Canvas.ts.
-//
-// mountToolbar() runs before initCanvas() so the layout (and so the size of #app) is final when
-// Canvas measures its container. connect() wires the buttons once the canvas and critter tool
-// exist; until then the buttons do nothing.
-//
-// The playback controls (play/pause, tempo, scale, share) only talk to a ToolbarPlayback. They stay
-// disabled until connect() receives one. After every change the toolbar re-reads the values through
-// the getters (syncPlayback), so startApp's validation decides what is shown.
+// Transport, editing tools, and mixer surrounding the playable altar.
 
 import {
+  DEFAULT_GRID_SIZE,
   DEFAULT_SCALE_ID,
-  DEFAULT_TEMPO,
   SCALE_IDS,
   TEMPO_MAX,
   TEMPO_MIN,
+  type ColorIndex,
+  type CritterType,
+  type Direction,
+  type ScaleId,
 } from '../core/model/index.js';
-import type { CritterType, Direction, ScaleId } from '../core/model/index.js';
+import { colorToNote, SCALES } from '../core/scale.js';
+import {
+  getChannelSettings,
+  getKitColorLabel,
+  type SampleLoadStatus,
+} from '../audio/AudioEngine.js';
+import type { CameraViewMode } from '../render/scene/Canvas.js';
+import { drawRune, RUNES } from '../render/scene/runePalette.js';
+import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
+import { GRID_SIZE_MAX, GRID_SIZE_MIN } from './gridResize.js';
+import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
 
 /** Mirrors CanvasTool in src/render/scene/Canvas.ts. */
 export type ToolName = 'paint' | 'erase' | 'critter';
+
+export type ToastTone = 'info' | 'error' | 'success' | 'empty';
 
 /** The part of Canvas's api the toolbar uses. */
 export interface ToolbarCanvas {
@@ -30,145 +37,96 @@ export interface ToolbarCanvas {
   undo(): void;
 }
 
-export interface ToolbarPlayback {
-  isPaused(): boolean;
-  setPaused(paused: boolean): void;
+/** DAW transport, camera, and project callbacks wired by startApp(). */
+export interface DawControls {
   getTempo(): number;
-  /** Sends the raw input value to startApp, which validates and updates the state. */
-  setTempo(rawValue: number): void;
-  getScale(): ScaleId;
-  setScale(rawValue: string): void;
-  share(): void;
+  setTempo(tempo: number): void;
+  getScaleId(): ScaleId;
+  /** Sends the raw select value; startApp checks it with isScaleId. */
+  setScaleId(rawValue: string): void;
+  getPlaying(): boolean;
+  setPlaying(playing: boolean): void;
+  getMasterVolume(): number;
+  setMasterVolume(volume: number): void;
+  getCameraMode?: () => CameraViewMode;
+  setCameraMode?: (mode: CameraViewMode) => void;
+  /** Freecam button: startApp enters or leaves Freecam, then calls syncFreecam. */
+  onFreecamToggle(): void;
+  /**
+   * Grid inputs, on change (Enter or blur): the typed width and height, both finite numbers.
+   * startApp clamps them to 8-32, resizes the Altar and calls syncGridSize with the real size.
+   */
+  onGridSizeChange(width: number, height: number): void;
+  /** Names for the Examples picker, in order (the demo groove first). Empty disables it. */
+  readonly examples: ReadonlyArray<string>;
+  /** Loads the entry at `index`; startApp validates it and may ask before replacing work. */
+  loadExample(index: number): void;
+  copyShareLink(): Promise<boolean> | boolean;
+  onAudition?: () => void;
+  onChannelChange?: (type: CritterType) => void;
+  onInspectChannel?: (type: CritterType) => void;
 }
 
 export interface Toolbar {
-  /**
-   * Wire the buttons to the canvas and the critter tool, and sync the pressed states. Without
-   * `playback` the play/pause, tempo, scale and share controls stay disabled.
-   */
-  connect(canvas: ToolbarCanvas, critterTool: CritterToolHandle, playback?: ToolbarPlayback): void;
-  /** Error or info message in the status line; null clears it. */
-  setMessage(text: string | null): void;
-  /** Hint in the status line (e.g. "click to start sound"); null clears it. */
+  connect(canvas: ToolbarCanvas, critterTool: CritterToolHandle, daw?: DawControls): void;
+  setMessage(text: string | null, tone?: ToastTone): void;
   setHint(text: string | null): void;
-  /**
-   * Shows `text` in a read-only field on its own row above the status line, focused and selected
-   * so it can be copied by hand (the Share fallback when the clipboard is unavailable). null hides it.
-   */
+  /** Share fallback: shows `text` in a selected read-only field so it can be copied by hand. */
   setCopyField(text: string | null): void;
-  /** Moves focus to the first toolbar control (used by the start screen on dismissal). */
+  /** Moves focus to the Play button (used when the start card closes). */
   focusFirstControl(): void;
-  /** Re-reads tempo/scale/paused from `playback` and updates the controls' shown values. */
-  syncPlayback(): void;
+  syncDawControls(): void;
+  /** Shows Freecam as on or off on the Freecam button. */
+  syncFreecam(active: boolean): void;
+  /** Shows the Altar's real size in the grid inputs. An empty or invalid entry snaps back to it. */
+  syncGridSize(width: number, height: number): void;
+  syncAudioState(status: SampleLoadStatus, audioStarted: boolean): void;
+  pulseBeat(): void;
+  pulseChannel(type: CritterType): void;
+  getOverlayElement(): HTMLElement;
 }
 
-/** Tempo change of the −/+ buttons and the number input's step, in beats per minute. */
-const TEMPO_STEP = 5;
-
-const TEMPO_INPUT_ID = 'tp-tempo-input';
-const SCALE_SELECT_ID = 'tp-scale-select';
-
-/** Enabled controls that focusFirstControl() may land on, in document order. */
-const FOCUSABLE_CONTROL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled)';
-
-// Mirrors COLOR_PALETTE in src/render/scene/Canvas.ts (index 0-7). Keep the two in sync.
-const SWATCHES: ReadonlyArray<{ readonly hex: number; readonly name: string }> = [
-  { hex: 0xff6b00, name: 'orange' },
-  { hex: 0x8b00ff, name: 'purple' },
-  { hex: 0x00ff41, name: 'green' },
-  { hex: 0xff0040, name: 'red' },
-  { hex: 0xffff00, name: 'yellow' },
-  { hex: 0x00cfff, name: 'cyan' },
-  { hex: 0xff69b4, name: 'pink' },
-  { hex: 0xffffff, name: 'white' },
-];
-
-const STYLE_ID = 'tp-toolbar-style';
-
-const CSS = `
-.tp-root {
-  margin: 0;
-  height: 100vh;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #0d0d1a;
-  color: #e8e0ff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: 13px;
+/**
+ * Sets `text` as the control's tooltip. With `asName` it is also the aria-label: for a control
+ * whose visible text is a symbol or empty, or is not its name (sliders, selects). Without it the
+ * control's own text stays its accessible name and the title is its description.
+ */
+function setTip(control: HTMLElement, text: string, asName = false): void {
+  control.title = text;
+  if (asName) control.setAttribute('aria-label', text);
 }
-.tp-toolbar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  padding: 8px 12px;
-  border-bottom: 1px solid #2a2440;
-}
-.tp-group { display: flex; align-items: center; gap: 4px; }
-.tp-label { color: #8a80b0; margin-right: 2px; }
-.tp-toolbar button {
-  font: inherit;
-  color: inherit;
-  background: #1a1530;
-  border: 1px solid #3a3260;
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
-}
-.tp-toolbar button:hover { border-color: #6a5ca0; }
-.tp-toolbar button[aria-pressed='true'] { background: #ff6b00; border-color: #ff6b00; color: #0d0d1a; }
-.tp-toolbar button:focus-visible { outline: 2px solid #00cfff; outline-offset: 2px; }
-.tp-toolbar .tp-swatch { width: 22px; height: 22px; padding: 0; }
-.tp-toolbar .tp-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px #0d0d1a, 0 0 0 4px #ffffff; }
-.tp-toolbar input,
-.tp-toolbar select {
-  font: inherit;
-  color: inherit;
-  background: #1a1530;
-  border: 1px solid #3a3260;
-  border-radius: 4px;
-  padding: 4px 6px;
-  color-scheme: dark;
-}
-.tp-toolbar input:hover,
-.tp-toolbar select:hover { border-color: #6a5ca0; }
-.tp-toolbar input:focus-visible,
-.tp-toolbar select:focus-visible { outline: 2px solid #00cfff; outline-offset: 2px; }
-.tp-toolbar .tp-tempo { width: 6ch; }
-/* Fits "Pause", so switching to "Play" does not shift the controls after it. */
-.tp-toolbar .tp-play { min-width: calc(5ch + 18px); }
-.tp-toolbar button:disabled,
-.tp-toolbar input:disabled,
-.tp-toolbar select:disabled { opacity: 0.45; cursor: not-allowed; border-color: #3a3260; }
-/* Share fallback: a selectable link on its own row, just above the status line. */
-.tp-toolbar .tp-copy { flex-basis: 100%; min-width: 0; box-sizing: border-box; }
-.tp-status { flex-basis: 100%; margin: 0; min-height: 1.4em; color: #c0b8e0; }
-.tp-status .tp-message { color: #ff6b8a; }
-.tp-status .tp-hint + .tp-message:not(:empty)::before { content: ' '; }
-/* #app: takes all the height the toolbar leaves, so Canvas never falls back to 512px. */
-.tp-stage { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; }
-`;
 
-function injectStyle(): void {
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = CSS;
-  document.head.appendChild(style);
+/** Play/Pause keeps this one accessible name; aria-pressed="true" means paused. */
+const PLAY_NAME = 'Pause';
+const PAUSE_TIP = 'Pause playback: critters stop and go quiet.';
+const RESUME_TIP = 'Resume playback: critters walk and play again.';
+const EXAMPLES_TIP =
+  'Examples: load the demo groove for all four critters, or another ready-made spooky tune, and start playing. It replaces the current altar.';
+const EXAMPLE_PLACEHOLDER_VALUE = '';
+const FREECAM_TIP =
+  'Freecam: fly the camera around the graveyard. W A S D move, Q and E go up and down, and dragging with the middle mouse button looks around. Painting pauses while you fly. Press Esc or this button to return to the normal view.';
+const GRID_TIP_TAIL = `${GRID_SIZE_MIN} to ${GRID_SIZE_MAX}. Type a number, then press Enter. Shrinking sets aside the runes and critters that no longer fit, and growing brings them back. Resizing clears Undo.`;
+const GRID_WIDTH_TIP = `Grid width: columns on the altar, ${GRID_TIP_TAIL}`;
+const GRID_HEIGHT_TIP = `Grid height: rows on the altar, ${GRID_TIP_TAIL}`;
+const PITCH_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+function formatNote(midi: number): string {
+  const octave = Math.floor(midi / PITCH_NAMES.length) - 1;
+  return `${PITCH_NAMES[midi % PITCH_NAMES.length]}${octave}`;
 }
 
 interface ToggleItem<T> {
   readonly value: T;
   readonly label: string;
-  readonly ariaLabel?: string;
-  readonly swatch?: number;
+  readonly tip: string;
+  /** Also use `tip` as the aria-label (the label is a symbol or empty). */
+  readonly tipIsName?: boolean;
+  readonly swatch?: (typeof RUNES)[number];
 }
 
 interface ToggleGroup<T> {
   readonly element: HTMLElement;
+  readonly buttons: ReadonlyArray<{ readonly value: T; readonly button: HTMLButtonElement }>;
   setPressed(value: T): void;
 }
 
@@ -195,13 +153,11 @@ function toggleGroup<T>(
     button.type = 'button';
     button.textContent = item.label;
     button.setAttribute('aria-pressed', 'false');
-    if (item.ariaLabel) {
-      button.setAttribute('aria-label', item.ariaLabel);
-      button.title = item.ariaLabel;
-    }
+    setTip(button, item.tip, item.tipIsName);
     if (item.swatch !== undefined) {
       button.classList.add('tp-swatch');
-      button.style.background = `#${item.swatch.toString(16).padStart(6, '0')}`;
+      button.style.setProperty('--tp-rune', item.swatch.color);
+      button.style.setProperty('--tp-rune-cut', `url("${drawRune(item.swatch.path).toDataURL()}")`);
     }
     button.addEventListener('click', () => onSelect(item.value));
     element.appendChild(button);
@@ -210,51 +166,322 @@ function toggleGroup<T>(
 
   return {
     element,
+    buttons,
     setPressed(value) {
       for (const b of buttons) b.button.setAttribute('aria-pressed', String(b.value === value));
     },
   };
 }
 
-/** A plain button; an `ariaLabel` also becomes the tooltip, as in toggleGroup. */
-function plainButton(label: string, ariaLabel?: string): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = label;
-  if (ariaLabel) {
-    button.setAttribute('aria-label', ariaLabel);
-    button.title = ariaLabel;
-  }
-  return button;
-}
-
-/** A visible label tied to the control with `controlId`. */
-function controlLabel(text: string, controlId: string): HTMLLabelElement {
-  const label = document.createElement('label');
-  label.className = 'tp-label';
-  label.htmlFor = controlId;
-  label.textContent = text;
-  return label;
-}
-
-/** 'pentatonic_minor' -> 'Pentatonic minor'. */
-function scaleLabel(id: ScaleId): string {
-  const words = id.replace(/_/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/**
- * Build the toolbar, insert it before `container` (#app), and lay out the page so `container`
- * fills the rest of the viewport.
- */
+/** Frame the 3D stage with the transport and editing console. */
 export function mountToolbar(container: HTMLElement): Toolbar {
-  injectStyle();
+  injectSpookyHudStyle();
   container.parentElement?.classList.add('tp-root');
   container.classList.add('tp-stage');
 
   let canvas: ToolbarCanvas | null = null;
   let critterTool: CritterToolHandle | null = null;
-  let playback: ToolbarPlayback | null = null;
+  let daw: DawControls | null = null;
+  let mixer: DawMixerHandle | null = null;
+  let beatPulseTimer: number | null = null;
+  let toastClearTimer: number | null = null;
+
+  let currentHint: string | null = null;
+  let currentMessage: string | null = null;
+  let currentTone: ToastTone = 'info';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'tp-hud-overlay';
+
+  const topRow = document.createElement('div');
+  topRow.className = 'tp-top-row';
+
+  const topHud = document.createElement('header');
+  topHud.className = 'tp-top-hud';
+
+  const brandWrap = document.createElement('div');
+  brandWrap.className = 'tp-brand-wrap';
+
+  const brandTitle = document.createElement('h1');
+  brandTitle.className = 'tp-brand';
+  brandTitle.textContent = 'TombsPad';
+
+  const beatLed = document.createElement('span');
+  beatLed.className = 'tp-beat-led';
+  beatLed.title = 'Flashes on every beat.';
+
+  const audioStatus = document.createElement('div');
+  audioStatus.className = 'tp-audio-status';
+  audioStatus.setAttribute('role', 'status');
+  audioStatus.hidden = true;
+
+  brandWrap.append(brandTitle);
+
+  const dawGroup = document.createElement('div');
+  dawGroup.className = 'tp-transport';
+  dawGroup.setAttribute('role', 'group');
+  dawGroup.setAttribute('aria-label', 'DAW Transport');
+
+  const playButton = document.createElement('button');
+  playButton.type = 'button';
+  playButton.className = 'tp-play-btn';
+  playButton.textContent = 'Play';
+  playButton.dataset.playing = 'false';
+  // One fixed accessible name; aria-pressed carries the state. Text and title show the action.
+  playButton.setAttribute('aria-label', PLAY_NAME);
+  playButton.setAttribute('aria-pressed', 'true');
+  playButton.title = RESUME_TIP;
+  playButton.addEventListener('click', () => {
+    if (!daw) return;
+    daw.setPlaying(!daw.getPlaying());
+    syncDawUI();
+  });
+
+  const bpmWrap = document.createElement('label');
+  bpmWrap.className = 'tp-tempo';
+  const bpmInput = document.createElement('input');
+  bpmInput.type = 'range';
+  bpmInput.min = String(TEMPO_MIN);
+  bpmInput.max = String(TEMPO_MAX);
+  bpmInput.value = '120';
+  setTip(
+    bpmInput,
+    `Tempo: beats per minute, ${TEMPO_MIN} to ${TEMPO_MAX}. Critters take one step per beat.`,
+    true,
+  );
+  const bpmReadout = document.createElement('span');
+  bpmReadout.className = 'tp-bpm-val';
+  bpmReadout.textContent = '120';
+  const bpmUnit = document.createElement('span');
+  bpmUnit.textContent = 'BPM';
+  const bpmDisplay = document.createElement('span');
+  bpmDisplay.className = 'tp-tempo-display';
+  bpmDisplay.append(beatLed, bpmReadout, bpmUnit);
+  bpmInput.addEventListener('input', () => {
+    if (!daw) return;
+    daw.setTempo(bpmInput.valueAsNumber);
+    bpmReadout.textContent = String(daw.getTempo());
+  });
+  bpmWrap.append(bpmDisplay, bpmInput);
+
+  const scaleSelect = document.createElement('select');
+  scaleSelect.className = 'tp-scale';
+  setTip(scaleSelect, 'Scale: choose the base notes shown on the rune keys.', true);
+  for (const id of SCALE_IDS) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    const { name, notes } = SCALES[id];
+    opt.textContent = `${PITCH_NAMES[notes[0] % PITCH_NAMES.length]} ${name}`;
+    scaleSelect.appendChild(opt);
+  }
+  scaleSelect.addEventListener('change', () => {
+    if (!daw) return;
+    daw.setScaleId(scaleSelect.value);
+    scaleSelect.value = daw.getScaleId();
+    syncSwatchLabels();
+  });
+
+  const masterWrap = document.createElement('label');
+  masterWrap.className = 'tp-range-wrap';
+  const masterLabel = document.createElement('span');
+  masterLabel.className = 'tp-label';
+  masterLabel.textContent = 'Master';
+  const masterInput = document.createElement('input');
+  masterInput.type = 'range';
+  masterInput.min = '0';
+  masterInput.max = '100';
+  masterInput.value = '80';
+  setTip(masterInput, 'Master volume: how loud the whole altar plays.', true);
+  masterInput.addEventListener('input', () => {
+    if (!daw) return;
+    daw.setMasterVolume(Number(masterInput.value) / 100);
+  });
+  masterWrap.append(masterLabel, masterInput);
+
+  const viewToggleBtn = document.createElement('button');
+  viewToggleBtn.type = 'button';
+  viewToggleBtn.textContent = '3D Tilt';
+  viewToggleBtn.title = 'Camera: switch between the tilted 3D view and a flat top-down view.';
+  viewToggleBtn.setAttribute('aria-pressed', 'true');
+  viewToggleBtn.addEventListener('click', () => {
+    if (!daw?.getCameraMode || !daw.setCameraMode) return;
+    const next: CameraViewMode = daw.getCameraMode() === '3d' ? '2d' : '3d';
+    daw.setCameraMode(next);
+    syncDawUI();
+  });
+
+  const freecamButton = document.createElement('button');
+  freecamButton.type = 'button';
+  freecamButton.className = 'tp-freecam';
+  freecamButton.textContent = 'Freecam';
+  freecamButton.setAttribute('aria-pressed', 'false');
+  setTip(freecamButton, FREECAM_TIP, true);
+  freecamButton.addEventListener('click', () => daw?.onFreecamToggle());
+
+  // Grid size: a visible axis mark and a number field. The field's aria-label is its name.
+  const makeGridField = (
+    axisMark: string,
+    name: string,
+    tip: string,
+  ): { readonly field: HTMLLabelElement; readonly input: HTMLInputElement } => {
+    const field = document.createElement('label');
+    field.className = 'tp-grid-field';
+    field.title = tip;
+    const mark = document.createElement('span');
+    mark.className = 'tp-grid-axis';
+    mark.textContent = axisMark;
+    mark.setAttribute('aria-hidden', 'true');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = String(GRID_SIZE_MIN);
+    input.max = String(GRID_SIZE_MAX);
+    input.step = '1';
+    input.inputMode = 'numeric';
+    input.enterKeyHint = 'done';
+    input.value = String(DEFAULT_GRID_SIZE);
+    input.title = tip;
+    input.setAttribute('aria-label', name);
+    field.append(mark, input);
+    return { field, input };
+  };
+  const gridWidthField = makeGridField('W', 'Grid width', GRID_WIDTH_TIP);
+  const gridHeightField = makeGridField('H', 'Grid height', GRID_HEIGHT_TIP);
+  /** The size last passed to syncGridSize; startApp syncs it right after mount. */
+  let shownGridSize = { width: DEFAULT_GRID_SIZE, height: DEFAULT_GRID_SIZE };
+  const syncGridSizeUI = (width: number, height: number): void => {
+    shownGridSize = { width, height };
+    gridWidthField.input.value = String(width);
+    gridHeightField.input.value = String(height);
+  };
+  // Runs on change (Enter or blur), not on every keystroke. An empty or non-numeric entry snaps
+  // back to the real size; an out-of-range number goes to startApp, which clamps it.
+  const commitGridSize = (): void => {
+    const width = gridWidthField.input.valueAsNumber;
+    const height = gridHeightField.input.valueAsNumber;
+    if (!daw || !Number.isFinite(width) || !Number.isFinite(height)) {
+      syncGridSizeUI(shownGridSize.width, shownGridSize.height);
+      return;
+    }
+    daw.onGridSizeChange(width, height);
+  };
+  gridWidthField.input.addEventListener('change', commitGridSize);
+  gridHeightField.input.addEventListener('change', commitGridSize);
+
+  const shareButton = document.createElement('button');
+  shareButton.type = 'button';
+  shareButton.textContent = 'Share';
+  shareButton.title = 'Share: copy a link that reopens this exact altar.';
+  shareButton.addEventListener('click', () => {
+    void daw?.copyShareLink();
+  });
+
+  // Options other than the placeholder are built in connect() from daw.examples.
+  const examplePlaceholder = document.createElement('option');
+  examplePlaceholder.value = EXAMPLE_PLACEHOLDER_VALUE;
+  examplePlaceholder.textContent = 'Examples\u2026';
+  const exampleSelect = document.createElement('select');
+  exampleSelect.className = 'tp-examples';
+  exampleSelect.appendChild(examplePlaceholder);
+  exampleSelect.disabled = true;
+  setTip(exampleSelect, EXAMPLES_TIP, true);
+  // An action, not a setting: it goes back to the placeholder so the same example can be chosen again.
+  exampleSelect.addEventListener('change', () => {
+    const value = exampleSelect.value;
+    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
+    if (daw && value !== EXAMPLE_PLACEHOLDER_VALUE) daw.loadExample(Number(value));
+  });
+  const setExamples = (names: ReadonlyArray<string>): void => {
+    const options = names.map((name, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = name;
+      return option;
+    });
+    exampleSelect.replaceChildren(examplePlaceholder, ...options);
+    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
+    exampleSelect.disabled = names.length === 0;
+  };
+
+  const projectGroup = document.createElement('div');
+  projectGroup.className = 'tp-project-controls';
+  projectGroup.id = 'tp-project-group';
+  projectGroup.append(exampleSelect, shareButton);
+
+  // Camera cluster in the dock's right-hand rack: Freecam and the grid size at every width, plus
+  // 3D Tilt below 1200 px (placeViewToggle puts it first).
+  const cameraControls = document.createElement('div');
+  cameraControls.className = 'tp-camera-controls';
+  cameraControls.setAttribute('role', 'group');
+  cameraControls.setAttribute('aria-label', 'Camera and grid');
+  cameraControls.append(freecamButton, gridWidthField.field, gridHeightField.field);
+
+  // Phones: one disclosure button reveals the same projectGroup node set; CSS moves its box.
+  const MORE_TIP = 'More: show or hide Examples and Share.';
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'tp-more';
+  moreButton.textContent = 'More';
+  setTip(moreButton, MORE_TIP, true);
+  moreButton.setAttribute('aria-controls', projectGroup.id);
+  const setMoreOpen = (open: boolean): void => {
+    moreButton.setAttribute('aria-expanded', String(open));
+    topHud.dataset.moreOpen = String(open);
+  };
+  const isMoreOpen = (): boolean => moreButton.getAttribute('aria-expanded') === 'true';
+  setMoreOpen(false);
+  moreButton.addEventListener('click', () => setMoreOpen(!isMoreOpen()));
+  // Esc closes the open More sheet first. preventDefault marks the key as handled, so startApp's
+  // window-level Esc (leave Freecam) waits for the next press.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isMoreOpen()) return;
+    event.preventDefault();
+    const focusWasInside = topHud.contains(document.activeElement);
+    setMoreOpen(false);
+    if (focusWasInside) moreButton.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!isMoreOpen()) return;
+    if (event.target instanceof Node && topHud.contains(event.target)) return;
+    setMoreOpen(false);
+  });
+
+  dawGroup.append(playButton, bpmWrap, scaleSelect, masterWrap);
+  topHud.append(brandWrap, moreButton, projectGroup, dawGroup);
+
+  const toast = document.createElement('div');
+  toast.className = 'tp-toast';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  toast.hidden = true;
+
+  const updateToast = (): void => {
+    const text = currentMessage ?? currentHint;
+    if (!text) {
+      toast.hidden = true;
+      toast.textContent = '';
+      return;
+    }
+    toast.hidden = false;
+    toast.dataset.tone = currentMessage !== null ? currentTone : 'info';
+    toast.textContent = text;
+  };
+
+  // Share fallback when the clipboard is missing or refuses: a selectable link under the toast.
+  const copyField = document.createElement('input');
+  copyField.type = 'text';
+  copyField.readOnly = true;
+  copyField.className = 'tp-share-field';
+  setTip(copyField, 'Share link: copy it to reopen this exact altar.', true);
+  copyField.hidden = true;
+
+  topRow.append(topHud);
+  container.append(toast, copyField, audioStatus);
+
+  const bottomWrap = document.createElement('div');
+  bottomWrap.className = 'tp-bottom-wrap';
+
+  const dock = document.createElement('div');
+  dock.className = 'tp-dock';
 
   const toolbar = document.createElement('div');
   toolbar.className = 'tp-toolbar';
@@ -264,14 +491,26 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const tools = toggleGroup<ToolName>(
     'Tool',
     [
-      { value: 'paint', label: 'Paint' },
-      { value: 'erase', label: 'Erase' },
-      { value: 'critter', label: 'Critter' },
+      {
+        value: 'paint',
+        label: 'Paint',
+        tip: 'Paint: click or drag over cells to paint them with the selected rune.',
+      },
+      {
+        value: 'erase',
+        label: 'Erase',
+        tip: 'Erase: click or drag over cells to clear them.',
+      },
+      {
+        value: 'critter',
+        label: 'Critter',
+        tip: 'Critter: click a cell to place the selected critter. It walks one cell per beat and plays the rune it lands on.',
+      },
     ],
     (tool) => {
       if (!canvas) return;
       canvas.setActiveTool(tool);
-      tools.setPressed(canvas.getActiveTool());
+      syncTools();
     },
   );
 
@@ -280,17 +519,18 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
   undoButton.textContent = 'Undo';
-  undoButton.title = 'Undo the last paint or erase';
+  undoButton.title = 'Undo: take back the last painted or erased cell.';
   undoButton.addEventListener('click', () => canvas?.undo());
   undoGroup.appendChild(undoButton);
 
   const colours = toggleGroup<number>(
-    'Colour',
-    SWATCHES.map((s, i) => ({
+    'Runes',
+    RUNES.map((s, i) => ({
       value: i,
       label: '',
-      ariaLabel: `Colour ${i + 1} (${s.name})`,
-      swatch: s.hex,
+      tip: `Rune ${i + 1} (${s.name})`,
+      tipIsName: true,
+      swatch: s,
     })),
     (index) => {
       if (!canvas) return;
@@ -299,28 +539,84 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     },
   );
 
+  const syncSwatchLabels = (): void => {
+    const scaleId = daw?.getScaleId() ?? DEFAULT_SCALE_ID;
+    const activeCritter = critterTool?.getSelection().type;
+    const channel = activeCritter && getChannelSettings(activeCritter);
+    for (const entry of colours.buttons) {
+      const index = entry.value as ColorIndex;
+      const swatch = RUNES[index];
+      const midi = colorToNote(scaleId, index);
+      const note = midi === null ? '' : formatNote(midi);
+      const kitLabel = channel && getKitColorLabel(channel.presetId, index);
+      const label = [`Rune ${index + 1} (${swatch.name})`, note && `Base note ${note}`, kitLabel]
+        .filter(Boolean)
+        .join(' · ');
+      entry.button.textContent = note;
+      setTip(entry.button, label, true);
+    }
+  };
+
   const types = toggleGroup<CritterType>(
     'Critter',
     [
-      { value: 'ghost', label: 'Ghost' },
-      { value: 'pumpkin', label: 'Pumpkin' },
-      { value: 'bat', label: 'Bat' },
-      { value: 'spider', label: 'Spider' },
+      {
+        value: 'ghost',
+        label: 'Ghost',
+        tip: 'Ghost: place ghosts with the Critter tool. Pick its sound in the Mixer.',
+      },
+      {
+        value: 'pumpkin',
+        label: 'Pumpkin',
+        tip: 'Pumpkin: place pumpkins with the Critter tool. Pick its sound in the Mixer.',
+      },
+      {
+        value: 'bat',
+        label: 'Bat',
+        tip: 'Bat: place bats with the Critter tool. Pick its sound in the Mixer.',
+      },
+      {
+        value: 'spider',
+        label: 'Spider',
+        tip: 'Spider: place spiders with the Critter tool. Pick its sound in the Mixer.',
+      },
     ],
     (type) => {
       if (!critterTool) return;
       critterTool.setSelection({ ...critterTool.getSelection(), type });
-      types.setPressed(critterTool.getSelection().type);
+      const selectedType = critterTool.getSelection().type;
+      types.setPressed(selectedType);
+      syncSwatchLabels();
     },
   );
 
   const directions = toggleGroup<Direction>(
     'Dir',
     [
-      { value: 'up', label: '\u2191', ariaLabel: 'Direction up' },
-      { value: 'down', label: '\u2193', ariaLabel: 'Direction down' },
-      { value: 'left', label: '\u2190', ariaLabel: 'Direction left' },
-      { value: 'right', label: '\u2192', ariaLabel: 'Direction right' },
+      {
+        value: 'up',
+        label: '\u2191',
+        tip: 'Up: new critters walk up and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'down',
+        label: '\u2193',
+        tip: 'Down: new critters walk down and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'left',
+        label: '\u2190',
+        tip: 'Left: new critters walk left and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'right',
+        label: '\u2192',
+        tip: 'Right: new critters walk right and turn back at the edge.',
+        tipIsName: true,
+      },
     ],
     (direction) => {
       if (!critterTool) return;
@@ -332,8 +628,16 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const modes = toggleGroup<CritterToolMode>(
     'Mode',
     [
-      { value: 'add', label: 'Add' },
-      { value: 'remove', label: 'Remove' },
+      {
+        value: 'add',
+        label: 'Add',
+        tip: 'Add: with the Critter tool, each click places the selected critter.',
+      },
+      {
+        value: 'remove',
+        label: 'Remove',
+        tip: 'Remove: with the Critter tool, click a critter to take it off the altar.',
+      },
     ],
     (mode) => {
       if (!critterTool) return;
@@ -342,155 +646,138 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     },
   );
 
-  // Playback controls. The values set here are placeholders for the disabled state; once
-  // connect() has a playback, syncPlayback() shows the real ones.
-  const playButton = plainButton('Pause');
-  playButton.classList.add('tp-play');
-  playButton.setAttribute('aria-pressed', 'false');
-  const playGroup = document.createElement('div');
-  playGroup.className = 'tp-group';
-  playGroup.appendChild(playButton);
-
-  const tempoDown = plainButton('\u2212', 'Slower (tempo \u22125)');
-  const tempoUp = plainButton('+', 'Faster (tempo +5)');
-  const tempoInput = document.createElement('input');
-  tempoInput.type = 'number';
-  tempoInput.id = TEMPO_INPUT_ID;
-  tempoInput.className = 'tp-tempo';
-  tempoInput.min = String(TEMPO_MIN);
-  tempoInput.max = String(TEMPO_MAX);
-  tempoInput.step = String(TEMPO_STEP);
-  tempoInput.value = String(DEFAULT_TEMPO);
-  const tempoGroup = document.createElement('div');
-  tempoGroup.className = 'tp-group';
-  tempoGroup.setAttribute('role', 'group');
-  tempoGroup.setAttribute('aria-label', 'Tempo');
-  tempoGroup.append(controlLabel('Tempo', TEMPO_INPUT_ID), tempoDown, tempoInput, tempoUp);
-
-  const scaleSelect = document.createElement('select');
-  scaleSelect.id = SCALE_SELECT_ID;
-  for (const id of SCALE_IDS) {
-    const option = document.createElement('option');
-    option.value = id;
-    option.textContent = scaleLabel(id);
-    scaleSelect.appendChild(option);
-  }
-  scaleSelect.value = DEFAULT_SCALE_ID;
-  const scaleGroup = document.createElement('div');
-  scaleGroup.className = 'tp-group';
-  scaleGroup.append(controlLabel('Scale', SCALE_SELECT_ID), scaleSelect);
-
-  const shareButton = plainButton('Share');
-  const shareGroup = document.createElement('div');
-  shareGroup.className = 'tp-group';
-  shareGroup.appendChild(shareButton);
-
-  const playbackControls = [playButton, tempoDown, tempoInput, tempoUp, scaleSelect, shareButton];
-  const setPlaybackEnabled = (enabled: boolean): void => {
-    for (const control of playbackControls) control.disabled = !enabled;
-  };
-  setPlaybackEnabled(false);
-
-  const syncPlayback = (): void => {
-    if (!playback) return;
-    const paused = playback.isPaused();
-    playButton.setAttribute('aria-pressed', String(paused));
-    playButton.textContent = paused ? 'Play' : 'Pause';
-    tempoInput.value = String(playback.getTempo());
-    scaleSelect.value = playback.getScale();
-  };
-
-  playButton.addEventListener('click', () => {
-    if (!playback) return;
-    playback.setPaused(!playback.isPaused());
-    syncPlayback();
+  const mixerToggleBtn = document.createElement('button');
+  mixerToggleBtn.type = 'button';
+  mixerToggleBtn.className = 'tp-mixer-toggle';
+  mixerToggleBtn.textContent = 'Mixer';
+  mixerToggleBtn.title = 'Mixer: show or hide the sound controls for each critter.';
+  mixerToggleBtn.setAttribute('aria-controls', 'tp-mixer');
+  mixerToggleBtn.addEventListener('click', () => {
+    if (!mixer) return;
+    setMixerVisible(!mixer.isVisible());
   });
 
-  const stepTempo = (delta: number): void => {
-    if (!playback) return;
-    playback.setTempo(playback.getTempo() + delta);
-    syncPlayback();
-  };
-  tempoDown.addEventListener('click', () => stepTempo(-TEMPO_STEP));
-  tempoUp.addEventListener('click', () => stepTempo(TEMPO_STEP));
-
-  // Commit on change and on Enter, not on every keystroke. The raw number goes to setTempo
-  // (an empty or invalid entry reads as NaN); syncPlayback() then shows the stored tempo, so a
-  // rejected or out-of-range entry snaps back.
-  const commitTempo = (): void => {
-    if (!playback) return;
-    // Enter and the change event that can follow it would otherwise commit the same entry twice.
-    if (tempoInput.value === String(playback.getTempo())) return;
-    playback.setTempo(tempoInput.valueAsNumber);
-    syncPlayback();
-  };
-  tempoInput.addEventListener('change', commitTempo);
-  tempoInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing) commitTempo();
+  mixer = createDawMixer({
+    getScaleId: () => daw?.getScaleId() ?? DEFAULT_SCALE_ID,
+    onAudition: () => daw?.onAudition?.(),
+    onChannelChange: (type) => {
+      syncSwatchLabels();
+      daw?.onChannelChange?.(type);
+    },
+    onInspectChannel: (type) => daw?.onInspectChannel?.(type),
   });
+  const setMixerVisible = (visible: boolean): void => {
+    mixer?.setVisible(visible);
+    mixerToggleBtn.setAttribute('aria-expanded', String(visible));
+  };
+  const desktopMixer = window.matchMedia('(min-width: 850px)');
+  setMixerVisible(desktopMixer.matches);
+  desktopMixer.addEventListener('change', ({ matches }) => setMixerVisible(matches));
 
-  scaleSelect.addEventListener('change', () => {
-    if (!playback) return;
-    playback.setScale(scaleSelect.value);
-    syncPlayback();
-  });
+  const syncDawUI = (): void => {
+    syncSwatchLabels();
+    if (!daw) return;
+    const isPlayingNow = daw.getPlaying();
+    playButton.textContent = isPlayingNow ? 'Pause' : 'Play';
+    playButton.dataset.playing = String(isPlayingNow);
+    playButton.setAttribute('aria-pressed', String(!isPlayingNow));
+    playButton.title = isPlayingNow ? PAUSE_TIP : RESUME_TIP;
+    const tempo = Math.round(daw.getTempo());
+    bpmInput.value = String(tempo);
+    bpmReadout.textContent = String(tempo);
+    scaleSelect.value = daw.getScaleId();
+    masterInput.value = String(Math.round(daw.getMasterVolume() * 100));
+    if (daw.getCameraMode) {
+      const mode = daw.getCameraMode();
+      viewToggleBtn.textContent = mode === '3d' ? '3D Tilt' : '2D Top';
+      viewToggleBtn.setAttribute('aria-pressed', String(mode === '3d'));
+    }
+    mixer?.refresh();
+  };
 
-  shareButton.addEventListener('click', () => playback?.share());
+  const primaryTools = document.createElement('div');
+  primaryTools.className = 'tp-primary-tools';
+  primaryTools.append(tools.element, undoGroup);
 
-  const copyField = document.createElement('input');
-  copyField.type = 'text';
-  copyField.readOnly = true;
-  copyField.className = 'tp-copy';
-  copyField.setAttribute('aria-label', 'Share link');
-  copyField.hidden = true;
+  const critterOptions = document.createElement('div');
+  critterOptions.className = 'tp-critter-options';
+  critterOptions.append(types.element, directions.element, modes.element);
 
-  const status = document.createElement('p');
-  status.className = 'tp-status';
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  const hint = document.createElement('span');
+  const TOOL_HINTS: Record<ToolName, string> = {
+    paint: 'Pick a rune, then click or drag on the altar.',
+    erase: 'Click or drag over runes to clear them.',
+    critter: 'Pick a critter, then click a tile to place it.',
+  };
+  const hint = document.createElement('p');
   hint.className = 'tp-hint';
-  const message = document.createElement('span');
-  message.className = 'tp-message';
-  status.append(hint, message);
+  hint.textContent = TOOL_HINTS.paint;
 
-  toolbar.append(
-    tools.element,
-    undoGroup,
-    colours.element,
-    types.element,
-    directions.element,
-    modes.element,
-    playGroup,
-    tempoGroup,
-    scaleGroup,
-    shareGroup,
-    copyField,
-    status,
-  );
-  container.before(toolbar);
+  const syncTools = (): void => {
+    if (!canvas) return;
+    const tool = canvas.getActiveTool();
+    tools.setPressed(tool);
+    hint.textContent = TOOL_HINTS[tool];
+    colours.element.hidden = tool === 'critter';
+    critterOptions.hidden = tool !== 'critter';
+  };
+
+  // Bottom row of the left panel: Mixer and 3D Tilt. Below 1200 px it dissolves (display: contents)
+  // and 3D Tilt leads the camera cluster, so the phone layout keeps its budget.
+  const panelFoot = document.createElement('div');
+  panelFoot.className = 'tp-panel-foot';
+  panelFoot.append(mixerToggleBtn);
+  toolbar.append(primaryTools, colours.element, hint, critterOptions, panelFoot);
+  const widePanel = window.matchMedia('(min-width: 1200px)');
+  const placeViewToggle = (wide: boolean): void => {
+    if (wide) panelFoot.append(viewToggleBtn);
+    else cameraControls.prepend(viewToggleBtn);
+  };
+  placeViewToggle(widePanel.matches);
+  widePanel.addEventListener('change', ({ matches }) => placeViewToggle(matches));
+  const dockRack = document.createElement('div');
+  dockRack.className = 'tp-dock-rack';
+  dockRack.append(cameraControls, mixer.element);
+  dock.append(toolbar, dockRack);
+  bottomWrap.appendChild(dock);
+
+  container.replaceWith(overlay);
+  overlay.append(topRow, container, bottomWrap);
 
   return {
-    connect(nextCanvas, nextCritterTool, nextPlayback) {
+    connect(nextCanvas, nextCritterTool, nextDaw) {
       canvas = nextCanvas;
       critterTool = nextCritterTool;
-      // Canvas has no colour getter, so set the shown default explicitly.
+      daw = nextDaw ?? null;
       canvas.setActiveColor(0);
       colours.setPressed(0);
-      tools.setPressed(canvas.getActiveTool());
+      syncTools();
       const selection = critterTool.getSelection();
       types.setPressed(selection.type);
       directions.setPressed(selection.direction);
       modes.setPressed(critterTool.getMode());
-      playback = nextPlayback ?? null;
-      setPlaybackEnabled(playback !== null);
-      syncPlayback();
+      setExamples(daw?.examples ?? []);
+      syncDawUI();
     },
-    setMessage(text) {
-      message.textContent = text ?? '';
+    setMessage(text, tone = 'error') {
+      if (toastClearTimer !== null) {
+        window.clearTimeout(toastClearTimer);
+        toastClearTimer = null;
+      }
+      currentMessage = text;
+      currentTone = text === null ? 'info' : tone;
+      updateToast();
+      if (text !== null && (tone === 'success' || tone === 'info')) {
+        toastClearTimer = window.setTimeout(() => {
+          currentMessage = null;
+          currentTone = 'info';
+          toastClearTimer = null;
+          updateToast();
+        }, 4200);
+      }
     },
     setHint(text) {
-      hint.textContent = text ?? '';
+      currentHint = text;
+      updateToast();
     },
     setCopyField(text) {
       copyField.value = text ?? '';
@@ -501,8 +788,35 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       }
     },
     focusFirstControl() {
-      toolbar.querySelector<HTMLElement>(FOCUSABLE_CONTROL)?.focus();
+      playButton.focus();
     },
-    syncPlayback,
+    syncDawControls: syncDawUI,
+    syncFreecam(active) {
+      freecamButton.setAttribute('aria-pressed', String(active));
+    },
+    syncGridSize: syncGridSizeUI,
+    syncAudioState(status, audioStarted) {
+      audioStatus.hidden = !audioStarted || (!status.loading && status.loaded > 0);
+      const label = status.loading
+        ? `Loading samples ${status.loaded}/${status.loaded + status.pending}`
+        : 'Samples unavailable · Synth fallback';
+      if (!audioStatus.hidden && audioStatus.textContent !== label) audioStatus.textContent = label;
+    },
+    pulseBeat() {
+      beatLed.dataset.pulse = 'on';
+      if (beatPulseTimer !== null) {
+        window.clearTimeout(beatPulseTimer);
+      }
+      beatPulseTimer = window.setTimeout(() => {
+        beatLed.dataset.pulse = 'off';
+        beatPulseTimer = null;
+      }, 110);
+    },
+    pulseChannel(type) {
+      mixer?.pulseChannel(type);
+    },
+    getOverlayElement() {
+      return overlay;
+    },
   };
 }

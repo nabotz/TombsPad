@@ -1,80 +1,73 @@
-// Pumpkin 3D model - procedural geometry
-// Orange flattened sphere body with green stem and carved triangle features
-
 import * as THREE from 'three';
 
-/**
- * Create a pumpkin creature model
- *
- * Visual design:
- * - Orange flattened sphere body (pumpkin shape)
- * - Green cylinder stem on top
- * - Black triangle cone eyes and mouth (carved lantern look)
- * - Dark-warm palette
- *
- * @returns THREE.Group containing the pumpkin model
- */
+/** Ribbed terracotta body, a crooked stem, and a stamped face. */
 export function createPumpkin(): THREE.Group {
   const pumpkin = new THREE.Group();
   pumpkin.name = 'pumpkin';
 
-  // Body - flattened orange sphere (pumpkin)
-  const bodyGeometry = new THREE.SphereGeometry(0.4, 16, 12);
-  bodyGeometry.scale(1, 0.7, 1); // Flatten vertically for pumpkin shape
-  const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: 0xff7a18, // Orange
-  });
-  const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-  body.position.y = 0.3; // Sit near ground
-  body.castShadow = true;
-  pumpkin.add(body);
+  const figure = new THREE.Group();
+  pumpkin.add(figure);
 
-  // Stem - green cylinder on top
-  const stemGeometry = new THREE.CylinderGeometry(0.06, 0.08, 0.15, 8);
-  const stemMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2f7d32, // Green
-  });
-  const stem = new THREE.Mesh(stemGeometry, stemMaterial);
-  stem.position.y = 0.58; // Top of body
-  pumpkin.add(stem);
+  const clay = new THREE.SphereGeometry(0.36, 40, 16);
+  const positions = clay.attributes.position;
+  for (let i = 0; i < positions.count; i += 1) {
+    const x = positions.getX(i);
+    const z = positions.getZ(i);
+    const ribs = 0.94 + Math.cos(Math.atan2(z, x) * 8) * 0.068;
+    positions.setXYZ(i, x * ribs, positions.getY(i) * 0.75, z * ribs);
+  }
+  clay.computeVertexNormals();
+  const body = new THREE.Mesh(
+    clay,
+    new THREE.MeshStandardMaterial({ color: 0xc06a39, roughness: 0.93 }),
+  );
+  body.position.y = 0.285;
+  figure.add(body);
 
-  // Eye features - black triangle cones
-  const eyeMaterial = new THREE.MeshStandardMaterial({
-    color: 0x15100c, // Nearly black
-  });
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.062, 0.18, 7),
+    new THREE.MeshStandardMaterial({ color: 0x62724c, roughness: 0.92 }),
+  );
+  stem.position.set(0.033, 0.598, -0.025);
+  stem.rotation.z = -0.3;
+  figure.add(stem);
 
-  // Left eye - triangle cone
-  const leftEyeGeometry = new THREE.ConeGeometry(0.08, 0.1, 3);
-  leftEyeGeometry.rotateX(Math.PI / 2); // Point forward
-  const leftEye = new THREE.Mesh(leftEyeGeometry, eyeMaterial);
-  leftEye.position.set(-0.15, 0.35, 0.35);
-  pumpkin.add(leftEye);
+  const face = new THREE.Group();
+  face.position.set(0, 0.394, 0.305);
+  face.rotation.x = -0.51;
+  figure.add(face);
 
-  // Right eye - triangle cone
-  const rightEyeGeometry = new THREE.ConeGeometry(0.08, 0.1, 3);
-  rightEyeGeometry.rotateX(Math.PI / 2); // Point forward
-  const rightEye = new THREE.Mesh(rightEyeGeometry, eyeMaterial);
-  rightEye.position.set(0.15, 0.35, 0.35);
-  pumpkin.add(rightEye);
+  const cut = new THREE.MeshBasicMaterial({ color: 0x3b221d, side: THREE.DoubleSide });
+  const eyeProfile = new THREE.Shape();
+  eyeProfile.moveTo(-0.062, -0.04);
+  eyeProfile.lineTo(0.058, -0.026);
+  eyeProfile.lineTo(-0.023, 0.058);
+  eyeProfile.closePath();
+  const eyeGeometry = new THREE.ShapeGeometry(eyeProfile);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeometry, cut);
+    eye.position.set(side * 0.121, 0.049, -0.005);
+    eye.scale.x = -side;
+    face.add(eye);
+  }
 
-  // Mouth - asymmetric triangle cone (carved look)
-  const mouthGeometry = new THREE.ConeGeometry(0.12, 0.08, 3);
-  mouthGeometry.rotateX(Math.PI / 2); // Point forward
-  mouthGeometry.rotateZ(Math.PI / 6); // Slight rotation for asymmetry
-  const mouth = new THREE.Mesh(mouthGeometry, eyeMaterial);
-  mouth.position.set(0.05, 0.2, 0.35);
-  pumpkin.add(mouth);
+  const smile = new THREE.Shape();
+  smile.moveTo(-0.144, -0.046);
+  smile.lineTo(-0.035, -0.069);
+  smile.lineTo(-0.006, -0.048);
+  smile.lineTo(0.025, -0.071);
+  smile.lineTo(0.145, -0.043);
+  smile.quadraticCurveTo(0.03, -0.151, -0.144, -0.046);
+  const mouth = new THREE.Mesh(new THREE.ShapeGeometry(smile), cut);
+  mouth.position.z = 0.013;
+  face.add(mouth);
 
-  // Animation function stored in userData
-  // Called by CreatureRenderer during interpolation
-  pumpkin.userData.animate = (time: number, beatProgress: number) => {
-    // Gentle wobble on body
-    body.rotation.z = Math.sin(time * 1.5) * 0.03;
-
-    // Slight scale pulse on beat
-    const scale = 1.0 + beatProgress * 0.03;
-    body.scale.set(scale, scale * 0.7, scale); // Maintain flattened shape
+  pumpkin.userData.animate = (_time: number, beatProgress: number) => {
+    const airborne = Math.sin(beatProgress * Math.PI);
+    const squash = 1 - 0.11 * (1 - airborne) ** 3;
+    figure.position.y = airborne * 0.24;
+    figure.scale.set(1 + (1 - squash) * 0.53, squash, 1 + (1 - squash) * 0.53);
+    figure.rotation.z = Math.sin(beatProgress * Math.PI * 2) * 0.062;
   };
-
   return pumpkin;
 }
