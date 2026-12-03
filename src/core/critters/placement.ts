@@ -1,4 +1,4 @@
-﻿// Pure placement and removal logic for critters
+// Pure placement and removal logic for critters
 // All functions return new states, no mutation
 
 import type { Critter, CritterType, Direction, Position, State } from '../model/types.js';
@@ -118,7 +118,7 @@ export function placeCritter(
     return {
       success: false,
       state,
-      error: 'Maximum critters reached',
+      error: `Maximum critters reached (${MAX_CRITTERS})`,
     };
   }
 

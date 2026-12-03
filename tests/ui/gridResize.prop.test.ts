@@ -3,7 +3,7 @@
 
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_CRITTERS } from '../../src/core/model/index.js';
+import { isValidState, MAX_CRITTERS } from '../../src/core/model/index.js';
 import type { Critter, State } from '../../src/core/model/index.js';
 import { EMPTY_STASH, GRID_SIZE_MAX, GRID_SIZE_MIN, resizeGrid } from '../../src/ui/gridResize.js';
 import { stateArb } from '../core/model/arbitraries.js';
@@ -58,8 +58,11 @@ describe('gridResize properties', () => {
         const shrunk = resizeGrid(state, EMPTY_STASH, width, height);
         expect(shrunk.state.grid.width).toBe(width);
         expect(shrunk.state.grid.height).toBe(height);
+        // A result that is not a valid State would make encodeState throw on Share.
+        expect(isValidState(shrunk.state)).toBe(true);
 
         const grown = resizeGrid(shrunk.state, shrunk.stash, fullWidth, fullHeight);
+        expect(isValidState(grown.state)).toBe(true);
         const restored = grown.state;
 
         // Every cell is back at its original coordinates.

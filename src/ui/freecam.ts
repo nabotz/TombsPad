@@ -61,13 +61,13 @@ export interface Bounds3 {
 /**
  * The Graveyard_Bounds. The plinth is 19.5 wide around the origin and the lanterns sit at
  * x, z = +/-8.9, so +/-24 on x and z leaves room to circle the whole graveyard. The 3D view
- * camera in Canvas.ts sits near (0, 32, 17.8), so y reaches 40 and z reaches 40 to keep that pose
- * (and the framing for a 32-cell Altar) inside the box. y starts at -1, just under the plinth
- * top. Tunable with part A at the PR #32 handoff.
+ * camera in Canvas.ts sits near y 31 at 16 cells and y 63 at 32 cells, so y reaches 64 and z
+ * reaches 40 to keep that pose inside the box at every grid size. y starts at -1, just under
+ * the plinth top. startApp still scales and widens these per grid (freecamBoundsFor).
  */
 export const GRAVEYARD_BOUNDS: Bounds3 = {
   min: { x: -24, y: -1, z: -24 },
-  max: { x: 24, y: 40, z: 40 },
+  max: { x: 24, y: 64, z: 40 },
 };
 
 /** World units per second of travel for `step`. Diagonal moves travel at the same speed. */
@@ -172,8 +172,12 @@ export function step(
   return { position, yaw, pitch, roll: 0 };
 }
 
-/** Front_View pitch: 30 degrees down (Requirement 6.2). Negative pitch looks down. */
-export const FRONT_VIEW_PITCH = -Math.PI / 6;
+/**
+ * Front_View pitch: 60 degrees below the horizon, the same view as Canvas's 3D camera, which is
+ * tilted TILT_DEG = 30 degrees from straight down (Requirement 6.2, agreed on PR #33). Leaving
+ * Freecam restores Canvas's own pose, so the two must match. Negative pitch looks down.
+ */
+export const FRONT_VIEW_PITCH = -Math.PI / 3;
 
 /**
  * Reference horizontal half-angle tangent for framing: Canvas's 3D camera has a 34 degree
@@ -188,15 +192,15 @@ const FRONT_VIEW_MARGIN = 1;
 
 /**
  * The Front_View pose for an Altar `gridSize` cells per side (Requirement 6.2): yaw 0, roll 0,
- * pitch 30 degrees down, looking at the Altar centre (the world origin) from the +z side.
+ * pitch 60 degrees below the horizon, looking at the Altar centre (the world origin) from the +z side.
  *
  * Framing: tiles are 1 world unit, so the Altar's half-width is `size / 2`. The camera sits at
  * distance `d = (size / 2 + FRONT_VIEW_MARGIN) / FRONT_VIEW_HALF_TAN` from the origin, back along
- * the view direction: position = (0, d * sin(30 deg), d * cos(30 deg)). That fits the Altar's
+ * the view direction: position = (0, d * sin(60 deg), d * cos(60 deg)). That fits the Altar's
  * width plus a one-cell margin across the reference horizontal FOV at the Altar's centre depth;
- * at 30 degrees down the depth is foreshortened and fits the 34 degree vertical FOV.
- * For size 8: d ~ 12.3, position ~ (0, 6.1, 10.6); 16: d ~ 22.1, (0, 11.0, 19.1);
- * 32: d ~ 41.7, (0, 20.8, 36.1), all inside GRAVEYARD_BOUNDS.
+ * at 60 degrees down the depth is foreshortened and fits the 34 degree vertical FOV.
+ * For size 8: d ~ 12.3, position ~ (0, 10.6, 6.2); 16: d ~ 22.1, (0, 19.1, 11.1);
+ * 32: d ~ 41.7, (0, 36.1, 20.9), all inside GRAVEYARD_BOUNDS.
  *
  * `gridSize` is a side length or a `{ width, height }` pair (the larger side is framed). Each
  * side goes through `clampGridSize`, so out-of-range values use the nearest of 8..32 and NaN uses
