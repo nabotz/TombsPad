@@ -184,7 +184,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - **Dependency**: Get renderer, scene, camera from Part A's getter function
   - _Requirements: 7.2, 7.5, 7.6_
 
-- [ ] 19. Checkpoint - Core feature complete
+- [-] 19. Checkpoint - Core feature complete
   - Verify all 4 creatures visible and distinguishable
   - Verify movement synchronized with beats
   - Verify placement and removal work via UI
@@ -195,7 +195,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Ensure no console errors
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ]* 20. Write property test for boundary behavior
+- [x]* 20. Write property test for boundary behavior
   - Add to `tests/core/critters/movement.prop.test.ts`
   - **Property 3: Boundary Direction Reversal and Bounce-Back**
   - **Validates: Requirements 2.1, 2.2, 2.3, 2.5**
@@ -204,7 +204,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - _Requirements: 6.2_
 
 
-- [ ]* 21. Write property tests for placement logic
+- [x]* 21. Write property tests for placement logic
   - Create `tests/core/critters/placement.prop.test.ts`
   - **Property 4: Placement Adds Critter with ID**
   - **Validates: Requirements 3.2, 3.3**
