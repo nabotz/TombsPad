@@ -184,7 +184,7 @@ Every task keeps `npm run lint`, `npm test` and `npm run build` green. Tasks mar
     - _Requirements: 9.2, 9.3_
 
   - [x] 5.18 **[GATED: start after task 5.16]** Property test for share round-trip at custom sizes (required)
-    - Done in `tests/ui/initialState.test.ts` instead, because `tests/ui/initialState.prop.test.ts` is not in the ownership handoff to `sendori`
+    - Lives in `tests/ui/initialState.prop.test.ts`, handed off to `sendori` in 28eea00
     - Create `tests/ui/initialState.prop.test.ts` using `stateArb` at widths and heights in 8–32
     - **Property 9: Share round-trips custom grids** — **Validates: Requirements 9.1, 9.2**
     - Assert `decodeState(encodeState(state))` equals the state and `resolveInitialState('#' + encodeState(state))` returns it with source `link`; run 100+ iterations; tag `Feature: altar-update, Property 9: Share round-trips custom grids`
@@ -242,7 +242,7 @@ Every task keeps `npm run lint`, `npm test` and `npm run build` green. Tasks mar
     - Confirm Share and `writeShareHash` encode `state` (the Active_Field) and never the Stash
     - _Requirements: 7.1, 7.2, 9.1_
 
-- [~] 8. Final checkpoint - validation and handoff summary
+- [x] 8. Final checkpoint - validation and handoff summary
   - Run `npm run lint`, `npm test` and `npm run build` in `TombsPad/`; confirm required Properties 3, 4, 7 and 9 pass at 100+ iterations
   - Run `git log 887dd5f.. --format=%an -- src/render/scene/Canvas.ts` and confirm only part A's PR #32 commits touch `Canvas.ts`
   - Browser pass: Freecam enter, fly, Esc and button exit to the Front_View with no painting; grid at 8, 16 and 32, with shrink then grow restoring the work and Undo keeping the size; a custom-size Share link reloading at its size
