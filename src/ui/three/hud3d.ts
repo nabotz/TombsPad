@@ -7,14 +7,19 @@
  *   it returns null before any UI_Scene, Tombstone_View or Control_Overlay exists.
  * - Without WebGL it returns null, logs one warning per session and leaves DOM_HUD untouched.
  * - Otherwise it builds the stage 1 HUD: the UI_Scene (Pumpkin only), the altar and Mixer_Area
- *   Layout_Areas, the Frame_Manager (`ownsSize: false`, Canvas.ts keeps the canvas size), the
+ *   Layout_Areas, the Frame_Manager (`ownsSize: false` until `takeRendererOwnership`), the
  *   audio binding and the Control_Overlay. Only after everything is built does it inject the
  *   HUD_3D styles and add `tp-hud3d` to `body`. If a step throws, everything built so far is
  *   disposed and DOM_HUD stays as it was.
  *
- * The caller drives drawing: task 8.1 hands `hud.frame(now)` to `canvas.setRenderOverride`.
- * `teardown()` removes the class, the styles and the reserve element and disposes everything,
- * so DOM_HUD comes back exactly as before.
+ * The caller drives drawing: task 8.1 hands `hud.frame(now)` to `canvas.setRenderOverride`, and
+ * task 13.4 hands the renderer over with `canvas.setRenderManager(hud.frameManager)` followed by
+ * `hud.takeRendererOwnership()`. From then on the Frame_Manager sizes the drawing buffer from the
+ * canvas element's CSS box, which overlayStyles.ts stretches over the stage and the bottom dock,
+ * so the Mixer_Area lies inside the canvas and its UI pass is drawn. Each frame the caller runs
+ * `syncLayout()` and gives its altar rect to `canvas.setAltarViewport`, then `frame(now)`.
+ * `teardown()` runs the caller's `addTeardownStep` steps first, then removes the class, the
+ * styles and the reserve element and disposes everything, so DOM_HUD comes back as before.
  *
  * Nothing here writes the Audio_State, the altar state or playback. Settings change only through
  * the overlay's `AudioActions`, which call the existing AudioEngine setters (Requirement 18.9).
@@ -28,11 +33,13 @@ import type { CritterType, ScaleId } from '../../core/model/index.js';
 import { createAltarPass } from './altarPass.js';
 import { createAudioActions, createRefreshQueue, createSettingsSource } from './audioBinding.js';
 import type { FrameScheduler } from './audioBinding.js';
-import { createFrameManager } from './FrameManager.js';
+import { createFrameManager, type FrameManager } from './FrameManager.js';
 import { resolveHudView, viewportClass } from './hudMode.js';
 import { createLayoutArea } from './layoutAreas.js';
 import { createControlOverlay, STAGE1_CONTROLS } from './overlay.js';
+import type { Rect } from './viewport.js';
 import {
+  CANVAS_BELOW_VAR,
   HUD3D_CLASS,
   injectHud3dStyles,
   MIXER_RESERVE_CLASS,
@@ -84,6 +91,11 @@ export interface Hud3dOptions {
   /** Shared WebGL canvas; default `sceneHandles.renderer.domElement`. */
   readonly canvas?: Element;
   /**
+   * The element the canvas covers once the Frame_Manager owns the renderer: the stage plus the
+   * bottom dock. Default: `container.parentElement` (`.tp-hud-overlay` in toolbar.ts).
+   */
+  readonly coverElement?: Element | null;
+  /**
    * Element that receives the Mixer_Area reserve, which in turn hosts the Control_Overlay. The
    * reserve goes right after `#tp-mixer` when that is a child of this element, else at its end.
    */
@@ -105,6 +117,28 @@ export interface Hud3dOptions {
 }
 
 export interface Hud3dHandle {
+  /**
+   * The Frame_Manager, for `canvas.setRenderManager` (it has `renderFrame()` and `syncSizes()`).
+   * Task 13.3 (minimal part needed by 13.4).
+   */
+  readonly frameManager: FrameManager;
+  /**
+   * Switch the Frame_Manager to `ownsSize: true` and re-sync on window resizes (the stage, which
+   * Canvas.ts observes, may keep its size when only the dock changes). Call right after
+   * `canvas.setRenderManager(hud.frameManager)`. Idempotent; no-op after teardown.
+   */
+  takeRendererOwnership(): void;
+  /**
+   * Stretch the canvas over the stage and the dock (the `CANVAS_BELOW_VAR` property), sync the
+   * Frame_Manager and return the altar rect in canvas CSS px for `canvas.setAltarViewport`.
+   * Call once per frame before `frame()`. Null after teardown.
+   */
+  syncLayout(): Rect | null;
+  /**
+   * Run `step` first on teardown, before the HUD's own cleanups (so the caller can hand the
+   * renderer back to Canvas.ts before the Frame_Manager is disposed). Ignored after teardown.
+   */
+  addTeardownStep(step: () => void): void;
   /**
    * Draw one frame: refit the UI_Camera if the Mixer_Area resized, drain the settings queue,
    * build and apply the visual state, sync and position the overlay, then render through the
@@ -252,7 +286,14 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
         uiCamera: ui.camera,
         createAltarPass: () =>
           f.createAltarPass({ renderer, scene: altarScene, camera: worldCamera }),
+        // Stage 1 starts without size ownership; takeRendererOwnership (task 13.4) switches it.
         ownsSize: false,
+        // The canvas element's own CSS box, which overlayStyles.ts stretches over stage + dock.
+        containerSize: () => {
+          const box = canvas.getBoundingClientRect();
+          return { width: box.width, height: box.height };
+        },
+        devicePixelRatio: () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1),
       },
       [altarArea, mixerArea],
     );
@@ -293,8 +334,56 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
     let lastW = -1;
     let lastH = -1;
     let alive = true;
+    let owning = false;
+
+    // How far the cover element reaches below the stage, written to the canvas as a CSS px value.
+    const cover = options.coverElement ?? options.container.parentElement;
+    const canvasStyle = (canvas as Partial<HTMLElement>).style;
+    let lastBelow = -1;
+    cleanups.push(() => canvasStyle?.removeProperty(CANVAS_BELOW_VAR));
+    const syncCanvasCover = (): void => {
+      if (!cover || !canvasStyle) return;
+      const below = Math.max(
+        0,
+        Math.round(
+          cover.getBoundingClientRect().bottom - options.container.getBoundingClientRect().bottom,
+        ),
+      );
+      if (below === lastBelow) return;
+      lastBelow = below;
+      canvasStyle.setProperty(CANVAS_BELOW_VAR, `${below}px`);
+    };
 
     return {
+      frameManager,
+
+      takeRendererOwnership(): void {
+        if (!alive || owning) return;
+        owning = true;
+        syncCanvasCover();
+        frameManager.setOwnsSize(true);
+        if (typeof window !== 'undefined') {
+          const onWindowResize = (): void => {
+            syncCanvasCover();
+            frameManager.syncSizes();
+          };
+          window.addEventListener('resize', onWindowResize, { passive: true });
+          cleanups.push(() => window.removeEventListener('resize', onWindowResize));
+        }
+        frameManager.syncSizes();
+      },
+
+      syncLayout(): Rect | null {
+        if (!alive) return null;
+        if (owning) syncCanvasCover();
+        frameManager.syncSizes();
+        return altarArea.fullRect();
+      },
+
+      addTeardownStep(step: () => void): void {
+        if (alive) cleanups.push(step);
+      },
+
       frame(nowMs: number): void {
         if (!alive) return;
         const full = mixerArea.fullRect();

@@ -161,12 +161,21 @@ export function startApp(container: HTMLElement): AltarControls {
     keyIntensity: 1.46,
     keyPosition: { x: -6, y: 11, z: 5 },
   });
-  const bloom = setupBloom(renderer, scene, camera, {
-    strength: 0.45,
-    radius: 0.32,
-    threshold: 0.83,
-  });
+  const createClassicBloom = (): ReturnType<typeof setupBloom> =>
+    setupBloom(renderer, scene, camera, {
+      strength: 0.45,
+      radius: 0.32,
+      threshold: 0.83,
+    });
+  let bloom = createClassicBloom();
   canvas.setRenderOverride(() => bloom.render());
+  // A restored WebGL context starts from empty GPU state: build the DOM_HUD bloom composer anew
+  // (it takes the renderer's current size and pixel ratio), so bloom works after a restore with
+  // or without HUD_3D. Canvas runs this before it renders the restored frame.
+  canvas.onContextRestored(() => {
+    bloom.dispose();
+    bloom = createClassicBloom();
+  });
 
   const initial = resolveInitialState(window.location.hash);
   let state: State = initial.state;
@@ -174,15 +183,16 @@ export function startApp(container: HTMLElement): AltarControls {
   let stash: Stash = EMPTY_STASH;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // HUD_3D (three-hud-mixer task 8.1). startHud3d returns null unless HUD_3D is selected (stage 1:
-  // only with ?hud=3d) and WebGL works; then nothing below changes. With a handle, the
-  // Frame_Manager draws the altar through its own bloom pass plus the UI_Scene, so every render
-  // goes through hud.frame instead of bloom.render (never both). The reserve goes next to
-  // #tp-mixer, which the toolbar mounts in its dock rack. startApp never tears the HUD down in
-  // stage 1; whoever adds a teardown must restore canvas.setRenderOverride(() => bloom.render()),
-  // because frame() does nothing after teardown.
+  // HUD_3D (three-hud-mixer tasks 8.1 and 13.4). startHud3d returns null unless HUD_3D is
+  // selected (stage 1: only with ?hud=3d) and WebGL works; then nothing below changes. With a
+  // handle, the Frame_Manager owns the renderer: Canvas hands it over with setRenderManager, the
+  // Frame_Manager sizes the drawing buffer from the canvas (stretched over the stage and the dock)
+  // and draws the altar through its own bloom pass plus the UI_Scene. Every render goes through
+  // the Frame_Manager instead of bloom.render (never both). The reserve goes next to #tp-mixer,
+  // which the toolbar mounts in its dock rack. hud.teardown() runs the step registered below
+  // first, which gives the renderer back to Canvas and restores the classic bloom render.
   const mixerHost = document.getElementById('tp-mixer')?.parentElement ?? null;
-  const hud = mixerHost
+  let hud = mixerHost
     ? startHud3d({
         sceneHandles: canvas.getSceneHandles(),
         container,
@@ -197,7 +207,33 @@ export function startApp(container: HTMLElement): AltarControls {
         },
       })
     : null;
-  if (hud) canvas.setRenderOverride(() => hud.frame(performance.now()));
+  /** False between a WebGL context loss and its restore: the frame loop skips HUD_3D. */
+  let hudDrawing = true;
+  if (hud) {
+    const active = hud;
+    canvas.setRenderOverride(() => active.frame(performance.now()));
+    // Canvas stops resizing the renderer while a manager is set, so ownership follows at once.
+    canvas.setRenderManager(active.frameManager);
+    active.takeRendererOwnership();
+    // TODO(three-hud-mixer task 15.1): on loss, fall back to DOM_HUD within 1 s and return to
+    // HUD_3D after the restore. For now a loss only stops drawing HUD_3D until the restore.
+    const offContextLost = canvas.onContextLost(() => {
+      hudDrawing = false;
+    });
+    const offContextRestored = canvas.onContextRestored(() => {
+      active.frameManager.rebuildTargets();
+      hudDrawing = true;
+    });
+    active.addTeardownStep(() => {
+      hud = null;
+      canvas.setRenderOverride(() => bloom.render());
+      canvas.setAltarViewport(null);
+      // Refits like a resize: renderer.setSize to the stage, camera framing, onResize, render.
+      canvas.setRenderManager(null);
+      offContextLost();
+      offContextRestored();
+    });
+  }
 
   // Freecam. Only the camera moves: state, critters and Canvas's undo stack are never touched.
   let freecamActive = false;
@@ -233,7 +269,17 @@ export function startApp(container: HTMLElement): AltarControls {
   };
 
   const bufferSize = new THREE.Vector2();
+  /** Altar viewport height in buffer px the particle scale was last set from (HUD_3D only). */
+  let particleAltarHeight = 0;
+  // Pixels per world unit at the altar. The drawing buffer is the altar in DOM_HUD. With HUD_3D
+  // the buffer also covers the dock, so the altar viewport height is used instead (Req. 5.5).
   const applyParticleScale = (): void => {
+    const altarHeight = hud ? hud.altarViewportHeightBufferPx() : 0;
+    if (altarHeight > 0) {
+      particleAltarHeight = altarHeight;
+      creatures.setParticlePixelsPerUnit(altarHeight / canvas.getViewportWorldHeight());
+      return;
+    }
     renderer.getDrawingBufferSize(bufferSize);
     creatures.setParticlePixelsPerUnit(bufferSize.y / canvas.getViewportWorldHeight());
   };
@@ -843,9 +889,22 @@ export function startApp(container: HTMLElement): AltarControls {
     const topSafe = toast && !toast.hidden ? toast.offsetTop + toast.offsetHeight + 8 : 8;
     popover.updatePosition(camera, container.clientWidth, container.clientHeight, topSafe, 8);
 
-    // HUD_3D draws altar, bloom composite and UI in this same frame (task 8.1).
-    if (hud) hud.frame(now);
-    else bloom.render();
+    // HUD_3D draws altar, bloom composite and UI in this same frame (tasks 8.1, 13.4). The
+    // Frame_Manager syncs first, so the altar rect Canvas frames and picks with, and the particle
+    // scale, match the viewport this frame draws. setAltarViewport never renders.
+    if (hud) {
+      if (hudDrawing) {
+        const altar = hud.syncLayout();
+        if (altar) {
+          canvas.setAltarViewport({ x: altar.x, y: altar.y, width: altar.w, height: altar.h });
+        }
+        // onResize covers a new altar size; this also covers a pixel-ratio change.
+        if (hud.altarViewportHeightBufferPx() !== particleAltarHeight) applyParticleScale();
+        hud.frame(now);
+      }
+    } else {
+      bloom.render();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
