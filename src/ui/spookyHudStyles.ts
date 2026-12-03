@@ -536,10 +536,26 @@ const CSS = `
     linear-gradient(145deg, #ffffff45, transparent 51%, #160c1f73),
     color-mix(in srgb, var(--tp-rune) 68%, #49363d);
   --tp-key-depth: inset 0 1px 1px #ffe8cf66, inset 0 -3px #20122466, 0 2px 2px #110c16b3;
-  position: relative;
-  width: 25px;
-  min-height: 25px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 28px;
+  min-height: 44px;
   padding: 0;
+  border: 0;
+  color: var(--tp-text);
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tp-toolbar .tp-swatch::before {
+  content: '';
+  width: 25px;
+  height: 25px;
   border: 1px solid #19121d;
   border-radius: 3px;
   background: var(--tp-key-face);
@@ -1026,12 +1042,17 @@ const CSS = `
     height: 44px;
     min-height: 44px;
     background:
-      var(--tp-rune-cut) center / 66% no-repeat,
       radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tp-rune) 62%, transparent), transparent 74%),
       linear-gradient(160deg, #31282f, #1b161c);
     border: 1px solid color-mix(in srgb, var(--tp-rune) 50%, #1a141c);
     border-radius: 8px;
     box-shadow: inset 0 1px #ffffff1f, inset 0 0 14px color-mix(in srgb, var(--tp-rune) 36%, transparent), 0 0 12px color-mix(in srgb, var(--tp-rune) 34%, transparent), 0 2px 3px #0b0811b3;
+  }
+
+  .tp-toolbar .tp-swatch::before {
+    border: 0;
+    background: var(--tp-rune-cut) center / 100% no-repeat;
+    box-shadow: none;
   }
 
   .tp-hud-overlay .tp-toolbar .tp-swatch[aria-pressed='true'] {
@@ -1188,6 +1209,10 @@ const CSS = `
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 3px;
+  }
+
+  .tp-hud-overlay .tp-toolbar .tp-swatch {
+    width: 100%;
   }
 
   .tp-hud-overlay .tp-mixer-toggle {
@@ -1413,23 +1438,6 @@ const CSS = `
 
   .tp-project-controls {
     gap: 4px;
-  }
-
-  .tp-hud-overlay .tp-toolbar .tp-swatch {
-    width: 100%;
-    min-height: 44px;
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-  }
-
-  .tp-toolbar .tp-swatch::before {
-    content: '';
-    position: absolute;
-    inset: 9px max(3px, calc((100% - 25px) / 2));
-    border-radius: 3px;
-    background: var(--tp-key-face);
-    box-shadow: var(--tp-key-depth);
   }
 
   .tp-toolbar .tp-swatch[aria-pressed='true'] {
