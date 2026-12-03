@@ -115,6 +115,19 @@ function formatNote(midi: number): string {
   return `${PITCH_NAMES[midi % PITCH_NAMES.length]}${octave}`;
 }
 
+/**
+ * A rune key's tooltip and aria-label: the symbol and slot colour, then the base note the active
+ * scale gives the slot (`note`, empty until a scale is known) and, with a drum kit on the active
+ * critter, the kit sound it plays.
+ */
+function runeTip(index: number, note: string, kitLabel?: string | null): string {
+  const { symbol, name } = RUNES[index];
+  const action = kitLabel
+    ? `plays ${kitLabel}${note && `, base note ${note}`}`
+    : `paints ${note && `base note ${note}, `}note ${index + 1} of ${RUNES.length} of the scale`;
+  return `${symbol} (${name}): ${action}.`;
+}
+
 interface ToggleItem<T> {
   readonly value: T;
   readonly label: string;
@@ -528,7 +541,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     RUNES.map((s, i) => ({
       value: i,
       label: '',
-      tip: `Rune ${i + 1} (${s.name})`,
+      tip: runeTip(i, ''),
       tipIsName: true,
       swatch: s,
     })),
@@ -545,15 +558,11 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     const channel = activeCritter && getChannelSettings(activeCritter);
     for (const entry of colours.buttons) {
       const index = entry.value as ColorIndex;
-      const swatch = RUNES[index];
       const midi = colorToNote(scaleId, index);
       const note = midi === null ? '' : formatNote(midi);
       const kitLabel = channel && getKitColorLabel(channel.presetId, index);
-      const label = [`Rune ${index + 1} (${swatch.name})`, note && `Base note ${note}`, kitLabel]
-        .filter(Boolean)
-        .join(' · ');
       entry.button.textContent = note;
-      setTip(entry.button, label, true);
+      setTip(entry.button, runeTip(index, note, kitLabel), true);
     }
   };
 

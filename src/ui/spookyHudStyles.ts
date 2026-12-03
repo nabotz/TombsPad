@@ -531,10 +531,11 @@ const CSS = `
   gap: 6px 12px;
 }
 
+/* Rune keys: drawRune's dark carving on matte stone tinted with the slot colour, so it reads. */
 .tp-hud-overlay .tp-toolbar .tp-swatch {
   --tp-key-face: var(--tp-rune-cut) center / 80% no-repeat,
-    linear-gradient(145deg, #ffffff45, transparent 51%, #160c1f73),
-    color-mix(in srgb, var(--tp-rune) 68%, #49363d);
+    linear-gradient(145deg, #ffffff38, transparent 51%, #160c1f66),
+    color-mix(in srgb, var(--tp-rune) 58%, #877b70);
   --tp-key-depth: inset 0 1px 1px #ffe8cf66, inset 0 -3px #20122466, 0 2px 2px #110c16b3;
   display: grid;
   justify-items: center;
@@ -1041,15 +1042,25 @@ const CSS = `
     width: 44px;
     height: 44px;
     min-height: 44px;
+    gap: 0;
+    /*
+     * The approved preview's stone face, tinted with the slot colour under the carving. The dark
+     * foot keeps the note label readable on the lighter stone.
+     */
     background:
-      radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tp-rune) 62%, transparent), transparent 74%),
-      linear-gradient(160deg, #31282f, #1b161c);
+      linear-gradient(to top, #1b161cb3, transparent 38%),
+      radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--tp-rune) 46%, transparent), transparent 78%),
+      linear-gradient(160deg, #877b70, #685c59 43%, #3e363d);
     border: 1px solid color-mix(in srgb, var(--tp-rune) 50%, #1a141c);
     border-radius: 8px;
     box-shadow: inset 0 1px #ffffff1f, inset 0 0 14px color-mix(in srgb, var(--tp-rune) 36%, transparent), 0 0 12px color-mix(in srgb, var(--tp-rune) 34%, transparent), 0 2px 3px #0b0811b3;
+    text-shadow: 0 1px 2px #0d0a10;
   }
 
+  /* The carving fills the top 30 px; its box's empty margin spaces it from the 12 px note label. */
   .tp-toolbar .tp-swatch::before {
+    width: 30px;
+    height: 30px;
     border: 0;
     background: var(--tp-rune-cut) center / 100% no-repeat;
     box-shadow: none;

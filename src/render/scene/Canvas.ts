@@ -4,7 +4,7 @@
  *
  * Owns the Three.js scene, perspective camera (tilted 3D / top-down 2D, or a caller-held pose for
  * Freecam), WebGLRenderer, a width x height grid (16x16 by default) of raised 3D rune tiles with
- * beat bounce + hover ring, and the spooky stage.
+ * carved graveyard symbols, beat bounce, a per-tile carving glow + hover ring, and the spooky stage.
  * Handles paint/erase actions, undo stack, grid resizing, and grid state restoration.
  */
 
@@ -16,7 +16,7 @@ import { createInitialState } from '../../core/model/state';
 import type { Grid, Cell, ColorIndex } from '../../core/model/types';
 import { cellCenter, gridFramingScale } from './gridLayout';
 import { createSpookyStage, type SpookyStageHandle } from './spookyStage';
-import { drawRune, RUNES } from './runePalette';
+import { drawRune, drawRuneMask, RUNES } from './runePalette';
 
 /** Tools selectable on the canvas. */
 export type CanvasTool = 'paint' | 'erase' | 'critter';
@@ -51,6 +51,23 @@ export interface CameraPose {
 
 const STONE_TINTS = [0x4e4b55, 0x504d56, 0x54505a, 0x4b4853, 0x514d54];
 const RUNE_EMISSIVE = 0.28;
+
+/** Pale stone the carving's lower lip is tinted toward. */
+const RUNE_LIP_TINT = '#fff2d7';
+/** How far the carving's pale lower lip moves from the slot colour toward RUNE_LIP_TINT. */
+const RUNE_LIP_CREAM = 0.3;
+/** Warm white of the lit carving, the middle stop of the approved preview's lit cut. */
+const RUNE_GLOW_TINT = '#ffe5bf';
+/** How far the glow inside a carving moves from the slot colour toward RUNE_GLOW_TINT. */
+const RUNE_GLOW_WARMTH = 0.25;
+/** Glow opacity at the start of a pulse, and the softer peak used with reduced motion. */
+const RUNE_GLOW_PEAK = 1;
+const RUNE_GLOW_PEAK_REDUCED = 0.45;
+/** Anisotropic filtering cap for the carving textures, so they stay crisp on tilted tiles. */
+const RUNE_ANISOTROPY = 4;
+/** Heights above a tile's top face: the carving, and the glow just over it so it sorts after. */
+const RUNE_MARK_LIFT = 0.007;
+const RUNE_GLOW_LIFT = 0.011;
 
 /** Maximum entries retained in the undo stack */
 const UNDO_STACK_MAX = 10;
@@ -119,7 +136,15 @@ type StoneTile = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 /** Flat tile arrays. Index = row * gridWidth + col. The raycaster only sees the stone surfaces. */
 let meshGrid: StoneTile[] = [];
 let runeMarks: RuneMark[] = [];
+/**
+ * One glow per tile, a child of the tile over its carving, each with its own material so its
+ * opacity follows that tile's pulse. Hidden (no draw call) except while the tile pulses.
+ */
+let runeGlows: RuneMark[] = [];
+/** Shared per slot and kept across grid rebuilds: carving materials, glow masks, glow colours. */
 let runeMaterials: THREE.MeshBasicMaterial[] = [];
+let runeMasks: THREE.CanvasTexture[] = [];
+let runeGlowColors: THREE.Color[] = [];
 
 /** Dark slate plane under the tiles, sized to the grid. */
 let mortar: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
@@ -138,11 +163,49 @@ let renderOverride: (() => void) | null = null;
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-function createRuneMaterial(path: string, color: string): THREE.MeshBasicMaterial {
+/**
+ * The carving material for one slot, shared by every tile painted with it. drawRune paints the
+ * recess near black and the lower lip in pale stone; the material colour multiplies both, so the
+ * lip takes a pale tint of the slot colour while the recess stays dark.
+ */
+function createRuneMaterial(
+  path: string,
+  color: string,
+  anisotropy: number,
+): THREE.MeshBasicMaterial {
   const map = new THREE.CanvasTexture(drawRune(path));
   map.colorSpace = THREE.SRGBColorSpace;
-  const ink = new THREE.Color(color).lerp(new THREE.Color('#fff2d7'), 0.36);
-  return new THREE.MeshBasicMaterial({ color: ink, map, transparent: true, depthWrite: false });
+  map.anisotropy = anisotropy;
+  const lip = new THREE.Color(color).lerp(new THREE.Color(RUNE_LIP_TINT), RUNE_LIP_CREAM);
+  return new THREE.MeshBasicMaterial({ color: lip, map, transparent: true, depthWrite: false });
+}
+
+/**
+ * The glow mask for one slot: the symbol's shape, used as the glows' alphaMap. alphaMap reads the
+ * green channel, so the white-on-transparent canvas is premultiplied on upload; green then equals
+ * the shape's coverage, also along its anti-aliased edge and in every mip level. Left in
+ * NoColorSpace because it is data, not colour.
+ */
+function createRuneMask(path: string, anisotropy: number): THREE.CanvasTexture {
+  const mask = new THREE.CanvasTexture(drawRuneMask(path));
+  mask.premultiplyAlpha = true;
+  mask.anisotropy = anisotropy;
+  return mask;
+}
+
+/** A hidden glow for one tile, in slot 0 until updateMeshColor sets the tile's slot. */
+function createRuneGlow(geometry: THREE.PlaneGeometry): RuneMark {
+  const material = new THREE.MeshBasicMaterial({
+    color: runeGlowColors[0],
+    alphaMap: runeMasks[0],
+    transparent: true,
+    depthWrite: false,
+    opacity: 0,
+  });
+  const glow = new THREE.Mesh(geometry, material);
+  glow.position.y = TILE_HEIGHT / 2 + RUNE_GLOW_LIFT;
+  glow.visible = false;
+  return glow;
 }
 
 function isGridSide(value: number): boolean {
@@ -164,6 +227,7 @@ function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null
   if (!mesh) return;
   const material = mesh.material;
   const mark = runeMarks[index];
+  const glow = runeGlows[index];
   material.color.set(STONE_TINTS[(col * 3 + row * 7) % STONE_TINTS.length]);
   mark.visible = colorIndex !== null;
   if (colorIndex !== null) {
@@ -172,8 +236,12 @@ function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null
     material.color.lerp(material.emissive, 0.18);
     material.emissiveIntensity = RUNE_EMISSIVE;
     mark.material = runeMaterials[colorIndex];
+    // Swapping one alphaMap for another needs no shader recompile.
+    glow.material.alphaMap = runeMasks[colorIndex];
+    glow.material.color.copy(runeGlowColors[colorIndex]);
   } else {
     material.emissive.set(0x000000);
+    glow.visible = false;
   }
 }
 
@@ -212,17 +280,20 @@ function applyCameraPose(mode: CameraViewMode): void {
 }
 
 /**
- * Removes the tiles and the mortar plane and disposes what they own: each tile's material and the
- * mortar's geometry and material. The shared tile and rune-mark geometries and the rune materials
- * are kept for the next build. Rune marks are children of the tiles, so they go with them.
+ * Removes the tiles and the mortar plane and disposes what they own: each tile's material, each
+ * tile's glow material, and the mortar's geometry and material. The shared tile and rune-mark
+ * geometries, the rune materials and the glow masks are kept for the next build. Rune marks and
+ * glows are children of the tiles, so they go with them.
  */
 function disposeTiles(): void {
   for (const mesh of meshGrid) {
     mesh.removeFromParent();
     mesh.material.dispose();
   }
+  for (const glow of runeGlows) glow.material.dispose();
   meshGrid = [];
   runeMarks = [];
+  runeGlows = [];
   if (mortar) {
     mortar.removeFromParent();
     mortar.geometry.dispose();
@@ -262,7 +333,12 @@ export function initCanvas(container: HTMLElement) {
   const tileGeometry = new RoundedBoxGeometry(0.93, TILE_HEIGHT, 0.93, 1, 0.045);
   const markGeometry = new THREE.PlaneGeometry(0.77, 0.77);
   markGeometry.rotateX(-Math.PI / 2);
-  runeMaterials = RUNES.map(({ path, color }) => createRuneMaterial(path, color));
+  const anisotropy = Math.min(RUNE_ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
+  runeMaterials = RUNES.map(({ path, color }) => createRuneMaterial(path, color, anisotropy));
+  runeMasks = RUNES.map(({ path }) => createRuneMask(path, anisotropy));
+  runeGlowColors = RUNES.map(({ color }) =>
+    new THREE.Color(color).lerp(new THREE.Color(RUNE_GLOW_TINT), RUNE_GLOW_WARMTH),
+  );
 
   /**
    * Builds the stage, mortar plane and tiles for a `width` x `height` grid, replacing any built
@@ -302,9 +378,12 @@ export function initCanvas(container: HTMLElement) {
         sceneRoot.add(mesh);
         meshGrid[row * width + col] = mesh;
         const mark = new THREE.Mesh(markGeometry, runeMaterials[0]);
-        mark.position.y = TILE_HEIGHT / 2 + 0.007;
+        mark.position.y = TILE_HEIGHT / 2 + RUNE_MARK_LIFT;
         mesh.add(mark);
         runeMarks[row * width + col] = mark;
+        const glow = createRuneGlow(markGeometry);
+        mesh.add(glow);
+        runeGlows[row * width + col] = glow;
         updateMeshColor(col, row, null);
       }
     }
@@ -658,19 +737,24 @@ export function initCanvas(container: HTMLElement) {
       return paintingEnabled;
     },
 
-    /** Starts a bounce and glow flash on the tile at (col, row). Ignores cells outside the grid. */
+    /**
+     * Starts a bounce and glow flash on the tile at (col, row), and lights the inside of its
+     * carving in the slot colour (painted tiles only); tickEffects fades both over the pulse.
+     * Ignores cells outside the grid.
+     */
     triggerCellPulse(col: number, row: number): void {
       if (col < 0 || col >= gridWidth || row < 0 || row >= gridHeight) return;
       pulseRemaining[row * gridWidth + col] = PULSE_DURATION;
     },
 
     /**
-     * Advances the tile bounces and the stage's lantern flicker and motes. Call once per frame
-     * with the elapsed and frame-delta times in seconds. With reducedMotion the tiles stay still
-     * and the flash is softer.
+     * Advances the tile bounces, the carving glows, and the stage's lantern flicker and motes.
+     * Call once per frame with the elapsed and frame-delta times in seconds. With reducedMotion
+     * the tiles stay still and the flash and the carving glow are softer.
      */
     tickEffects(elapsedSec: number, dt: number, reducedMotion: boolean): void {
       stageHandle?.update(elapsedSec);
+      const glowPeak = reducedMotion ? RUNE_GLOW_PEAK_REDUCED : RUNE_GLOW_PEAK;
       for (let i = 0; i < meshGrid.length; i += 1) {
         const rem = pulseRemaining[i];
         const mesh = meshGrid[i];
@@ -682,6 +766,11 @@ export function initCanvas(container: HTMLElement) {
         const lift = reducedMotion ? 0 : Math.sin(t * Math.PI) * 0.14;
         mesh.position.y = TILE_BASE_Y + lift;
         mesh.material.emissiveIntensity = RUNE_EMISSIVE + (reducedMotion ? 0.25 : 0.57) * t;
+        // The approved preview's ease: bright at the hit, falling off quadratically. The glow is
+        // drawn only while the tile pulses and has a carving; at the end it is hidden again.
+        const glow = runeGlows[i];
+        glow.material.opacity = glowPeak * t * t;
+        glow.visible = nextRem > 0 && runeMarks[i].visible;
       }
     },
 
