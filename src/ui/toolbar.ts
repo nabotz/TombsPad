@@ -523,7 +523,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     RUNES.map((s, i) => ({
       value: i,
       label: '',
-      tip: `Rune ${i + 1} (${s.name})`,
+      tip: `${s.symbol} (${s.name}): paint with note ${i + 1} of ${RUNES.length} of the scale.`,
       tipIsName: true,
       swatch: s,
     })),
@@ -541,8 +541,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       const kitLabel = getKitColorLabel(ch.presetId, entry.value as ColorIndex);
       const note = entry.value + 1;
       const label = kitLabel
-        ? `Rune ${note} (${swatch.name}): plays ${kitLabel}.`
-        : `Rune ${note} (${swatch.name}): paint with note ${note} of ${RUNES.length} of the scale.`;
+        ? `${swatch.symbol} (${swatch.name}): plays ${kitLabel}.`
+        : `${swatch.symbol} (${swatch.name}): paint with note ${note} of ${RUNES.length} of the scale.`;
       entry.button.title = label;
       entry.button.setAttribute('aria-label', label);
     }
