@@ -11,6 +11,10 @@
     "5.11 Property test for shrink then grow (required)": {
       "status": "passed",
       "lastRunTimestamp": 1796288467011
+    },
+    "5.18 **[GATED: start after task 5.16]** Property test for share round-trip at custom sizes (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796308702749
     }
   },
   "executionHistory": {

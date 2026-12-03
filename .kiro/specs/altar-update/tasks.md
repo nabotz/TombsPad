@@ -174,16 +174,17 @@ Every task keeps `npm run lint`, `npm test` and `npm run build` green. Tasks mar
     - Create `tests/render/creatures/CreatureRenderer.gridSize.test.ts`: after `setGridSize`, each mesh sits at the centred world position for its cell on the new grid
     - _Requirements: 7.9, 9.4_
 
-  - [~] 5.16 **[GATED: start after task 6.1]** Accept 8–32 share links in `initialState.ts`
+  - [x] 5.16 **[GATED: start after task 6.1]** Accept 8–32 share links in `initialState.ts`
     - Edit `src/ui/initialState.ts`: replace the fixed 16×16 gate with the `GRID_SIZE_MIN`–`GRID_SIZE_MAX` check from `design.md` §6, with the reason `grid is {w}x{h}, outside the supported 8-32 range`
     - In the same task, update `tests/ui/initialState.test.ts`: the 8×8 case now expects source `link` and the decoded state, so `npm test` stays green
     - _Requirements: 9.2, 9.3_
 
-  - [ ]* 5.17 Unit tests for out-of-range links
+  - [x]* 5.17 Unit tests for out-of-range links
     - Add to `tests/ui/initialState.test.ts`: 32×32 loads as `link`; 7×7 and 33×33 return source `new`, a 16×16 state and the new range reason
     - _Requirements: 9.2, 9.3_
 
-  - [~] 5.18 **[GATED: start after task 5.16]** Property test for share round-trip at custom sizes (required)
+  - [x] 5.18 **[GATED: start after task 5.16]** Property test for share round-trip at custom sizes (required)
+    - Done in `tests/ui/initialState.test.ts` instead, because `tests/ui/initialState.prop.test.ts` is not in the ownership handoff to `sendori`
     - Create `tests/ui/initialState.prop.test.ts` using `stateArb` at widths and heights in 8–32
     - **Property 9: Share round-trips custom grids** — **Validates: Requirements 9.1, 9.2**
     - Assert `decodeState(encodeState(state))` equals the state and `resolveInitialState('#' + encodeState(state))` returns it with source `link`; run 100+ iterations; tag `Feature: altar-update, Property 9: Share round-trips custom grids`
@@ -194,30 +195,30 @@ Every task keeps `npm run lint`, `npm test` and `npm run build` green. Tasks mar
     - **Property 10: Out-of-range links start a new altar** — **Validates: Requirements 9.3**
     - _Requirements: 9.3_
 
-- [ ] 6. **[BLOCKED: PR #32 handoff]** Canvas seam wiring in `startApp`
+- [x] 6. **[BLOCKED: PR #32 handoff]** Canvas seam wiring in `startApp`
   - Start only after PR #32 is merged into `feature/altar-update` and `initCanvas` exposes `setGridSize`, `setCameraPose` and `setPaintingEnabled` as in the design's seam request. Until then `Canvas.ts` stays unchanged (Requirement 10.3). These tasks edit `src/ui/startApp.ts` only and never `Canvas.ts`.
 
-  - [~] 6.1 **[BLOCKED: PR #32 handoff]** Draw the Altar at the loaded grid size
+  - [x] 6.1 **[BLOCKED: PR #32 handoff]** Draw the Altar at the loaded grid size
     - Edit `src/ui/startApp.ts`: before the first `canvas.restoreState`, call `canvas.setGridSize(state.grid.width, state.grid.height)` and `creatures.setGridSize(...)`
     - Add `let stash: Stash = EMPTY_STASH` next to `state`; in `loadState` (Demo, examples) and the Start blank path, call both `setGridSize` methods when the size differs and reset `stash` to `EMPTY_STASH`
     - _Requirements: 9.4, 7.6, 7.7, 10.3_
 
-  - [~] 6.2 **[BLOCKED: PR #32 handoff]** Add the grid-size apply path
+  - [x] 6.2 **[BLOCKED: PR #32 handoff]** Add the grid-size apply path
     - Edit `src/ui/startApp.ts`: add `applyGridSize(w, h)` that calls `resizeGrid(state, stash, w, h)`, stores the new `state` and `stash`, calls `canvas.setGridSize` (which clears Canvas's undo stack), `canvas.restoreState`, `creatures.setGridSize`, `setGameState` and `creatures.update`
     - Close the Inspector with `popover.focusCritter(null)` when its critter moved to the Stash; do not push the resize onto the Undo_History
     - _Requirements: 7.3, 7.4, 7.8, 7.9, 8.1, 8.2, 8.3_
 
-  - [~] 6.3 **[BLOCKED: PR #32 handoff]** Enter and leave Freecam
+  - [x] 6.3 **[BLOCKED: PR #32 handoff]** Enter and leave Freecam
     - Edit `src/ui/startApp.ts`: add `enterFreecam()` (pose from `poseFromCamera` of the current camera, `canvas.setPaintingEnabled(false)`) and `leaveFreecam()` (`canvas.setCameraPose(null)` to restore the Front_View, `canvas.setPaintingEnabled(true)`, pose reset to `frontViewPose(gridSize)`)
     - Neither helper touches `state`, the critters or the Undo_History
     - _Requirements: 6.2, 6.3, 6.4_
 
-  - [~] 6.4 **[BLOCKED: PR #32 handoff]** Freecam input and per-frame pose
+  - [x] 6.4 **[BLOCKED: PR #32 handoff]** Freecam input and per-frame pose
     - Edit `src/ui/startApp.ts`: track held W/A/S/D/Q/E/Z/C keys (ignored while focus is in an input, select or textarea; cleared on `blur`) and middle-drag deltas on `renderer.domElement` (suppress middle-click autoscroll)
     - In the render loop, while Freecam is active, call `step(pose, input, dt)` and `canvas.setCameraPose({ position, quaternion: poseToCameraQuaternion(pose) })`
     - _Requirements: 5.5, 5.6, 6.4_
 
-  - [~] 6.5 **[BLOCKED: PR #32 handoff]** Confirm the step render path passes `next`
+  - [x] 6.5 **[BLOCKED: PR #32 handoff]** Confirm the step render path passes `next`
     - If PR #32 adds a Canvas step-render callback, pass the next state to `creatures.update(state, next)` from the `startApp` side of that callback; if it does not, task 1.4 already covers this, so record that in the handoff summary
     - _Requirements: 4.4_
 

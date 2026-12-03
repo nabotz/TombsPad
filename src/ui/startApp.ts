@@ -14,6 +14,7 @@ import {
   startAudio,
 } from '../audio/AudioEngine';
 import { getBeatPhase, isPlaying, setGameState, setPlaying, setStepFn } from '../audio/scheduler';
+import { gridFramingScale } from '../render/scene/gridLayout';
 import { step } from '../core/model/index.js';
 import type { CritterId, Direction, State } from '../core/model/index.js';
 import { removeCritterById } from '../core/critters/placement.js';
@@ -24,6 +25,16 @@ import { createCritterPopover } from './critterPopover.js';
 import { bindCritterTool } from './critterTool.js';
 import { createDemoState } from './demoPattern.js';
 import { getExamplePaintings } from './examplePaintings.js';
+import {
+  GRAVEYARD_BOUNDS,
+  frontViewPose,
+  poseFromCamera,
+  poseToCameraQuaternion,
+  step as stepFreecam,
+} from './freecam.js';
+import type { Bounds3, FreecamInput, FreecamPose, Quat, Vec3 } from './freecam.js';
+import { EMPTY_STASH, clampGridSize, resizeGrid } from './gridResize.js';
+import type { Stash } from './gridResize.js';
 import { resolveInitialState } from './initialState.js';
 import { isScaleId, normalizeTempo } from './playbackSettings.js';
 import { buildShareUrl } from './shareUrl.js';
@@ -46,13 +57,86 @@ const NON_ACTIVATING_KEYS: ReadonlySet<string> = new Set([
   'PrintScreen',
 ]);
 
+/** Freecam look speed for a middle-drag, in radians per CSS pixel. */
+const FREECAM_LOOK_RAD_PER_PX = 0.005;
+/** `MouseEvent.button` of the middle button, and its bit in `MouseEvent.buttons`. */
+const MIDDLE_BUTTON = 1;
+const MIDDLE_BUTTON_BIT = 4;
+
+/** The held-key flags of a FreecamInput. */
+type FreecamKeyFlag = Exclude<keyof FreecamInput, 'yawDelta' | 'pitchDelta'>;
+
+/** Freecam keys by `KeyboardEvent.code` (physical position, so WASD works on any layout). */
+const FREECAM_KEYS: ReadonlyMap<string, FreecamKeyFlag> = new Map<string, FreecamKeyFlag>([
+  ['KeyW', 'forward'],
+  ['KeyS', 'back'],
+  ['KeyA', 'strafeLeft'],
+  ['KeyD', 'strafeRight'],
+  ['KeyQ', 'up'],
+  ['KeyE', 'down'],
+  ['KeyZ', 'rollLeft'],
+  ['KeyC', 'rollRight'],
+]);
+
+/**
+ * Altar controls for the HUD. The toolbar's Freecam button and grid inputs (task 7) call these.
+ * None of them push onto Canvas's Undo stack.
+ */
+export interface AltarControls {
+  /**
+   * Resizes the Altar to `width` x `height` cells (each clamped to 8-32) through the Stash.
+   * Clears Canvas's undo stack. Does nothing when the clamped size equals the current one.
+   */
+  applyGridSize(width: number, height: number): void;
+  /** Starts Freecam from the current camera (switching a 2D view to 3D first). No-op if active. */
+  enterFreecam(): void;
+  /** Ends Freecam and returns the camera to Canvas's front view. No-op if not active. */
+  leaveFreecam(): void;
+  isFreecamActive(): boolean;
+}
+
 function hasAnyContent(s: State): boolean {
   if (s.critters.length > 0) return true;
   return s.grid.cells.some((c) => c.colorIndex !== null);
 }
 
-/** Start TombsPad inside `container` (#app). */
-export function startApp(container: HTMLElement): void {
+/** True when keys typed at `target` belong to a form field, not to the scene. */
+function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLSelectElement ||
+    target instanceof HTMLTextAreaElement
+  );
+}
+
+/** [min(lo, v), max(hi, v)], ignoring a non-finite `v`. */
+function widen(lo: number, hi: number, v: number): [number, number] {
+  return Number.isFinite(v) ? [Math.min(lo, v), Math.max(hi, v)] : [lo, hi];
+}
+
+/**
+ * Freecam bounds for a `width` x `height` Altar that also contain `include` (the camera position
+ * when Freecam starts). Pure.
+ *
+ * GRAVEYARD_BOUNDS is sized for 16x16, but Canvas frames other sizes from a distance scaled by
+ * gridFramingScale (camera y about 31 at 16 cells, about 63 at 32), and the stage footprint grows
+ * with the grid. So x, z and the top of the box are scaled by gridFramingScale(width, height).
+ * The floor stays at GRAVEYARD_BOUNDS.min.y: the stage keeps its 16x16 heights at every size.
+ * Each axis is then widened to contain `include`, so the first `step` never pulls the camera.
+ */
+function freecamBoundsFor(width: number, height: number, include: Vec3): Bounds3 {
+  const scale = gridFramingScale(width, height);
+  const { min, max } = GRAVEYARD_BOUNDS;
+  const [minX, maxX] = widen(min.x * scale, max.x * scale, include.x);
+  const [minY, maxY] = widen(min.y, max.y * scale, include.y);
+  const [minZ, maxZ] = widen(min.z * scale, max.z * scale, include.z);
+  return { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } };
+}
+
+/** Start TombsPad inside `container` (#app). Returns the Altar controls for the HUD. */
+export function startApp(container: HTMLElement): AltarControls {
   const toolbar = mountToolbar(container);
   const canvas = initCanvas(container);
   const { scene, camera, renderer } = canvas.getSceneHandles();
@@ -73,12 +157,42 @@ export function startApp(container: HTMLElement): void {
 
   const initial = resolveInitialState(window.location.hash);
   let state: State = initial.state;
+  /** Cells and critters pushed out by a grid shrink. In memory only, for this tab (Req. 7.6). */
+  let stash: Stash = EMPTY_STASH;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Freecam. Only the camera moves: state, critters and Canvas's undo stack are never touched.
+  let freecamActive = false;
+  let freecamPose: FreecamPose = frontViewPose(state.grid);
+  let freecamBounds: Bounds3 = GRAVEYARD_BOUNDS;
+  const heldFreecamKeys = new Set<FreecamKeyFlag>();
+  /** Look deltas from middle-drags since the last frame, radians. */
+  let lookYawDelta = 0;
+  let lookPitchDelta = 0;
+  /** Pointer of the middle-drag in progress, and its last client position. */
+  let lookPointerId: number | null = null;
+  let lookLastX = 0;
+  let lookLastY = 0;
 
   const creatures = new CreatureRenderer(scene, {
     width: state.grid.width,
     height: state.grid.height,
   });
+
+  /**
+   * Sizes the Altar and the critter layer to `width` x `height`. Canvas rebuilds only when its
+   * drawn size differs, and a rebuild empties Canvas's grid and undo stack, so call
+   * canvas.restoreState right after when this returns true. While Freecam is active its bounds
+   * follow the new size. At an unchanged size (always the case at 16x16) nothing is rebuilt.
+   */
+  const sizeAltar = (width: number, height: number): boolean => {
+    const drawn = canvas.getGridSize();
+    const resized = drawn.width !== width || drawn.height !== height;
+    if (resized) canvas.setGridSize(width, height);
+    creatures.setGridSize({ width, height }); // no-op at the same size
+    if (freecamActive) freecamBounds = freecamBoundsFor(width, height, camera.position);
+    return resized;
+  };
 
   const bufferSize = new THREE.Vector2();
   const applyParticleScale = (): void => {
@@ -193,23 +307,181 @@ export function startApp(container: HTMLElement): void {
     return result;
   });
 
+  // A share link can hold any 8-32 grid: draw the Altar at its size before showing its cells.
+  sizeAltar(state.grid.width, state.grid.height);
   canvas.restoreState({ grid: state.grid });
   setGameState(state);
   creatures.update(state);
 
   const dismissHint = (): void => toolbar.setHint(null);
 
-  // Applies a whole new State (Demo, an example). restoreState clears Canvas's undo stack.
+  // Applies a whole new State (Demo, an example) at its own grid size and clears the Stash
+  // (Requirement 7.7). restoreState clears Canvas's undo stack.
   // CreatureRenderer keeps an existing mesh when a critter id comes back, and preset ids start at
   // 0 like any altar's, so drop every mesh first and let update() build each critter at its cell.
   const loadState = (next: State): void => {
     state = next;
+    stash = EMPTY_STASH;
+    sizeAltar(state.grid.width, state.grid.height);
     canvas.restoreState({ grid: state.grid });
     setGameState(state);
     creatures.update({ ...state, critters: [] });
     creatures.update(state);
     popover.focusCritter(null);
   };
+
+  // Resizes the Altar through the Stash (Requirements 7.3-7.9, 8). `state` is set before
+  // restoreState, whose onGridChange merges the grid into `state`. setGridSize clears Canvas's
+  // undo stack and nothing is pushed onto it, so Undo never crosses a resize (Requirement 8).
+  const applyGridSize = (width: number, height: number): void => {
+    if (clampGridSize(width) === state.grid.width && clampGridSize(height) === state.grid.height) {
+      return; // same size: keep the undo stack
+    }
+    const resized = resizeGrid(state, stash, width, height);
+    state = resized.state;
+    stash = resized.stash;
+    sizeAltar(state.grid.width, state.grid.height);
+    canvas.restoreState({ grid: state.grid });
+    setGameState(state);
+    creatures.update(state);
+    // Close the Inspector when its critter went into the Stash (Requirement 7.8).
+    const focusedId = popover.getFocusedId();
+    if (focusedId !== null && !state.critters.some((c) => c.id === focusedId)) {
+      popover.focusCritter(null);
+    }
+    updateEmptyHint();
+  };
+
+  /** Plain copy of the scene camera's position and orientation. */
+  const cameraSnapshot = (): { position: Vec3; quaternion: Quat } => ({
+    position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+    quaternion: {
+      x: camera.quaternion.x,
+      y: camera.quaternion.y,
+      z: camera.quaternion.z,
+      w: camera.quaternion.w,
+    },
+  });
+
+  const applyFreecamPose = (): void => {
+    canvas.setCameraPose({
+      position: freecamPose.position,
+      quaternion: poseToCameraQuaternion(freecamPose),
+    });
+  };
+
+  /** Drops held keys, pending look deltas and any middle-drag in progress. */
+  const clearFreecamInput = (): void => {
+    heldFreecamKeys.clear();
+    lookYawDelta = 0;
+    lookPitchDelta = 0;
+    if (lookPointerId !== null && renderer.domElement.hasPointerCapture(lookPointerId)) {
+      renderer.domElement.releasePointerCapture(lookPointerId);
+    }
+    lookPointerId = null;
+  };
+
+  // Starts from the current camera so the view does not jump. The flat 2D view looks straight
+  // down with a narrow lens, so switch to the 3D view first and keep the View toggle in sync.
+  const enterFreecam = (): void => {
+    if (freecamActive) return;
+    if (canvas.getCameraMode() === '2d') {
+      canvas.setCameraMode('3d');
+      toolbar.syncDawControls();
+    }
+    const snapshot = cameraSnapshot();
+    freecamPose = poseFromCamera(snapshot);
+    freecamBounds = freecamBoundsFor(state.grid.width, state.grid.height, snapshot.position);
+    clearFreecamInput();
+    freecamActive = true;
+    canvas.setPaintingEnabled(false); // Freecam drags never paint (Requirement 6.4)
+    applyFreecamPose();
+  };
+
+  // Canvas puts the camera back at its front view for the current mode (Requirement 6.3).
+  const leaveFreecam = (): void => {
+    if (!freecamActive) return;
+    freecamActive = false;
+    clearFreecamInput();
+    canvas.setCameraPose(null);
+    canvas.setPaintingEnabled(true);
+    freecamPose = frontViewPose(state.grid);
+  };
+
+  /** This frame's Freecam input; the look deltas are consumed. */
+  const takeFreecamInput = (): FreecamInput => {
+    const input: FreecamInput = {
+      forward: heldFreecamKeys.has('forward'),
+      back: heldFreecamKeys.has('back'),
+      strafeLeft: heldFreecamKeys.has('strafeLeft'),
+      strafeRight: heldFreecamKeys.has('strafeRight'),
+      up: heldFreecamKeys.has('up'),
+      down: heldFreecamKeys.has('down'),
+      rollLeft: heldFreecamKeys.has('rollLeft'),
+      rollRight: heldFreecamKeys.has('rollRight'),
+      yawDelta: lookYawDelta,
+      pitchDelta: lookPitchDelta,
+    };
+    lookYawDelta = 0;
+    lookPitchDelta = 0;
+    return input;
+  };
+
+  // Held keys count only while Freecam is active, and not while typing in a form field. Keys
+  // with Ctrl, Meta or Alt are shortcuts, not moves. Nothing is prevented, so with Freecam off
+  // every key behaves as before. keyup always releases, even inside a field.
+  window.addEventListener('keydown', (event) => {
+    if (!freecamActive) return;
+    const flag = FREECAM_KEYS.get(event.code);
+    if (flag === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTextEntryTarget(event.target)) return;
+    heldFreecamKeys.add(flag);
+  });
+  window.addEventListener('keyup', (event) => {
+    const flag = FREECAM_KEYS.get(event.code);
+    if (flag !== undefined) heldFreecamKeys.delete(flag);
+  });
+  // A key released while the tab is in the background never sends keyup.
+  window.addEventListener('blur', clearFreecamInput);
+
+  // Middle-drag looks around while Freecam is active. Dragging right turns right (yaw is positive
+  // to the left) and dragging up looks up (pitch is positive up). Canvas ignores the press
+  // because painting is off. preventDefault stops the browser's middle-click autoscroll.
+  const canvasElement = renderer.domElement;
+  canvasElement.addEventListener('pointerdown', (event) => {
+    if (!freecamActive || event.button !== MIDDLE_BUTTON) return;
+    event.preventDefault();
+    lookPointerId = event.pointerId;
+    lookLastX = event.clientX;
+    lookLastY = event.clientY;
+    try {
+      canvasElement.setPointerCapture(event.pointerId);
+    } catch {
+      // Throws for an inactive pointer id; the drag still works inside the canvas.
+    }
+  });
+  canvasElement.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== lookPointerId) return;
+    if ((event.buttons & MIDDLE_BUTTON_BIT) === 0) {
+      lookPointerId = null; // middle released while another button stayed down
+      return;
+    }
+    lookYawDelta -= (event.clientX - lookLastX) * FREECAM_LOOK_RAD_PER_PX;
+    lookPitchDelta -= (event.clientY - lookLastY) * FREECAM_LOOK_RAD_PER_PX;
+    lookLastX = event.clientX;
+    lookLastY = event.clientY;
+  });
+  const endLook = (event: PointerEvent): void => {
+    if (event.pointerId === lookPointerId) lookPointerId = null;
+  };
+  canvasElement.addEventListener('pointerup', endLook);
+  canvasElement.addEventListener('pointercancel', endLook);
+  canvasElement.addEventListener('lostpointercapture', endLook);
+  const suppressMiddleClick = (event: MouseEvent): void => {
+    if (freecamActive && event.button === MIDDLE_BUTTON) event.preventDefault();
+  };
+  canvasElement.addEventListener('mousedown', suppressMiddleClick);
+  canvasElement.addEventListener('auxclick', suppressMiddleClick);
 
   /** Writes the current altar into the hash (replaceState fires no hashchange). Null on failure. */
   const writeShareHash = (): string | null => {
@@ -360,6 +632,11 @@ export function startApp(container: HTMLElement): void {
     };
     const beginBlank = (): void => {
       closeStart();
+      // Start blank keeps the new, empty altar but clears the Stash (Requirement 7.7).
+      stash = EMPTY_STASH;
+      if (sizeAltar(state.grid.width, state.grid.height)) {
+        canvas.restoreState({ grid: state.grid });
+      }
       void unlockAndPreload();
       dismissHint();
       updateEmptyHint();
@@ -450,6 +727,12 @@ export function startApp(container: HTMLElement): void {
     creatures.updateParticles(dt);
     canvas.tickEffects(reducedMotion.matches ? 0 : elapsedSec, dt, reducedMotion.matches);
 
+    // Freecam moves the camera before anything projects through it this frame (Requirement 5.6).
+    if (freecamActive) {
+      freecamPose = stepFreecam(freecamPose, takeFreecamInput(), dt, freecamBounds);
+      applyFreecamPose();
+    }
+
     const topSafe = toast && !toast.hidden ? toast.offsetTop + toast.offsetHeight + 8 : 8;
     popover.updatePosition(camera, container.clientWidth, container.clientHeight, topSafe, 8);
 
@@ -457,4 +740,11 @@ export function startApp(container: HTMLElement): void {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+
+  return {
+    applyGridSize,
+    enterFreecam,
+    leaveFreecam,
+    isFreecamActive: () => freecamActive,
+  };
 }

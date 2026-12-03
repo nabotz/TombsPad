@@ -4,9 +4,7 @@
 import { createInitialState } from '../core/model/index.js';
 import type { State } from '../core/model/index.js';
 import { decodeState } from '../core/share/index.js';
-
-/** Canvas.ts draws a fixed 16x16 grid, so a share link with any other size cannot be shown. */
-const CANVAS_GRID_SIZE = 16;
+import { GRID_SIZE_MAX, GRID_SIZE_MIN } from './gridResize.js';
 
 export interface InitialState {
   readonly state: State;
@@ -16,10 +14,17 @@ export interface InitialState {
   readonly reason?: string;
 }
 
+/** True when `side` is a Grid_Size the Altar can draw (GRID_SIZE_MIN..GRID_SIZE_MAX). */
+function isSupportedSide(side: number): boolean {
+  return side >= GRID_SIZE_MIN && side <= GRID_SIZE_MAX;
+}
+
 /**
  * Decode `hash` (with or without the leading '#') into the starting State.
- * Falls back to `createInitialState()` with a reason when decoding fails (including an empty
- * hash, reason 'empty') or when the decoded grid is not 16x16.
+ * A decoded grid whose width and height are both in GRID_SIZE_MIN..GRID_SIZE_MAX (8-32) is used
+ * as is, with source 'link' (Requirement 9.2). Falls back to `createInitialState()` (16x16) with
+ * a reason when decoding fails (including an empty hash, reason 'empty') or when either side is
+ * outside that range; the reason names the size and the range (Requirement 9.3).
  */
 export function resolveInitialState(hash: string): InitialState {
   const decoded = decodeState(hash);
@@ -27,11 +32,11 @@ export function resolveInitialState(hash: string): InitialState {
     return { state: createInitialState(), source: 'new', reason: decoded.reason };
   }
   const { width, height } = decoded.state.grid;
-  if (width !== CANVAS_GRID_SIZE || height !== CANVAS_GRID_SIZE) {
+  if (!isSupportedSide(width) || !isSupportedSide(height)) {
     return {
       state: createInitialState(),
       source: 'new',
-      reason: `grid is ${width}x${height}, expected ${CANVAS_GRID_SIZE}x${CANVAS_GRID_SIZE}`,
+      reason: `grid is ${width}x${height}, outside the supported ${GRID_SIZE_MIN}-${GRID_SIZE_MAX} range`,
     };
   }
   return { state: decoded.state, source: 'link' };
