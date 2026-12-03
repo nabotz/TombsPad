@@ -34,11 +34,11 @@ TONES = {
         "pulsing-bass": Tone("Bass berdenyut", "additive", (1, .22, .56, .15, .23, .08), .013, .51, .68, tremolo=.56),
     },
     "lead": {
-        "breathy-flute": Tone("Flute berembus", "additive", (1, .19, .11, .031), .036, .42, .67, .13, 14),
+        "breathy-flute": Tone("Flute berembus", "additive", (1, .19, .11, .031), .036, .42, .67, 0.0, 14),
         "reed-organ": Tone("Organ buluh", "formant", (1, .54, .34, .28, .22, .15, .11), .024, .43, .77, .06, 0, .07),
         "celesta": Tone("Celesta", "mallet", (1, .30, .16, .08), .004, .54, .08, color=.41),
         "whistle": Tone("Siulan", "additive", (1, .07, .017), .062, .47, .73, .045, 25, bend=-28),
-        "whisper-choir": Tone("Koor bisik", "formant", (1, .42, .31, .27, .22, .20), .092, .46, .75, .23, 11, .15, 1.23),
+        "whisper-choir": Tone("Koor bisik", "formant", (1, .42, .31, .27, .22, .20), .092, .46, .75, 0.0, 11, .15, 1.23),
         "thin-violin": Tone("Biola tipis", "ensemble", (1, .39, .39, .28, .24, .19, .16, .12), .068, .47, .72, .052, 23, .10, 1.6),
         "soft-synth": Tone("Synth lembut", "fm", (1, .22, .09), .031, .60, .62, color=.65),
         "glass-bell": Tone("Lonceng kaca", "mallet", (1, .30, .21, .18, .08), .004, .65, .05, color=1.0),
@@ -56,7 +56,7 @@ TONES = {
     "harmony": {
         "organ": Tone("Organ", "additive", (1, .38, .31, .16, .11, .09), .031, .68, .91, tremolo=.09),
         "choir-pad": Tone("Pad koor", "formant", (1, .61, .33, .26, .22, .17, .12, .11), .145, .90, .84, .087, 9, .08, 1.08),
-        "tremolo-strings": Tone("String tremolo", "ensemble", (1, .44, .34, .29, .22, .14, .11), .105, .72, .84, .061, 10, .47, 1.62),
+        "tremolo-strings": Tone("String tremolo", "ensemble", (1, .44, .34, .29, .22, .14, .11), .105, .72, .84, 0.0, 10, .47, 1.62),
         "harmonium": Tone("Harmonium", "formant", (1, .36, .47, .19, .24, .13, .08), .062, .74, .87, .069, 4, .18, .65),
         "granular-pad": Tone("Pad granular", "grains", (1, .31, .19, .085), .120, .88, .83, .12, 12),
         "glass-pad": Tone("Pad kaca", "ensemble", (1, .12, .28, .08, .16, .05), .133, .95, .79, 0., 6, .12, .94),

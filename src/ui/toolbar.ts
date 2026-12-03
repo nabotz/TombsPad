@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_GRID_SIZE,
+  DEFAULT_SCALE_ID,
   SCALE_IDS,
   TEMPO_MAX,
   TEMPO_MIN,
@@ -10,7 +11,7 @@ import {
   type Direction,
   type ScaleId,
 } from '../core/model/index.js';
-import { SCALES } from '../core/scale.js';
+import { colorToNote, SCALES } from '../core/scale.js';
 import {
   getChannelSettings,
   getKitColorLabel,
@@ -107,6 +108,25 @@ const FREECAM_TIP =
 const GRID_TIP_TAIL = `${GRID_SIZE_MIN} to ${GRID_SIZE_MAX}. Type a number, then press Enter. Shrinking sets aside the runes and critters that no longer fit, and growing brings them back. Resizing clears Undo.`;
 const GRID_WIDTH_TIP = `Grid width: columns on the altar, ${GRID_TIP_TAIL}`;
 const GRID_HEIGHT_TIP = `Grid height: rows on the altar, ${GRID_TIP_TAIL}`;
+const PITCH_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+function formatNote(midi: number): string {
+  const octave = Math.floor(midi / PITCH_NAMES.length) - 1;
+  return `${PITCH_NAMES[midi % PITCH_NAMES.length]}${octave}`;
+}
+
+/**
+ * A rune key's tooltip and aria-label: the symbol and slot colour, then the base note the active
+ * scale gives the slot (`note`, empty until a scale is known) and, with a drum kit on the active
+ * critter, the kit sound it plays.
+ */
+function runeTip(index: number, note: string, kitLabel?: string | null): string {
+  const { symbol, name } = RUNES[index];
+  const action = kitLabel
+    ? `plays ${kitLabel}${note && `, base note ${note}`}`
+    : `paints ${note && `base note ${note}, `}note ${index + 1} of ${RUNES.length} of the scale`;
+  return `${symbol} (${name}): ${action}.`;
+}
 
 interface ToggleItem<T> {
   readonly value: T;
@@ -259,21 +279,19 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const scaleSelect = document.createElement('select');
   scaleSelect.className = 'tp-scale';
-  setTip(
-    scaleSelect,
-    `Scale: the ${RUNES.length} notes the runes play. Any painting stays in key.`,
-    true,
-  );
+  setTip(scaleSelect, 'Scale: choose the base notes shown on the rune keys.', true);
   for (const id of SCALE_IDS) {
     const opt = document.createElement('option');
     opt.value = id;
-    opt.textContent = SCALES[id].name;
+    const { name, notes } = SCALES[id];
+    opt.textContent = `${PITCH_NAMES[notes[0] % PITCH_NAMES.length]} ${name}`;
     scaleSelect.appendChild(opt);
   }
   scaleSelect.addEventListener('change', () => {
     if (!daw) return;
     daw.setScaleId(scaleSelect.value);
     scaleSelect.value = daw.getScaleId();
+    syncSwatchLabels();
   });
 
   const masterWrap = document.createElement('label');
@@ -523,7 +541,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     RUNES.map((s, i) => ({
       value: i,
       label: '',
-      tip: `${s.symbol} (${s.name}): paint with note ${i + 1} of ${RUNES.length} of the scale.`,
+      tip: runeTip(i, ''),
       tipIsName: true,
       swatch: s,
     })),
@@ -534,17 +552,17 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     },
   );
 
-  const updateSwatchHints = (activeCritter: CritterType): void => {
-    const ch = getChannelSettings(activeCritter);
+  const syncSwatchLabels = (): void => {
+    const scaleId = daw?.getScaleId() ?? DEFAULT_SCALE_ID;
+    const activeCritter = critterTool?.getSelection().type;
+    const channel = activeCritter && getChannelSettings(activeCritter);
     for (const entry of colours.buttons) {
-      const swatch = RUNES[entry.value];
-      const kitLabel = getKitColorLabel(ch.presetId, entry.value as ColorIndex);
-      const note = entry.value + 1;
-      const label = kitLabel
-        ? `${swatch.symbol} (${swatch.name}): plays ${kitLabel}.`
-        : `${swatch.symbol} (${swatch.name}): paint with note ${note} of ${RUNES.length} of the scale.`;
-      entry.button.title = label;
-      entry.button.setAttribute('aria-label', label);
+      const index = entry.value as ColorIndex;
+      const midi = colorToNote(scaleId, index);
+      const note = midi === null ? '' : formatNote(midi);
+      const kitLabel = channel && getKitColorLabel(channel.presetId, index);
+      entry.button.textContent = note;
+      setTip(entry.button, runeTip(index, note, kitLabel), true);
     }
   };
 
@@ -577,7 +595,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       critterTool.setSelection({ ...critterTool.getSelection(), type });
       const selectedType = critterTool.getSelection().type;
       types.setPressed(selectedType);
-      updateSwatchHints(selectedType);
+      syncSwatchLabels();
     },
   );
 
@@ -649,12 +667,10 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   });
 
   mixer = createDawMixer({
-    getScaleId: () => daw?.getScaleId() ?? 'pentatonic_minor',
+    getScaleId: () => daw?.getScaleId() ?? DEFAULT_SCALE_ID,
     onAudition: () => daw?.onAudition?.(),
     onChannelChange: (type) => {
-      if (critterTool) {
-        updateSwatchHints(critterTool.getSelection().type);
-      }
+      syncSwatchLabels();
       daw?.onChannelChange?.(type);
     },
     onInspectChannel: (type) => daw?.onInspectChannel?.(type),
@@ -668,6 +684,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   desktopMixer.addEventListener('change', ({ matches }) => setMixerVisible(matches));
 
   const syncDawUI = (): void => {
+    syncSwatchLabels();
     if (!daw) return;
     const isPlayingNow = daw.getPlaying();
     playButton.textContent = isPlayingNow ? 'Pause' : 'Play';
@@ -747,7 +764,6 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       types.setPressed(selection.type);
       directions.setPressed(selection.direction);
       modes.setPressed(critterTool.getMode());
-      updateSwatchHints(selection.type);
       setExamples(daw?.examples ?? []);
       syncDawUI();
     },

@@ -537,10 +537,26 @@ const CSS = `
     linear-gradient(145deg, #ffffff38, transparent 51%, #160c1f66),
     color-mix(in srgb, var(--tp-rune) 58%, #877b70);
   --tp-key-depth: inset 0 1px 1px #ffe8cf66, inset 0 -3px #20122466, 0 2px 2px #110c16b3;
-  position: relative;
-  width: 25px;
-  min-height: 25px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 28px;
+  min-height: 44px;
   padding: 0;
+  border: 0;
+  color: var(--tp-text);
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tp-toolbar .tp-swatch::before {
+  content: '';
+  width: 25px;
+  height: 25px;
   border: 1px solid #19121d;
   border-radius: 3px;
   background: var(--tp-key-face);
@@ -1026,14 +1042,28 @@ const CSS = `
     width: 44px;
     height: 44px;
     min-height: 44px;
-    /* The approved preview's stone face, tinted with the slot colour under the carving. */
+    gap: 0;
+    /*
+     * The approved preview's stone face, tinted with the slot colour under the carving. The dark
+     * foot keeps the note label readable on the lighter stone.
+     */
     background:
-      var(--tp-rune-cut) center / 76% no-repeat,
-      radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tp-rune) 46%, transparent), transparent 78%),
+      linear-gradient(to top, #1b161cb3, transparent 38%),
+      radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--tp-rune) 46%, transparent), transparent 78%),
       linear-gradient(160deg, #877b70, #685c59 43%, #3e363d);
     border: 1px solid color-mix(in srgb, var(--tp-rune) 50%, #1a141c);
     border-radius: 8px;
     box-shadow: inset 0 1px #ffffff1f, inset 0 0 14px color-mix(in srgb, var(--tp-rune) 36%, transparent), 0 0 12px color-mix(in srgb, var(--tp-rune) 34%, transparent), 0 2px 3px #0b0811b3;
+    text-shadow: 0 1px 2px #0d0a10;
+  }
+
+  /* The carving fills the top 30 px; its box's empty margin spaces it from the 12 px note label. */
+  .tp-toolbar .tp-swatch::before {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    background: var(--tp-rune-cut) center / 100% no-repeat;
+    box-shadow: none;
   }
 
   .tp-hud-overlay .tp-toolbar .tp-swatch[aria-pressed='true'] {
@@ -1190,6 +1220,10 @@ const CSS = `
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 3px;
+  }
+
+  .tp-hud-overlay .tp-toolbar .tp-swatch {
+    width: 100%;
   }
 
   .tp-hud-overlay .tp-mixer-toggle {
@@ -1415,23 +1449,6 @@ const CSS = `
 
   .tp-project-controls {
     gap: 4px;
-  }
-
-  .tp-hud-overlay .tp-toolbar .tp-swatch {
-    width: 100%;
-    min-height: 44px;
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-  }
-
-  .tp-toolbar .tp-swatch::before {
-    content: '';
-    position: absolute;
-    inset: 9px max(3px, calc((100% - 25px) / 2));
-    border-radius: 3px;
-    background: var(--tp-key-face);
-    box-shadow: var(--tp-key-depth);
   }
 
   .tp-toolbar .tp-swatch[aria-pressed='true'] {
