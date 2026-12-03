@@ -313,6 +313,35 @@ const CSS = `
   max-width: 154px;
 }
 
+.tp-hud-overlay .tp-examples {
+  max-width: 150px;
+}
+
+/* aria-pressed only carries Play/Pause state; keep the ceramic cap instead of the pressed look. */
+.tp-hud-overlay .tp-play-btn[aria-pressed='true'] {
+  color: #231914;
+  border-color: #d5bda4;
+  box-shadow: inset 0 1px #fff5df, inset 0 -2px #775a4866, 0 2px 2px #110b0e8c;
+}
+
+/* Share fallback: a selectable link just under the toast. */
+.tp-share-field {
+  position: absolute;
+  z-index: 2;
+  top: 46px;
+  left: 12px;
+  width: min(420px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--tp-ivory);
+  background: var(--tp-inset);
+  border: 1px solid var(--tp-edge);
+  border-radius: 3px;
+  box-shadow: var(--tp-well);
+}
+
 .tp-toast,
 .tp-audio-status {
   position: absolute;

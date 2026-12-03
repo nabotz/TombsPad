@@ -39,7 +39,8 @@ export interface DawControls {
   getTempo(): number;
   setTempo(tempo: number): void;
   getScaleId(): ScaleId;
-  setScaleId(scaleId: ScaleId): void;
+  /** Sends the raw select value; startApp checks it with isScaleId. */
+  setScaleId(rawValue: string): void;
   getPlaying(): boolean;
   setPlaying(playing: boolean): void;
   getMasterVolume(): number;
@@ -47,6 +48,10 @@ export interface DawControls {
   getCameraMode?: () => CameraViewMode;
   setCameraMode?: (mode: CameraViewMode) => void;
   loadDemo(): void;
+  /** Names of the example paintings, in picker order. Empty disables the picker. */
+  readonly examples: ReadonlyArray<string>;
+  /** Loads the example at `index`; startApp validates it and may ask before replacing work. */
+  loadExample(index: number): void;
   copyShareLink(): Promise<boolean> | boolean;
   onAudition?: () => void;
   onChannelChange?: (type: CritterType) => void;
@@ -57,6 +62,10 @@ export interface Toolbar {
   connect(canvas: ToolbarCanvas, critterTool: CritterToolHandle, daw?: DawControls): void;
   setMessage(text: string | null, tone?: ToastTone): void;
   setHint(text: string | null): void;
+  /** Share fallback: shows `text` in a selected read-only field so it can be copied by hand. */
+  setCopyField(text: string | null): void;
+  /** Moves focus to the Play button (used when the start card closes). */
+  focusFirstControl(): void;
   syncDawControls(): void;
   syncAudioState(status: SampleLoadStatus, audioStarted: boolean): void;
   pulseBeat(): void;
@@ -64,10 +73,30 @@ export interface Toolbar {
   getOverlayElement(): HTMLElement;
 }
 
+/**
+ * Sets `text` as the control's tooltip. With `asName` it is also the aria-label: for a control
+ * whose visible text is a symbol or empty, or is not its name (sliders, selects). Without it the
+ * control's own text stays its accessible name and the title is its description.
+ */
+function setTip(control: HTMLElement, text: string, asName = false): void {
+  control.title = text;
+  if (asName) control.setAttribute('aria-label', text);
+}
+
+/** Play/Pause keeps this one accessible name; aria-pressed="true" means paused. */
+const PLAY_NAME = 'Pause';
+const PAUSE_TIP = 'Pause playback: critters stop and go quiet.';
+const RESUME_TIP = 'Resume playback: critters walk and play again.';
+const EXAMPLES_TIP =
+  'Examples: load a ready-made spooky tune to hear how it works. It replaces the current altar.';
+const EXAMPLE_PLACEHOLDER_VALUE = '';
+
 interface ToggleItem<T> {
   readonly value: T;
   readonly label: string;
-  readonly ariaLabel?: string;
+  readonly tip: string;
+  /** Also use `tip` as the aria-label (the label is a symbol or empty). */
+  readonly tipIsName?: boolean;
   readonly swatch?: (typeof RUNES)[number];
 }
 
@@ -100,10 +129,7 @@ function toggleGroup<T>(
     button.type = 'button';
     button.textContent = item.label;
     button.setAttribute('aria-pressed', 'false');
-    if (item.ariaLabel) {
-      button.setAttribute('aria-label', item.ariaLabel);
-      button.title = item.ariaLabel;
-    }
+    setTip(button, item.tip, item.tipIsName);
     if (item.swatch !== undefined) {
       button.classList.add('tp-swatch');
       button.style.setProperty('--tp-rune', item.swatch.color);
@@ -158,7 +184,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const beatLed = document.createElement('span');
   beatLed.className = 'tp-beat-led';
-  beatLed.title = 'Beat clock pulse';
+  beatLed.title = 'Flashes on every beat.';
 
   const audioStatus = document.createElement('div');
   audioStatus.className = 'tp-audio-status';
@@ -177,6 +203,10 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   playButton.className = 'tp-play-btn';
   playButton.textContent = 'Play';
   playButton.dataset.playing = 'false';
+  // One fixed accessible name; aria-pressed carries the state. Text and title show the action.
+  playButton.setAttribute('aria-label', PLAY_NAME);
+  playButton.setAttribute('aria-pressed', 'true');
+  playButton.title = RESUME_TIP;
   playButton.addEventListener('click', () => {
     if (!daw) return;
     daw.setPlaying(!daw.getPlaying());
@@ -190,7 +220,11 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   bpmInput.min = String(TEMPO_MIN);
   bpmInput.max = String(TEMPO_MAX);
   bpmInput.value = '120';
-  bpmInput.setAttribute('aria-label', 'Tempo BPM');
+  setTip(
+    bpmInput,
+    `Tempo: beats per minute, ${TEMPO_MIN} to ${TEMPO_MAX}. Critters take one step per beat.`,
+    true,
+  );
   const bpmReadout = document.createElement('span');
   bpmReadout.className = 'tp-bpm-val';
   bpmReadout.textContent = '120';
@@ -201,15 +235,18 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   bpmDisplay.append(beatLed, bpmReadout, bpmUnit);
   bpmInput.addEventListener('input', () => {
     if (!daw) return;
-    const val = Number(bpmInput.value);
-    daw.setTempo(val);
-    bpmReadout.textContent = String(Math.round(val));
+    daw.setTempo(bpmInput.valueAsNumber);
+    bpmReadout.textContent = String(daw.getTempo());
   });
   bpmWrap.append(bpmDisplay, bpmInput);
 
   const scaleSelect = document.createElement('select');
   scaleSelect.className = 'tp-scale';
-  scaleSelect.setAttribute('aria-label', 'Musical scale');
+  setTip(
+    scaleSelect,
+    `Scale: the ${RUNES.length} notes the runes play. Any painting stays in key.`,
+    true,
+  );
   for (const id of SCALE_IDS) {
     const opt = document.createElement('option');
     opt.value = id;
@@ -218,7 +255,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   }
   scaleSelect.addEventListener('change', () => {
     if (!daw) return;
-    daw.setScaleId(scaleSelect.value as ScaleId);
+    daw.setScaleId(scaleSelect.value);
+    scaleSelect.value = daw.getScaleId();
   });
 
   const masterWrap = document.createElement('label');
@@ -231,7 +269,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   masterInput.min = '0';
   masterInput.max = '100';
   masterInput.value = '80';
-  masterInput.setAttribute('aria-label', 'Master volume');
+  setTip(masterInput, 'Master volume: how loud the whole altar plays.', true);
   masterInput.addEventListener('input', () => {
     if (!daw) return;
     daw.setMasterVolume(Number(masterInput.value) / 100);
@@ -241,7 +279,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const viewToggleBtn = document.createElement('button');
   viewToggleBtn.type = 'button';
   viewToggleBtn.textContent = '3D Tilt';
-  viewToggleBtn.title = 'Toggle 3D tilted / 2D top camera view';
+  viewToggleBtn.title = 'Camera: switch between the tilted 3D view and a flat top-down view.';
   viewToggleBtn.setAttribute('aria-pressed', 'true');
   viewToggleBtn.addEventListener('click', () => {
     if (!daw?.getCameraMode || !daw.setCameraMode) return;
@@ -253,7 +291,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const demoButton = document.createElement('button');
   demoButton.type = 'button';
   demoButton.textContent = 'Demo';
-  demoButton.title = 'Load ready-to-play 4-channel Halloween groove';
+  demoButton.title =
+    'Demo: load a ready-made tune for all four critters and start playing. It replaces the current altar.';
   demoButton.addEventListener('click', () => {
     daw?.loadDemo();
     syncDawUI();
@@ -262,14 +301,41 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const shareButton = document.createElement('button');
   shareButton.type = 'button';
   shareButton.textContent = 'Share';
-  shareButton.title = 'Copy creation link to clipboard';
+  shareButton.title = 'Share: copy a link that reopens this exact altar.';
   shareButton.addEventListener('click', () => {
     void daw?.copyShareLink();
   });
 
+  // Options other than the placeholder are built in connect() from daw.examples.
+  const examplePlaceholder = document.createElement('option');
+  examplePlaceholder.value = EXAMPLE_PLACEHOLDER_VALUE;
+  examplePlaceholder.textContent = 'Examples\u2026';
+  const exampleSelect = document.createElement('select');
+  exampleSelect.className = 'tp-examples';
+  exampleSelect.appendChild(examplePlaceholder);
+  exampleSelect.disabled = true;
+  setTip(exampleSelect, EXAMPLES_TIP, true);
+  // An action, not a setting: it goes back to the placeholder so the same example can be chosen again.
+  exampleSelect.addEventListener('change', () => {
+    const value = exampleSelect.value;
+    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
+    if (daw && value !== EXAMPLE_PLACEHOLDER_VALUE) daw.loadExample(Number(value));
+  });
+  const setExamples = (names: ReadonlyArray<string>): void => {
+    const options = names.map((name, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = name;
+      return option;
+    });
+    exampleSelect.replaceChildren(examplePlaceholder, ...options);
+    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
+    exampleSelect.disabled = names.length === 0;
+  };
+
   const projectGroup = document.createElement('div');
   projectGroup.className = 'tp-project-controls';
-  projectGroup.append(viewToggleBtn, demoButton, shareButton);
+  projectGroup.append(viewToggleBtn, demoButton, exampleSelect, shareButton);
 
   dawGroup.append(playButton, bpmWrap, scaleSelect, masterWrap);
   topHud.append(brandWrap, projectGroup, dawGroup);
@@ -292,8 +358,16 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     toast.textContent = text;
   };
 
+  // Share fallback when the clipboard is missing or refuses: a selectable link under the toast.
+  const copyField = document.createElement('input');
+  copyField.type = 'text';
+  copyField.readOnly = true;
+  copyField.className = 'tp-share-field';
+  setTip(copyField, 'Share link: copy it to reopen this exact altar.', true);
+  copyField.hidden = true;
+
   topRow.append(topHud);
-  container.append(toast, audioStatus);
+  container.append(toast, copyField, audioStatus);
 
   const bottomWrap = document.createElement('div');
   bottomWrap.className = 'tp-bottom-wrap';
@@ -309,9 +383,21 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const tools = toggleGroup<ToolName>(
     'Tool',
     [
-      { value: 'paint', label: 'Paint' },
-      { value: 'erase', label: 'Erase' },
-      { value: 'critter', label: 'Critter' },
+      {
+        value: 'paint',
+        label: 'Paint',
+        tip: 'Paint: click or drag over cells to paint them with the selected rune.',
+      },
+      {
+        value: 'erase',
+        label: 'Erase',
+        tip: 'Erase: click or drag over cells to clear them.',
+      },
+      {
+        value: 'critter',
+        label: 'Critter',
+        tip: 'Critter: click a cell to place the selected critter. It walks one cell per beat and plays the rune it lands on.',
+      },
     ],
     (tool) => {
       if (!canvas) return;
@@ -325,7 +411,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
   undoButton.textContent = 'Undo';
-  undoButton.title = 'Undo the last paint or erase';
+  undoButton.title = 'Undo: take back the last painted or erased cell.';
   undoButton.addEventListener('click', () => canvas?.undo());
   undoGroup.appendChild(undoButton);
 
@@ -334,7 +420,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     RUNES.map((s, i) => ({
       value: i,
       label: '',
-      ariaLabel: `Rune ${i + 1} (${s.name})`,
+      tip: `Rune ${i + 1} (${s.name})`,
+      tipIsName: true,
       swatch: s,
     })),
     (index) => {
@@ -349,9 +436,10 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     for (const entry of colours.buttons) {
       const swatch = RUNES[entry.value];
       const kitLabel = getKitColorLabel(ch.presetId, entry.value as ColorIndex);
+      const note = entry.value + 1;
       const label = kitLabel
-        ? `Rune ${entry.value + 1} (${swatch.name}) \u00b7 ${kitLabel}`
-        : `Rune ${entry.value + 1} (${swatch.name})`;
+        ? `Rune ${note} (${swatch.name}): plays ${kitLabel}.`
+        : `Rune ${note} (${swatch.name}): paint with note ${note} of ${RUNES.length} of the scale.`;
       entry.button.title = label;
       entry.button.setAttribute('aria-label', label);
     }
@@ -360,10 +448,26 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const types = toggleGroup<CritterType>(
     'Critter',
     [
-      { value: 'ghost', label: 'Ghost' },
-      { value: 'pumpkin', label: 'Pumpkin' },
-      { value: 'bat', label: 'Bat' },
-      { value: 'spider', label: 'Spider' },
+      {
+        value: 'ghost',
+        label: 'Ghost',
+        tip: 'Ghost: place ghosts with the Critter tool. Pick its sound in the Mixer.',
+      },
+      {
+        value: 'pumpkin',
+        label: 'Pumpkin',
+        tip: 'Pumpkin: place pumpkins with the Critter tool. Pick its sound in the Mixer.',
+      },
+      {
+        value: 'bat',
+        label: 'Bat',
+        tip: 'Bat: place bats with the Critter tool. Pick its sound in the Mixer.',
+      },
+      {
+        value: 'spider',
+        label: 'Spider',
+        tip: 'Spider: place spiders with the Critter tool. Pick its sound in the Mixer.',
+      },
     ],
     (type) => {
       if (!critterTool) return;
@@ -377,10 +481,30 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const directions = toggleGroup<Direction>(
     'Dir',
     [
-      { value: 'up', label: '\u2191', ariaLabel: 'Direction up' },
-      { value: 'down', label: '\u2193', ariaLabel: 'Direction down' },
-      { value: 'left', label: '\u2190', ariaLabel: 'Direction left' },
-      { value: 'right', label: '\u2192', ariaLabel: 'Direction right' },
+      {
+        value: 'up',
+        label: '\u2191',
+        tip: 'Up: new critters walk up and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'down',
+        label: '\u2193',
+        tip: 'Down: new critters walk down and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'left',
+        label: '\u2190',
+        tip: 'Left: new critters walk left and turn back at the edge.',
+        tipIsName: true,
+      },
+      {
+        value: 'right',
+        label: '\u2192',
+        tip: 'Right: new critters walk right and turn back at the edge.',
+        tipIsName: true,
+      },
     ],
     (direction) => {
       if (!critterTool) return;
@@ -392,8 +516,16 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const modes = toggleGroup<CritterToolMode>(
     'Mode',
     [
-      { value: 'add', label: 'Add' },
-      { value: 'remove', label: 'Remove' },
+      {
+        value: 'add',
+        label: 'Add',
+        tip: 'Add: with the Critter tool, each click places the selected critter.',
+      },
+      {
+        value: 'remove',
+        label: 'Remove',
+        tip: 'Remove: with the Critter tool, click a critter to take it off the altar.',
+      },
     ],
     (mode) => {
       if (!critterTool) return;
@@ -406,6 +538,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   mixerToggleBtn.type = 'button';
   mixerToggleBtn.className = 'tp-mixer-toggle';
   mixerToggleBtn.textContent = 'Mixer';
+  mixerToggleBtn.title = 'Mixer: show or hide the sound controls for each critter.';
   mixerToggleBtn.setAttribute('aria-controls', 'tp-mixer');
   mixerToggleBtn.addEventListener('click', () => {
     if (!mixer) return;
@@ -436,6 +569,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     const isPlayingNow = daw.getPlaying();
     playButton.textContent = isPlayingNow ? 'Pause' : 'Play';
     playButton.dataset.playing = String(isPlayingNow);
+    playButton.setAttribute('aria-pressed', String(!isPlayingNow));
+    playButton.title = isPlayingNow ? PAUSE_TIP : RESUME_TIP;
     const tempo = Math.round(daw.getTempo());
     bpmInput.value = String(tempo);
     bpmReadout.textContent = String(tempo);
@@ -485,6 +620,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       directions.setPressed(selection.direction);
       modes.setPressed(critterTool.getMode());
       updateSwatchHints(selection.type);
+      setExamples(daw?.examples ?? []);
       syncDawUI();
     },
     setMessage(text, tone = 'error') {
@@ -507,6 +643,17 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     setHint(text) {
       currentHint = text;
       updateToast();
+    },
+    setCopyField(text) {
+      copyField.value = text ?? '';
+      copyField.hidden = text === null;
+      if (text !== null) {
+        copyField.focus();
+        copyField.select();
+      }
+    },
+    focusFirstControl() {
+      playButton.focus();
     },
     syncDawControls: syncDawUI,
     syncAudioState(status, audioStarted) {

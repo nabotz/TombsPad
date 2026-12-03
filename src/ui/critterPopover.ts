@@ -83,7 +83,8 @@ export function createCritterPopover(callbacks: CritterPopoverCallbacks): Critte
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = item.label;
-    btn.setAttribute('aria-label', `Turn ${item.dir}`);
+    btn.title = `Walk ${item.dir}`;
+    btn.setAttribute('aria-label', `Walk ${item.dir}`);
     btn.setAttribute('aria-pressed', 'false');
     btn.addEventListener('click', () => {
       if (focusedId === null) return;
@@ -100,7 +101,8 @@ export function createCritterPopover(callbacks: CritterPopoverCallbacks): Critte
   const auditionBtn = document.createElement('button');
   auditionBtn.type = 'button';
   auditionBtn.textContent = '\u266a';
-  auditionBtn.title = 'Audition track sound';
+  auditionBtn.title = "Play a sample of this critter's sound";
+  auditionBtn.setAttribute('aria-label', 'Play a sample');
   auditionBtn.addEventListener('click', () => {
     if (focusedId === null) return;
     const critter = callbacks.getCritter(focusedId);
@@ -112,7 +114,7 @@ export function createCritterPopover(callbacks: CritterPopoverCallbacks): Critte
   muteBtn.type = 'button';
   muteBtn.className = 'tp-ch-mute';
   muteBtn.textContent = 'M';
-  muteBtn.title = 'Mute channel';
+  muteBtn.title = 'Silence every critter of this kind';
   muteBtn.addEventListener('click', () => {
     if (focusedId === null) return;
     const critter = callbacks.getCritter(focusedId);
@@ -127,6 +129,7 @@ export function createCritterPopover(callbacks: CritterPopoverCallbacks): Critte
   removeBtn.type = 'button';
   removeBtn.textContent = 'Del';
   removeBtn.title = 'Remove this critter';
+  removeBtn.setAttribute('aria-label', 'Remove this critter');
   removeBtn.addEventListener('click', () => {
     if (focusedId === null) return;
     const id = focusedId;
@@ -155,6 +158,8 @@ export function createCritterPopover(callbacks: CritterPopoverCallbacks): Critte
     titleEl.textContent = `${capitalize(critter.type)} #${critter.id}`;
     subEl.textContent = preset ? preset.name : ch.presetId;
     muteBtn.setAttribute('aria-pressed', String(ch.muted));
+    muteBtn.setAttribute('aria-label', `Mute ${capitalize(critter.type)}`);
+    muteBtn.title = `Silence every ${capitalize(critter.type)}`;
     for (const [dir, btn] of dirButtons) {
       btn.setAttribute('aria-pressed', String(critter.direction === dir));
     }
