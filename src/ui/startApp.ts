@@ -246,8 +246,14 @@ export function startApp(container: HTMLElement): AltarControls {
   // in step(state), like the step path below, so an edit mid-beat does not snap every critter
   // back to the cell it started the beat on. With the same beat phase, interpolate puts an
   // unchanged critter exactly where it already was. step() is pure: the preview is only read.
+  // A critter placed mid-beat enters at the current phase: it appears on the cell it was placed on
+  // and walks the rest of the beat, arriving on its next cell as its first note sounds.
   const syncCreatures = (): void => {
-    creatures.update(state, isPlaying() ? step(state).state : undefined);
+    if (isPlaying()) {
+      creatures.update(state, step(state).state, { enterPhase: getBeatPhase() });
+    } else {
+      creatures.update(state);
+    }
   };
 
   const popover = createCritterPopover({
