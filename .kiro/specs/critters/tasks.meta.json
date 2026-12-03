@@ -1,5 +1,22 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "4. Write property test for grid bounds invariant": {
+      "status": "passed",
+      "lastRunTimestamp": 1796265317540
+    },
+    "5. Write property test for deterministic movement": {
+      "status": "passed",
+      "lastRunTimestamp": 1796265318543
+    },
+    "20. Write property test for boundary behavior": {
+      "status": "passed",
+      "lastRunTimestamp": 1796274346364
+    },
+    "21. Write property tests for placement logic": {
+      "status": "passed",
+      "lastRunTimestamp": 1796274356657
+    }
+  },
   "executionHistory": {
     "1. Create temporary types until Part C delivers shared model": [
       {
@@ -27,6 +44,16 @@
         "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796138409989
+      },
+      {
+        "executionId": "fa3d6b33-accb-4ddf-8a8b-1319e1a8bd59",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796265095834
+      },
+      {
+        "executionId": "fa3d6b33-accb-4ddf-8a8b-1319e1a8bd59",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796265392902
       }
     ],
     "5. Write property test for deterministic movement": [
@@ -34,6 +61,16 @@
         "executionId": "fcca0df7-bdd7-460e-b365-208a66bfbd1b",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796138413432
+      },
+      {
+        "executionId": "fa3d6b33-accb-4ddf-8a8b-1319e1a8bd59",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796265095729
+      },
+      {
+        "executionId": "fa3d6b33-accb-4ddf-8a8b-1319e1a8bd59",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796265393129
       }
     ],
     "6. Create ghost 3D model": [
@@ -142,6 +179,44 @@
         "executionId": "2ab9d715-db4c-4299-add6-8adc80d19482",
         "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
         "timestamp": 1796192989971
+      }
+    ],
+    "19. Checkpoint - Core feature complete": [
+      {
+        "executionId": "f8cfb7ec-33de-4201-bac9-9ad9d891ac47",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796209879382
+      },
+      {
+        "executionId": "fa3d6b33-accb-4ddf-8a8b-1319e1a8bd59",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796265095642
+      },
+      {
+        "executionId": "2379609a-0cd9-42aa-9e7f-c8f576c94714",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796274667478
+      }
+    ],
+    "20. Write property test for boundary behavior": [
+      {
+        "executionId": "866002d8-96a0-44e5-80c6-e6122bbd991e",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796274430923
+      }
+    ],
+    "21. Write property tests for placement logic": [
+      {
+        "executionId": "866002d8-96a0-44e5-80c6-e6122bbd991e",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796274431059
+      }
+    ],
+    "25. Final checkpoint and polish": [
+      {
+        "executionId": "2379609a-0cd9-42aa-9e7f-c8f576c94714",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796274667590
       }
     ]
   }

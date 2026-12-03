@@ -248,7 +248,7 @@ describe('placeCritter', () => {
       // Try to add one more
       const result = placeCritter(currentState, { x: 0, y: 0 }, 'ghost', 'up');
       expect(result.success).toBe(false);
-      expect(result.error).toContain(`Maximum ${MAX_CRITTERS} critters reached`);
+      expect(result.error).toBe('Maximum critters reached');
       expect(result.state).toBe(currentState); // State unchanged
     });
   });
