@@ -95,7 +95,7 @@ Tasks marked with `*` are optional and may be skipped for the freeze. Task 1.9 (
   - Add `tests/ui/examplePaintings.test.ts` asserting each preset is a valid 16x16 State with the expected cells and critters
   - _Requirements: 11.1, 11.2_
 
-- [~] 8. Final checkpoint - build and browser pass
+- [-] 8. Final checkpoint - build and browser pass
   - Run `npm run build` (type check plus production build), `npm run lint`, and `npm test`
   - Full browser pass including keyboard-only operation, visible focus, `aria-pressed` on the toggle, and the clipboard-unavailable fallback (selectable field)
   - Ensure all tests pass, ask the user if questions arise.

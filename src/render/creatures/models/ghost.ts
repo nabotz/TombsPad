@@ -1,66 +1,67 @@
-﻿// Ghost 3D model - procedural geometry
-// White transparent sphere with dark box eyes and vertical bob animation
-
 import * as THREE from 'three';
 
-/**
- * Create a ghost creature model
- *
- * Visual design (default placeholder, subject to team decision):
- * - White/gray semi-transparent sphere body
- * - Two dark box eyes
- * - Vertical bobbing animation
- * - Dark-warm palette
- *
- * @returns THREE.Group containing the ghost model
- */
+/** A clay sheet with a rippled hem and pressed-in eyes. */
 export function createGhost(): THREE.Group {
   const ghost = new THREE.Group();
   ghost.name = 'ghost';
 
-  // Body - semi-transparent white sphere
-  const bodyGeometry = new THREE.SphereGeometry(0.4, 16, 16);
-  const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: 0xf0f0f0, // White/light gray
-    transparent: true,
-    opacity: 0.85,
-    emissive: 0x404040, // Slight glow
-    emissiveIntensity: 0.2,
+  const figure = new THREE.Group();
+  ghost.add(figure);
+
+  const profile = [
+    [0.08, 0.16],
+    [0.3, 0.15],
+    [0.34, 0.22],
+    [0.3, 0.38],
+    [0.285, 0.52],
+    [0.255, 0.65],
+    [0.18, 0.75],
+    [0.085, 0.79],
+    [0, 0.8],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height));
+  const clay = new THREE.LatheGeometry(profile, 32);
+  const positions = clay.attributes.position;
+  for (let i = 0; i < positions.count; i += 1) {
+    const x = positions.getX(i);
+    const z = positions.getZ(i);
+    const y = positions.getY(i);
+    const hem = Math.max(0, 1 - (y - 0.15) / 0.34);
+    const wave = Math.cos(6 * Math.atan2(x, z));
+    positions.setXYZ(
+      i,
+      x * (1 + wave * hem * 0.12),
+      y + wave * hem * 0.04,
+      z * (1 + wave * hem * 0.12),
+    );
+  }
+  clay.computeVertexNormals();
+
+  const cloth = new THREE.MeshStandardMaterial({
+    color: 0xc8ced5,
+    emissive: 0x6f879d,
+    emissiveIntensity: 0.16,
+    roughness: 0.91,
   });
-  const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-  body.position.y = 0.4; // Hover above ground
-  body.castShadow = true;
-  ghost.add(body);
+  figure.add(new THREE.Mesh(clay, cloth));
 
-  // Left eye - small dark box
-  const eyeGeometry = new THREE.BoxGeometry(0.08, 0.08, 0.08);
-  const eyeMaterial = new THREE.MeshStandardMaterial({
-    color: 0x101010, // Nearly black
-  });
+  const ink = new THREE.MeshStandardMaterial({ color: 0x292631, roughness: 1 });
+  const faceGeometry = new THREE.SphereGeometry(1, 10, 8);
+  for (const [x, y, z, width, height] of [
+    [-0.098, 0.64, 0.223, 0.039, 0.058],
+    [0.098, 0.64, 0.223, 0.039, 0.058],
+    [0, 0.539, 0.281, 0.027, 0.033],
+  ]) {
+    const feature = new THREE.Mesh(faceGeometry, ink);
+    feature.position.set(x, y, z);
+    feature.scale.set(width, height, 0.023);
+    feature.rotation.x = -0.42;
+    figure.add(feature);
+  }
 
-  const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
-  leftEye.position.set(-0.15, 0.5, 0.35);
-  ghost.add(leftEye);
-
-  // Right eye - small dark box
-  const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
-  rightEye.position.set(0.15, 0.5, 0.35);
-  ghost.add(rightEye);
-
-  // Animation function stored in userData
-  // Called by CreatureRenderer during interpolation
   ghost.userData.animate = (time: number, beatProgress: number) => {
-    // Vertical bob, upward only so the body never sinks below the grid plane
-    const bobAmount = 0.12;
-    const bobSpeed = 2.0;
-    body.position.y = 0.4 + (1 - Math.cos(time * bobSpeed)) * 0.5 * bobAmount;
-
-    // Slight sway for organic feel, kept small so the eyes stay inside the footprint
-    ghost.rotation.y = Math.sin(time * 0.5) * 0.03;
-
-    // Glow on the beat: material only, so the footprint never changes
-    bodyMaterial.emissiveIntensity = 0.2 + beatProgress * 0.6;
+    figure.position.y = 0.035 + 0.058 * (1 - Math.cos(time * 2.3));
+    figure.rotation.z = Math.sin(time * 2.1) * 0.045;
+    cloth.emissiveIntensity = 0.15 + 0.14 * (1 - beatProgress);
   };
-
   return ghost;
 }

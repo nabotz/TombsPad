@@ -4,7 +4,7 @@
 - **Language:** TypeScript (strict mode).
 - **Build:** Vite.
 - **Rendering:** Three.js.
-- **Audio:** Web Audio API. Synthesize every sound in code (oscillators, filters, envelopes, generated reverb impulses). No audio files.
+- **Audio:** Web Audio API (hybrid synthesis + preloaded compressed original audio buffers from `public/audio/`). Synthesize core voices in code (oscillators, `PeriodicWave`, filters, envelopes, generated reverb impulses) and use documented original/permissively licensed audio buffers under `public/audio/` with provenance in `public/audio/CREDITS.md`.
 - **Tests:** Vitest for unit tests, fast-check for property-based tests.
 - **Lint and format:** ESLint and Prettier.
 - **Hosting:** static site, no backend. Provider not decided yet (GitHub Pages, Netlify, or Vercel).

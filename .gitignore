@@ -5,3 +5,5 @@ coverage/
 *.log
 .DS_Store
 
+# Output of tools/sound-bank/build_bank.py
+sound-bank-out/
