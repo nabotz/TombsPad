@@ -23,8 +23,6 @@
     "tests/core/model/defaultStep.test.ts": "sendori",
     "tests/core/model/defaultStep.prop.test.ts": "sendori",
     ".kiro/steering/audio.md": "sendori",
-    "src/ui/toolbar.ts": "sendori",
-    "src/ui/spookyHudStyles.ts": "sendori",
     ".kiro/specs/canvas-painting/": "sendori",
     ".kiro/specs/audio-engine/": "sendori",
     "docs/kiro-log/sendori.md": "sendori",
