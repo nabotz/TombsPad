@@ -15,6 +15,7 @@ src/
     creatures/       critter models, animation, particles              [B]
     effects/         lighting, bloom and other post-processing         [B]
   ui/                toolbar, palette, controls, onboarding            [B]
+    three/           3D HUD and mixer                                  [C]
   main.ts            wires core, audio, render, and ui together        [shared, PR only]
 tests/
   core/              mirrors src/core
@@ -24,6 +25,7 @@ tests/
     creatures/       mirrors src/render/creatures                      [B]
     effects/         mirrors src/render/effects                        [B]
   ui/                mirrors src/ui                                    [B]
+    three/           mirrors src/ui/three                              [C]
 index.html           Vite entry page; loads src/main.ts, no design     [shared, PR only]
 public/              static assets                                     [B]
 docs/                team docs and per-person Kiro logs
