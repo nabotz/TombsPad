@@ -35,12 +35,12 @@ const CATEGORY_GROUPS: ReadonlyArray<{
   readonly label: string;
   readonly categories: ReadonlyArray<InstrumentPreset['category']>;
 }> = [
-  { label: 'Synth (Pure Web Audio)', categories: ['synth'] },
+  { label: 'Synths', categories: ['synth'] },
   { label: 'Bass (Sampled)', categories: ['bass'] },
   { label: 'Lead (Sampled)', categories: ['lead'] },
   { label: 'Arpeggio (Sampled)', categories: ['arpeggio'] },
   { label: 'Harmony (Sampled)', categories: ['harmony'] },
-  { label: 'Drum & Foley Kits (8 Colors)', categories: ['percussion', 'effects'] },
+  { label: 'Drum & effect kits', categories: ['percussion', 'effects'] },
 ];
 
 export interface DawMixerOptions {
@@ -95,6 +95,7 @@ function populatePresetOptions(select: HTMLSelectElement): void {
 function makeRangeControl(
   labelText: string,
   ariaLabel: string,
+  titleText: string,
   onInput: (normalized: number) => void,
   vertical = false,
 ): RangeControl {
@@ -110,6 +111,7 @@ function makeRangeControl(
   input.min = '0';
   input.max = '100';
   input.setAttribute('aria-label', ariaLabel);
+  input.title = titleText;
   if (vertical) {
     element.classList.add('tp-ch-fader');
     input.setAttribute('aria-orientation', 'vertical');
@@ -130,6 +132,14 @@ function makeRangeControl(
       updateReadout();
     },
   };
+}
+
+function channelTitle(type: CritterType): string {
+  return CHANNELS.find((c) => c.type === type)?.title ?? type;
+}
+
+function octaveTitle(type: CritterType): string {
+  return `Play the ${channelTitle(type)} higher or lower`;
 }
 
 export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
@@ -160,7 +170,9 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     if (r.status.textContent !== status) r.status.textContent = status;
     r.octaveSelect.disabled = isKit;
     r.octaveSelect.value = isKit ? '' : String(ch.octave);
-    r.octaveSelect.title = isKit ? 'Drum and foley kits use one sound per rune' : '';
+    r.octaveSelect.title = isKit
+      ? 'Drum and effect kits play one sound per rune, so octave does not apply'
+      : octaveTitle(type);
     r.volume.setValue(ch.volume);
     r.reverb.setValue(ch.reverbSend);
   };
@@ -187,7 +199,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     title.className = 'tp-ch-title';
     title.id = `tp-ch-${meta.type}`;
     title.textContent = meta.title;
-    title.title = `Inspect ${meta.title} on the 3D altar`;
+    title.title = `Show a ${meta.title} on the altar`;
     title.addEventListener('click', () => options.onInspectChannel?.(meta.type));
 
     const titleHeading = document.createElement('h2');
@@ -208,7 +220,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     previewBtn.type = 'button';
     previewBtn.className = 'tp-ch-btn tp-ch-audition';
     previewBtn.textContent = 'Audition';
-    previewBtn.title = `Audition ${meta.title} instrument`;
+    previewBtn.title = `Play a sample of the ${meta.title} sound`;
     previewBtn.setAttribute('aria-label', `Audition ${meta.title} instrument`);
     previewBtn.addEventListener('click', () => {
       options.onAudition?.();
@@ -219,7 +231,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     muteBtn.type = 'button';
     muteBtn.className = 'tp-ch-btn tp-ch-mute';
     muteBtn.textContent = 'Mute';
-    muteBtn.title = `Mute ${meta.title}`;
+    muteBtn.title = `Silence the ${meta.title}`;
     muteBtn.setAttribute('aria-label', `Mute ${meta.title}`);
     muteBtn.addEventListener('click', () => {
       const current = getAllChannelSettings()[meta.type];
@@ -231,7 +243,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     soloBtn.type = 'button';
     soloBtn.className = 'tp-ch-btn tp-ch-solo';
     soloBtn.textContent = 'Solo';
-    soloBtn.title = `Solo ${meta.title}`;
+    soloBtn.title = `Hear only the ${meta.title}`;
     soloBtn.setAttribute('aria-label', `Solo ${meta.title}`);
     soloBtn.addEventListener('click', () => {
       const current = getAllChannelSettings()[meta.type];
@@ -250,6 +262,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     const select = document.createElement('select');
     select.className = 'tp-ch-select';
     select.setAttribute('aria-label', `${meta.title} instrument`);
+    select.title = `Choose the sound the ${meta.title} plays`;
     populatePresetOptions(select);
     select.addEventListener('change', () => {
       setChannelPreset(meta.type, select.value);
@@ -263,6 +276,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     const octaveSelect = document.createElement('select');
     octaveSelect.className = 'tp-ch-oct';
     octaveSelect.setAttribute('aria-label', `${meta.title} octave`);
+    octaveSelect.title = octaveTitle(meta.type);
     const kitOctave = document.createElement('option');
     kitOctave.value = '';
     kitOctave.textContent = '\u2014';
@@ -287,11 +301,15 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     const volume = makeRangeControl(
       'Level',
       `${meta.title} volume`,
+      `How loud the ${meta.title} plays`,
       (v) => setChannelVolume(meta.type, v),
       true,
     );
-    const reverb = makeRangeControl('Reverb', `${meta.title} reverb send`, (v) =>
-      setChannelReverbSend(meta.type, v),
+    const reverb = makeRangeControl(
+      'Reverb',
+      `${meta.title} reverb`,
+      `How much echo the ${meta.title} gets`,
+      (v) => setChannelReverbSend(meta.type, v),
     );
 
     settings.append(instrumentControl, octaveControl, reverb.element);

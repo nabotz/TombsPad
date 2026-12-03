@@ -225,13 +225,20 @@ export function startApp(container: HTMLElement): void {
 
   const examples = getExamplePaintings();
 
+  /** Loading discards the current altar, and Canvas's undo cannot bring it back. */
+  const confirmReplace = (): boolean =>
+    !hasAnyContent(state) || window.confirm(REPLACE_ALTAR_QUESTION);
+
+  // Same path as an example. The start card calls this directly: its altar is always empty.
   const runLoadDemo = (): void => {
     void unlockAndPreload();
     dismissHint();
     loadState(createDemoState());
     setPlaying(true);
     toolbar.syncDawControls();
+    toolbar.setCopyField(null);
     toolbar.setMessage('Demo loaded.', 'success');
+    writeShareHash(); // so Share and a refresh keep the demo
   };
 
   toolbar.connect(canvas, critterTool, {
@@ -258,13 +265,14 @@ export function startApp(container: HTMLElement): void {
     setMasterVolume: (volume) => setMasterVolume(volume),
     getCameraMode: () => canvas.getCameraMode(),
     setCameraMode: (mode) => canvas.setCameraMode(mode),
-    loadDemo: runLoadDemo,
+    loadDemo: () => {
+      if (confirmReplace()) runLoadDemo();
+    },
     examples: examples.map((example) => example.name),
     loadExample: (index) => {
       if (!Number.isInteger(index) || index < 0 || index >= examples.length) return;
       const example = examples[index];
-      // Loading discards the current altar, and Canvas's undo cannot bring it back.
-      if (hasAnyContent(state) && !window.confirm(REPLACE_ALTAR_QUESTION)) return;
+      if (!confirmReplace()) return;
       // No page reload: that would bring back the start card and need another audio gesture.
       void unlockAndPreload();
       dismissHint();
