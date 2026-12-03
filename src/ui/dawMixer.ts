@@ -205,7 +205,8 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
   for (const meta of CHANNELS) {
     const strip = document.createElement('article');
-    strip.className = 'tp-ch-strip';
+    strip.className = 'tp-ch-strip tomb';
+    strip.dataset.type = meta.type;
     strip.style.setProperty('--tp-ch-accent', meta.accent);
     strip.setAttribute('aria-labelledby', `tp-ch-${meta.type}`);
 
@@ -214,7 +215,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const title = document.createElement('button');
     title.type = 'button';
-    title.className = 'tp-ch-title';
+    title.className = 'tp-ch-title tomb-title';
     title.id = `tp-ch-${meta.type}`;
     title.textContent = meta.title;
     title.title = `Show a ${meta.title} on the altar`;
@@ -236,7 +237,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const previewBtn = document.createElement('button');
     previewBtn.type = 'button';
-    previewBtn.className = 'tp-ch-btn tp-ch-audition';
+    previewBtn.className = 'tp-ch-btn tp-ch-audition chip';
     previewBtn.textContent = 'Audition';
     previewBtn.title = `Play a sample of the ${meta.title} sound`;
     previewBtn.setAttribute('aria-label', `Audition ${meta.title} instrument`);
@@ -247,7 +248,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
-    muteBtn.className = 'tp-ch-btn tp-ch-mute';
+    muteBtn.className = 'tp-ch-btn tp-ch-mute chip';
     muteBtn.textContent = 'Mute';
     muteBtn.title = `Silence the ${meta.title}`;
     muteBtn.setAttribute('aria-label', `Mute ${meta.title}`);
@@ -259,7 +260,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const soloBtn = document.createElement('button');
     soloBtn.type = 'button';
-    soloBtn.className = 'tp-ch-btn tp-ch-solo';
+    soloBtn.className = 'tp-ch-btn tp-ch-solo chip';
     soloBtn.textContent = 'Solo';
     soloBtn.title = `Hear only the ${meta.title}`;
     soloBtn.setAttribute('aria-label', `Solo ${meta.title}`);
@@ -278,7 +279,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     settings.className = 'tp-ch-settings';
 
     const select = document.createElement('select');
-    select.className = 'tp-ch-select';
+    select.className = 'tp-ch-select well';
     select.setAttribute('aria-label', `${meta.title} instrument`);
     select.title = `Choose the sound the ${meta.title} plays`;
     populatePresetOptions(select);
@@ -330,8 +331,12 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       (v) => setChannelReverbSend(meta.type, v),
     );
 
-    settings.append(instrumentControl, octaveControl, reverb.element);
-    body.append(volume.element, settings);
+    // Instrument well on top; one controls well holds level, octave and reverb.
+    const controls = document.createElement('div');
+    controls.className = 'tp-ch-controls well';
+    settings.append(octaveControl, reverb.element);
+    controls.append(volume.element, settings);
+    body.append(instrumentControl, controls);
     strip.append(head, body, actions);
     rail.appendChild(strip);
     refs.set(meta.type, {
@@ -459,10 +464,13 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       if (channel.stone.dataset.state === 'muted' || channel.stone.dataset.state === 'suppressed')
         return;
       for (const animation of channel.signal.getAnimations()) animation.cancel();
-      channel.signal.animate([{ opacity: 1, scale: '1.4' }, { scale: '1' }], {
+      const flash = channel.signal.animate([{ opacity: 1, scale: '1.4' }, { scale: '1' }], {
         duration: 280,
         easing: 'ease-out',
       });
+      // The card glows (CSS) for as long as the flash runs; a cancelled flash hands over to the next one.
+      channel.stone.classList.add('playing');
+      flash.onfinish = () => channel.stone.classList.remove('playing');
     },
   };
 }

@@ -1,9 +1,21 @@
 // Slate headstones and the controls surrounding the playable altar.
 
 import { createSlateGrain, SLATE_GRAIN_SIZE } from '../render/scene/slateGrain.js';
+import stoneUrl from './assets/stone.svg?url';
 
 const STYLE_ID = 'tp-toolbar-style';
 const FONT_ROOT = `${import.meta.env.BASE_URL}fonts/`;
+const ICON_ROOT = `${import.meta.env.BASE_URL}ui/icons/`;
+
+// Slow dark mottling under a fine light grain, so the bars read as worn stone instead of flat paint.
+const STONE_NOISE_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'>" +
+  "<filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.022 0.05' numOctaves='4' seed='7' stitchTiles='stitch'/>" +
+  "<feColorMatrix values='0 0 0 0 0.04 0 0 0 0 0.03 0 0 0 0 0.05 0 0 0 0.5 -0.14'/></filter>" +
+  "<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/>" +
+  "<feColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.79 0 0 0 0 0.72 0 0 0 0.11 0'/></filter>" +
+  "<rect width='100%' height='100%' filter='url(#m)'/><rect width='100%' height='100%' filter='url(#g)'/></svg>";
+const STONE_NOISE = `url("data:image/svg+xml,${encodeURIComponent(STONE_NOISE_SVG)}")`;
 
 const CSS = `
 @font-face {
@@ -82,10 +94,16 @@ const CSS = `
   background: var(--tp-slate) var(--tp-face);
 }
 
+/* Top bar: warm charcoal stone with a lit lower lip over the Stage. */
 .tp-top-row {
   position: relative;
   z-index: 1;
-  box-shadow: var(--tp-housing);
+  background:
+    ${STONE_NOISE} 0 0 / 220px,
+    linear-gradient(#38302fd9, #27222ae6 55%, #1d1a1ff0),
+    var(--tp-grain) center / 96px,
+    #29242a;
+  box-shadow: inset 0 1px #f4e3d41a, inset 0 -1px #75645f8c, inset 0 -3px #141017, 0 5px 12px #05040899;
 }
 
 .tp-bottom-wrap {
@@ -93,26 +111,23 @@ const CSS = `
   box-shadow: 0 -3px 10px #0b0a0f66;
 }
 
-.tp-top-hud,
-.tp-dock {
+.tp-top-hud {
   max-width: 1280px;
   margin-inline: auto;
-}
-
-.tp-top-hud {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 8px 22px;
-  padding: 10px var(--tp-gutter);
+  padding: 11px var(--tp-gutter);
 }
 
+/* Cinzel sets the lower case as small caps; a soft ember glow sits behind the cut. */
 .tp-brand {
   margin: 0;
-  font: 600 28px/1 var(--tp-display);
-  letter-spacing: -0.018em;
-  color: var(--tp-ivory);
-  text-shadow: 0 -1px #1a131e, 0 2px 2px #100d15;
+  font: 600 32px/1 var(--tp-display);
+  letter-spacing: 0.02em;
+  color: #f3dcc3;
+  text-shadow: 0 -1px #1a131e, 0 2px 2px #0d0a10, 0 0 12px #ff9a4a59, 0 0 3px #ffc58a40;
 }
 
 .tp-transport,
@@ -167,6 +182,22 @@ const CSS = `
   box-shadow: var(--tp-well);
 }
 
+/* Top bar keys: slightly taller, warm stone caps; selects sit as dark wells. */
+.tp-top-hud :is(button, select) {
+  min-height: 34px;
+  color: var(--tp-ivory);
+}
+
+.tp-top-hud button {
+  background-color: #3a3135;
+  border-color: #6a5b5e;
+}
+
+.tp-top-hud select {
+  background-color: #211c21;
+  border-color: #5e5054;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .tp-hud-overlay button:not(:disabled):hover {
     translate: 0 -1px;
@@ -212,12 +243,22 @@ const CSS = `
   background: linear-gradient(#fff2df, #edd8bd 75%, #cfb197);
 }
 
+/* Play/Pause: the one lit amber key in the top bar. */
 .tp-hud-overlay .tp-play-btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   gap: 7px;
-  min-width: 78px;
+  min-width: 84px;
+  color: #2a1609;
+  background: linear-gradient(#f8bd72, #e9984a 55%, #cf7a33);
+  border-color: #f6c88c;
+  box-shadow: inset 0 1px #ffe6c2, inset 0 -2px #8d4a1a66, 0 0 12px #f29a4a40, 0 2px 2px #0b0811b3;
+}
+
+.tp-hud-overlay .tp-play-btn:hover {
+  background: linear-gradient(#ffc983, #f0a356 55%, #d8853b);
+  border-color: #ffd49c;
 }
 
 .tp-play-btn[data-playing='true']::before {
@@ -247,27 +288,30 @@ const CSS = `
   align-items: center;
   gap: 5px;
   padding: 3px 0;
-  color: var(--tp-amber);
+  color: #c9b3a2;
   font: 600 11px/1.1 var(--tp-ui);
   font-variant-numeric: tabular-nums;
 }
 
 .tp-bpm-val {
+  color: #f3dcc3;
   font-size: 17px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
+/* Beat LED: a banked ember between beats, flaring on each beat. */
 .tp-beat-led {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #80644d;
-  box-shadow: inset 0 -1px 2px #150d11, 0 0 0 1px #151018;
+  background: #c06a2a;
+  box-shadow: inset 0 -1px 2px #4a1f0a, 0 0 0 1px #151018, 0 0 5px #e8873a66;
 }
 
 .tp-beat-led[data-pulse='on'] {
-  background: #ffd09b;
-  box-shadow: inset 0 1px #fff0da, 0 0 5px #ffc48f88;
+  background: #ffb45e;
+  box-shadow: inset 0 1px #ffe3bd, 0 0 0 1px #151018, 0 0 9px #ff9d45cc;
 }
 
 .tp-label {
@@ -324,9 +368,24 @@ const CSS = `
 
 /* aria-pressed only carries Play/Pause state; keep the ceramic cap instead of the pressed look. */
 .tp-hud-overlay .tp-play-btn[aria-pressed='true'] {
-  color: #231914;
-  border-color: #d5bda4;
-  box-shadow: inset 0 1px #fff5df, inset 0 -2px #775a4866, 0 2px 2px #110b0e8c;
+  color: #2a1609;
+  background-color: #e9984a;
+  border-color: #f6c88c;
+  box-shadow: inset 0 1px #ffe6c2, inset 0 -2px #8d4a1a66, 0 0 12px #f29a4a40, 0 2px 2px #0b0811b3;
+}
+
+/* Share (last key of the project cluster): amber outline on dark stone. */
+.tp-project-controls > button:last-of-type {
+  color: #f4b878;
+  background-color: #2c2422;
+  border-color: #c4844a;
+  box-shadow: inset 0 1px #ffd9a81a, inset 0 0 8px #f09a4a1f, 0 2px 2px #0b0811b3;
+}
+
+.tp-project-controls > button:last-of-type:hover {
+  color: #ffc98c;
+  background-color: #3a2c26;
+  border-color: #e0a060;
 }
 
 /* Share fallback: a selectable link just under the toast. */
@@ -396,7 +455,7 @@ const CSS = `
   gap: 7px;
 }
 
-/* Dock: edit controls on the left, the camera + mixer rack in the third column. */
+/* Dock: edit controls on the left, the camera + mixer rack fills the rest of the width. */
 .tp-dock {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -408,7 +467,7 @@ const CSS = `
 }
 
 .tp-dock-rack {
-  grid-column: -2 / -1;
+  grid-column: 2 / -1;
   grid-row: 1;
   min-width: 0;
   display: grid;
@@ -457,6 +516,13 @@ const CSS = `
 
 .tp-hud-overlay .tp-toolbar .tp-swatch:hover {
   filter: brightness(1.14);
+}
+
+.tp-hud-overlay .tp-toolbar button[aria-pressed='true']:not(.tp-swatch) {
+  color: #f7c993;
+  background-color: #2b2321;
+  border-color: #e0a060;
+  box-shadow: inset 0 0 8px #f09a4a2e, 0 0 8px #f09a4a40;
 }
 
 .tp-toolbar .tp-swatch[aria-pressed='true'] {
@@ -538,6 +604,7 @@ const CSS = `
   min-width: 0;
   --tp-stone-padding: clamp(12px, 1.35vw, 20px);
   padding: 17px calc(var(--tp-stone-padding) + 5px) 20px var(--tp-stone-padding);
+  transition: filter 160ms ease-out;
 }
 
 .tp-ch-strip::before,
@@ -614,46 +681,35 @@ const CSS = `
 }
 
 /*
- * Engraved title: a dark cut (#1b1620) with a 1 px lit lower lip, over a soft accent glow.
- * The glow is at least 64% accent under every glyph, so the cut keeps >= 4.5:1 on all four stones.
+ * Carved title: stone-toned fill, a dark cut above and a lit lip below, so the letters read as cut
+ * into the slab. The accent only tints the fill and adds a faint halo.
  */
 .tp-hud-overlay .tp-ch-title {
   position: relative;
-  isolation: isolate;
   min-height: 32px;
   padding: 0 8px;
   font: 600 clamp(20px, 2.05vw, 28px)/1 var(--tp-display);
   letter-spacing: 0.065em;
-  color: #1b1620;
-  text-shadow: 0 1px 0 color-mix(in srgb, var(--tp-ch-accent) 55%, #fff6e6);
+  color: color-mix(in srgb, var(--tp-ch-accent) 22%, #d6ccc8);
+  text-shadow: 0 -1px 0 #0c090f, 0 1px 0 #ffffff38, 0 0 14px color-mix(in srgb, var(--tp-ch-accent) 28%, transparent);
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
 
-.tp-hud-overlay .tp-ch-title::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 2px -6px;
-  border-radius: 999px;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--tp-ch-accent) 82%, transparent) 60%,
-    color-mix(in srgb, var(--tp-ch-accent) 64%, transparent)
-  );
-  filter: blur(3px);
-  pointer-events: none;
-}
-
 .tp-hud-overlay .tp-ch-title:hover {
-  color: #1b1620;
+  color: color-mix(in srgb, var(--tp-ch-accent) 40%, #f0e8e4);
   background: transparent;
   border-color: transparent;
 }
 
-.tp-hud-overlay .tp-ch-title:hover::before {
-  filter: blur(3px) brightness(1.12);
+/* Muted: the whole card dims. Solo: it glows. The per-note flash needs a JS hook (see the PR notes). */
+.tp-ch-strip[data-state='muted'] {
+  filter: brightness(0.6) saturate(0.45);
+}
+
+.tp-ch-strip[data-state='solo'] {
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--tp-ch-accent) 55%, transparent));
 }
 
 .tp-ch-actions {
@@ -723,7 +779,9 @@ const CSS = `
 .tp-ch-octave,
 .tp-ch-instrument {
   font-size: 11px;
-  color: #d6ced8;
+  font-weight: 560;
+  color: #f1eae6;
+  text-shadow: 0 1px 0 #0c090f99;
 }
 
 .tp-ch-instrument {
@@ -757,8 +815,10 @@ const CSS = `
   grid-template-columns: auto minmax(0, 1fr) 4ch;
   align-items: center;
   gap: 7px;
-  color: #d6ced8;
+  color: #f1eae6;
   font-size: 11px;
+  font-weight: 560;
+  text-shadow: 0 1px 0 #0c090f99;
 }
 
 .tp-ch-slider input {
@@ -897,22 +957,64 @@ const CSS = `
   gap: 8px;
 }
 
-/* Desktop: the toolbar stacks into a left column so the four stones keep room in the rack. */
+/* Desktop: a stone left panel holds the tools, the 4x2 rune keys and the Mixer toggle. */
 @media (min-width: 1200px) {
-  .tp-toolbar {
-    grid-template-columns: max-content;
-    align-content: start;
-    justify-items: start;
-    gap: 10px;
+  .tp-dock {
+    grid-template-columns: clamp(280px, 19vw, 360px) minmax(0, 1fr);
+  }
+
+  .tp-hud-overlay .tp-toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 16px 14px;
+    background:
+      linear-gradient(160deg, #ffffff10, transparent 45%, #00000047),
+      var(--tp-stone-tex) 0 0 / 384px,
+      #615a6a;
+    background-blend-mode: normal, multiply, normal;
+    box-shadow: inset 0 0 0 1px #0d0a10, inset 1px 1px #ffffff14, inset 0 14px 22px #00000040, inset 0 -3px #141017, 4px 0 10px #0000004d;
+  }
+
+  .tp-primary-tools {
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+
+  .tp-hud-overlay .tp-toolbar > .tp-group {
+    display: grid;
+    grid-template-columns: repeat(4, 44px);
+    gap: 12px 10px;
+    justify-content: center;
+  }
+
+  .tp-hud-overlay .tp-toolbar .tp-swatch {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    background:
+      var(--tp-rune-cut) center / 66% no-repeat,
+      radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tp-rune) 62%, transparent), transparent 74%),
+      linear-gradient(160deg, #31282f, #1b161c);
+    border: 1px solid color-mix(in srgb, var(--tp-rune) 50%, #1a141c);
+    border-radius: 8px;
+    box-shadow: inset 0 1px #ffffff1f, inset 0 0 14px color-mix(in srgb, var(--tp-rune) 36%, transparent), 0 0 12px color-mix(in srgb, var(--tp-rune) 34%, transparent), 0 2px 3px #0b0811b3;
+  }
+
+  .tp-hud-overlay .tp-toolbar .tp-swatch[aria-pressed='true'] {
+    outline: 2px solid var(--tp-amber);
+    outline-offset: 3px;
+    box-shadow: inset 0 1px #ffffff1f, inset 0 0 14px color-mix(in srgb, var(--tp-rune) 44%, transparent), 0 0 16px color-mix(in srgb, var(--tp-rune) 50%, transparent), 0 2px 3px #0b0811b3;
   }
 
   .tp-hud-overlay .tp-mixer-toggle {
-    grid-column: 1;
+    min-width: 96px;
   }
 
   .tp-critter-options {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
   }
 
   .tp-camera-controls {
@@ -923,10 +1025,17 @@ const CSS = `
     padding-inline-start: 16px;
   }
 
+  /* Stones keep a tombstone width on wide screens and sit centred in the rack. */
+  .tp-ch-rail {
+    grid-template-columns: repeat(4, minmax(0, 340px));
+    justify-content: center;
+  }
+
   .tp-hud-overlay .tp-ch-title {
     font-size: clamp(18px, 1.5vw, 22px);
   }
 }
+
 
 /* Narrower screens: the rack drops under the toolbar; the camera cluster is a column beside the mixer. */
 @media (max-width: 1199px) {
@@ -1327,7 +1436,259 @@ const CSS = `
     padding-inline: 6px;
   }
 }
-`;
+
+/* ---- Stone UI: slab cards, wells and chips ---- */
+.tp-hud-overlay {
+  --tp-muted: #d9d2db;
+}
+
+.tp-hud-overlay .tp-toolbar [hidden] {
+  display: none;
+}
+
+/* Card face: the stone.svg relief multiplied over a mid-grey base, lit from the upper left. */
+.tomb::after {
+  background:
+    linear-gradient(158deg, #ffffff14, transparent 42%, #0000004d),
+    var(--tp-stone-tex) 0 0 / 384px,
+    #615a6a;
+  background-blend-mode: normal, multiply, normal;
+  box-shadow: inset 1px 0 #cbbfd06b, inset -1px 0 #100a18ba, inset 0 1px #e6dbe83d, inset 0 -2px #201821;
+}
+
+/* The voice is sounding: dawMixer sets .playing for the length of the note flash. */
+.tomb.playing {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tp-ch-accent) 70%, transparent));
+}
+
+/* Well: a recessed pocket for selects and control groups. */
+.tp-hud-overlay .well {
+  background: linear-gradient(#1b161e, #251f28);
+  border: 1px solid #120e15;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 5px #0b0810b3, inset 0 -1px #ffffff1f, 0 1px #ffffff14;
+}
+
+.tp-hud-overlay select.well {
+  color: var(--tp-text);
+  padding-inline: 8px;
+}
+
+.tp-ch-controls {
+  padding: 8px 10px;
+}
+
+/* Chip: a small raised stone key (Mute, Solo, Audition, the left-panel tools). */
+.tp-hud-overlay .chip,
+.tp-hud-overlay .tp-toolbar button:not(.tp-swatch),
+.tp-hud-overlay .tp-camera-controls button {
+  color: #efe6e3;
+  background: linear-gradient(#3d353f, #2a242c);
+  border: 1px solid #5d4f5c;
+  border-radius: 6px;
+  box-shadow: inset 0 1px #ffffff26, inset 0 -2px #00000066, 0 2px 2px #0b0811b3;
+}
+
+.tp-hud-overlay .chip:hover,
+.tp-hud-overlay .tp-toolbar button:not(.tp-swatch):hover,
+.tp-hud-overlay .tp-camera-controls button:hover {
+  background: linear-gradient(#4a404c, #342d37);
+  border-color: #8f7d8a;
+}
+
+.tp-hud-overlay .tp-camera-controls button[aria-pressed='true'] {
+  color: #f7c993;
+  border-color: #e0a060;
+  box-shadow: inset 0 0 8px #f09a4a2e, 0 0 8px #f09a4a40;
+}
+
+.tp-hint,
+.tp-camera-controls:empty {
+  display: none;
+}
+
+.tp-panel-foot {
+  display: contents;
+}
+
+/* Phones and tablets: the instrument well and the controls dissolve into the compact body grid. */
+@media (max-width: 849px) {
+  .tp-ch-body {
+    gap: 4px 10px;
+    align-content: space-between;
+  }
+
+  .tp-ch-controls,
+  .tp-ch-settings {
+    display: contents;
+  }
+
+  .tp-ch-instrument {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .tp-ch-body .tp-ch-fader {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+
+  .tp-ch-octave {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .tp-ch-body .tp-ch-slider:not(.tp-ch-fader) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+/* Desktop cards: icon, then a name plate, an instrument well, a controls well and the chip row. */
+@media (min-width: 850px) {
+  .tp-ch-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .tp-ch-head .tp-ch-signal {
+    order: -1;
+  }
+
+  .tp-ch-head::before {
+    content: '';
+    width: 38px;
+    height: 38px;
+    background: color-mix(in srgb, var(--tp-ch-accent) 62%, #d9d0cc);
+    -webkit-mask: var(--tp-ch-icon) center / contain no-repeat;
+    mask: var(--tp-ch-icon) center / contain no-repeat;
+    filter: drop-shadow(0 -1px 0 #0e0a12) drop-shadow(0 1px 0 #ffffff33);
+  }
+
+  .tomb[data-type='ghost'] {
+    --tp-ch-icon: url('${ICON_ROOT}ghost.svg');
+  }
+
+  .tomb[data-type='pumpkin'] {
+    --tp-ch-icon: url('${ICON_ROOT}pumpkin.svg');
+  }
+
+  .tomb[data-type='bat'] {
+    --tp-ch-icon: url('${ICON_ROOT}bat.svg');
+  }
+
+  .tomb[data-type='spider'] {
+    --tp-ch-icon: url('${ICON_ROOT}spider.svg');
+  }
+
+  /* Name plate: a recessed stone tablet under the icon. */
+  .tp-hud-overlay .tomb-title {
+    min-height: 34px;
+    padding: 4px 22px;
+    background:
+      linear-gradient(#00000059, #0000002e),
+      var(--tp-stone-tex) 0 0 / 384px,
+      #4f4959;
+    background-blend-mode: normal, multiply, normal;
+    border: 1px solid #14101a;
+    border-radius: 6px;
+    box-shadow: inset 0 2px 4px #0000009e, 0 1px #ffffff26;
+  }
+
+  .tp-hud-overlay .tomb-title:hover {
+    background:
+      linear-gradient(#00000047, #00000024),
+      var(--tp-stone-tex) 0 0 / 384px,
+      #5a5367;
+    background-blend-mode: normal, multiply, normal;
+    border-color: #14101a;
+  }
+
+  .tp-ch-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tp-ch-controls {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .tp-ch-settings {
+    align-content: space-between;
+  }
+}
+
+/* Left panel: the rune tray is a well, with the hint line and the bottom row under it. */
+@media (min-width: 1200px) {
+  .tp-hud-overlay .tp-toolbar > .tp-group {
+    padding: 12px;
+    background: linear-gradient(#1b161e, #251f28);
+    border: 1px solid #120e15;
+    border-radius: 10px;
+    box-shadow: inset 0 2px 5px #0b0810b3, inset 0 -1px #ffffff1f, 0 1px #ffffff14;
+  }
+
+  .tp-hint {
+    display: block;
+    margin: 0;
+    max-width: 100%;
+    text-align: center;
+    color: #e9e2e6;
+    font: 500 12px/1.35 var(--tp-ui);
+    text-shadow: 0 1px #0c090f99;
+  }
+
+  .tp-panel-foot {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: auto;
+  }
+}
+/* Mixer closed (wide screens): the panel takes the whole width and centres its controls in one band. */
+@media (min-width: 1200px) {
+  .tp-dock:has(.tp-mixer[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tp-dock:has(.tp-mixer[hidden]) .tp-dock-rack {
+    display: none;
+  }
+
+  .tp-hud-overlay .tp-dock:has(.tp-mixer[hidden]) .tp-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px 36px;
+    padding-block: 18px 14px;
+  }
+
+  .tp-hud-overlay .tp-dock:has(.tp-mixer[hidden]) .tp-toolbar > .tp-group {
+    grid-template-columns: repeat(8, 44px);
+  }
+
+  .tp-dock:has(.tp-mixer[hidden]) .tp-critter-options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .tp-dock:has(.tp-mixer[hidden]) .tp-panel-foot {
+    margin-top: 0;
+  }
+
+  .tp-dock:has(.tp-mixer[hidden]) .tp-hint {
+    order: 4;
+    flex-basis: 100%;
+  }
+}`;
 
 export function injectSpookyHudStyle(): void {
   if (document.getElementById(STYLE_ID)) return;
@@ -1341,6 +1702,6 @@ export function injectSpookyHudStyle(): void {
     ctx.putImageData(new ImageData(grain, SLATE_GRAIN_SIZE), 0, 0);
   }
   const texture = ctx ? `url("${stone.toDataURL()}")` : 'none';
-  style.textContent = `.tp-hud-overlay { --tp-grain: ${texture}; }\n${CSS}`;
+  style.textContent = `.tp-hud-overlay { --tp-grain: ${texture}; --tp-stone-tex: url("${stoneUrl}"); }\n${CSS}`;
   document.head.appendChild(style);
 }

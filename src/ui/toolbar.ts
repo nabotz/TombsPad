@@ -627,15 +627,36 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   critterOptions.className = 'tp-critter-options';
   critterOptions.append(types.element, directions.element, modes.element);
 
+  const TOOL_HINTS: Record<ToolName, string> = {
+    paint: 'Pick a rune, then click or drag on the altar.',
+    erase: 'Click or drag over runes to clear them.',
+    critter: 'Pick a critter, then click a tile to place it.',
+  };
+  const hint = document.createElement('p');
+  hint.className = 'tp-hint';
+  hint.textContent = TOOL_HINTS.paint;
+
   const syncTools = (): void => {
     if (!canvas) return;
     const tool = canvas.getActiveTool();
     tools.setPressed(tool);
+    hint.textContent = TOOL_HINTS[tool];
     colours.element.hidden = tool === 'critter';
     critterOptions.hidden = tool !== 'critter';
   };
 
-  toolbar.append(primaryTools, colours.element, critterOptions, mixerToggleBtn);
+  // Bottom row of the left panel: Mixer and 3D Tilt. Below 1200 px it dissolves (display: contents)
+  // and 3D Tilt stays in the camera cluster, so the phone layout keeps its budget.
+  const panelFoot = document.createElement('div');
+  panelFoot.className = 'tp-panel-foot';
+  panelFoot.append(mixerToggleBtn);
+  toolbar.append(primaryTools, colours.element, hint, critterOptions, panelFoot);
+  const widePanel = window.matchMedia('(min-width: 1200px)');
+  const placeViewToggle = (wide: boolean): void => {
+    (wide ? panelFoot : cameraControls).append(viewToggleBtn);
+  };
+  placeViewToggle(widePanel.matches);
+  widePanel.addEventListener('change', ({ matches }) => placeViewToggle(matches));
   const dockRack = document.createElement('div');
   dockRack.className = 'tp-dock-rack';
   dockRack.append(cameraControls, mixer.element);
