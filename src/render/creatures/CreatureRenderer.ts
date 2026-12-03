@@ -1,4 +1,4 @@
-﻿// CreatureRenderer - Manages Three.js meshes for critters
+// CreatureRenderer - Manages Three.js meshes for critters
 // Syncs with game state and interpolates movement between beats
 //
 // NOTE: Particles are inert until updateParticles(deltaTime) is called.
@@ -23,7 +23,29 @@ interface CritterMesh {
   fromCell: GridCell;
   /** Grid cell behind targetPosition. */
   toCell: GridCell;
+  /**
+   * Beat phase at which this mesh starts its walk. 0 for every critter except one added mid-beat,
+   * which stands on its cell until this phase and then covers the walk in the rest of the beat.
+   */
+  startPhase: number;
   critter: Critter;
+}
+
+/** Options for CreatureRenderer.update. */
+export interface CreatureUpdateOptions {
+  /**
+   * Current beat phase (0..1). A critter id that gets a new mesh in this call starts its walk at
+   * this phase, so a critter placed mid-beat appears on the cell it was placed on and still
+   * arrives at its next cell on the beat. Ignored when not finite.
+   */
+  readonly enterPhase?: number;
+}
+
+/** Latest phase a walk may start at, so the remaining beat never has zero length. */
+const MAX_ENTER_PHASE = 0.99;
+
+function sameCell(a: GridCell, b: GridCell): boolean {
+  return a.x === b.x && a.y === b.y;
 }
 
 const HEADING: Readonly<Record<Direction, number>> = {
@@ -90,8 +112,16 @@ export class CreatureRenderer {
    *   `next` starts and stays at its `next` cell.
    * Meshes whose id is missing from the live set, or whose type changed, are removed.
    * `next` is only read; the caller must not schedule its notes.
+   * `options.enterPhase` only affects meshes created in this call (see CreatureUpdateOptions).
+   * An existing mesh keeps its start phase while its start cell stays the same, so a second edit in
+   * the same beat (including turning it) does not make a just-placed critter jump.
    */
-  update(state: State, next?: State): void {
+  update(state: State, next?: State, options?: CreatureUpdateOptions): void {
+    const rawEnter = options?.enterPhase;
+    const enterPhase =
+      rawEnter !== undefined && Number.isFinite(rawEnter)
+        ? Math.min(MAX_ENTER_PHASE, Math.max(0, rawEnter))
+        : 0;
     const currentById = new Map(state.critters.map((critter) => [critter.id, critter]));
     const live = (next ?? state).critters;
     const liveById = new Map(live.map((critter) => [critter.id, critter]));
@@ -114,6 +144,9 @@ export class CreatureRenderer {
       if (existing) {
         // Both ends come from the states, so the result never depends on how far the last
         // interpolate() got.
+        // Only a new start cell ends the entry. Turning a just-placed critter changes its target
+        // but not its start, so it keeps standing; a real step always moves fromCell.
+        if (!sameCell(existing.fromCell, fromCell)) existing.startPhase = 0;
         existing.currentPosition.copy(from);
         existing.targetPosition.copy(to);
         existing.fromCell = { x: fromCell.x, y: fromCell.y };
@@ -135,6 +168,7 @@ export class CreatureRenderer {
           currentPosition: from,
           fromCell: { x: fromCell.x, y: fromCell.y },
           toCell: { x: critter.position.x, y: critter.position.y },
+          startPhase: enterPhase,
           critter,
         });
       }
@@ -146,14 +180,17 @@ export class CreatureRenderer {
    * @param beatProgress 0.0 at beat start, 1.0 at next beat
    */
   interpolate(beatProgress: number, reducedMotion = false): void {
-    // Apply easing for smooth movement
-    const t = this.easeInOutQuad(beatProgress);
     // Hold the clay poses in short exposures while the path follows the existing audio clock.
     const time = reducedMotion ? 0 : Math.floor((performance.now() / 1000) * 12) / 12;
     const pose = reducedMotion ? 0 : Math.floor(beatProgress * 8) / 8;
 
     for (const mesh of this.critterMeshes.values()) {
-      // Interpolate position
+      // Interpolate position. A mesh with a start phase stays put until it, then walks the rest.
+      const local =
+        mesh.startPhase > 0
+          ? Math.min(1, Math.max(0, (beatProgress - mesh.startPhase) / (1 - mesh.startPhase)))
+          : beatProgress;
+      const t = this.easeInOutQuad(local);
       mesh.group.position.lerpVectors(mesh.currentPosition, mesh.targetPosition, t);
 
       // Call creature-specific animation if available
@@ -167,6 +204,7 @@ export class CreatureRenderer {
       for (const mesh of this.critterMeshes.values()) {
         mesh.currentPosition.copy(mesh.targetPosition);
         mesh.fromCell = mesh.toCell;
+        mesh.startPhase = 0;
       }
     }
   }
