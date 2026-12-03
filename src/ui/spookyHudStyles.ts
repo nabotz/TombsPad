@@ -484,6 +484,38 @@ const CSS = `
   color: var(--tp-text);
 }
 
+/*
+ * Grid size: an axis mark beside a number well cut into the stone, like the selects. Before the
+ * 540 px block on purpose, so its 44 px camera-cluster rule wins on phones. Clicking the mark
+ * focuses the field, so the label is part of the hit area.
+ */
+.tp-grid-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: var(--tp-text);
+  font: 600 12px/1 var(--tp-ui);
+}
+
+.tp-hud-overlay .tp-grid-field input {
+  width: 52px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 2px 4px 8px;
+  font: 600 13px/1 var(--tp-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--tp-text);
+  background: linear-gradient(#1b161e, #251f28);
+  border: 1px solid #5d4f5c;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 5px #0b0810b3, inset 0 -1px #ffffff1f;
+}
+
+.tp-hud-overlay .tp-grid-field input:hover {
+  border-color: #8f7d8a;
+}
+
 .tp-toolbar .tp-label {
   display: none;
 }
@@ -1064,9 +1096,13 @@ const CSS = `
     padding: 9px var(--tp-gutter) 9px 0;
   }
 
-  /* Mixer closed: the cluster lies flat instead of standing as a column. */
+  /*
+   * Mixer closed: the cluster lies flat instead of standing as a column. 3D Tilt, Freecam and the
+   * two grid fields need about 300 px at 390 px wide; wrapping keeps narrower screens unscrolled.
+   */
   .tp-dock-rack:has(> .tp-mixer[hidden]) .tp-camera-controls {
     flex-direction: row;
+    flex-wrap: wrap;
   }
 }
 
@@ -1342,6 +1378,11 @@ const CSS = `
     min-height: 44px;
   }
 
+  /* iOS Safari zooms the page into a field under 16 px on focus; 52 px still fits "32". */
+  .tp-hud-overlay .tp-grid-field input {
+    font-size: 16px;
+  }
+
   .tp-hud-overlay .tp-play-btn {
     min-width: 0;
     padding-inline: 7px;
@@ -1502,8 +1543,7 @@ const CSS = `
   box-shadow: inset 0 0 8px #f09a4a2e, 0 0 8px #f09a4a40;
 }
 
-.tp-hint,
-.tp-camera-controls:empty {
+.tp-hint {
   display: none;
 }
 
@@ -1651,14 +1691,23 @@ const CSS = `
     margin-top: auto;
   }
 }
-/* Mixer closed (wide screens): the panel takes the whole width and centres its controls in one band. */
+/*
+ * Mixer closed (wide screens): the panel centres its controls in one band, and the camera cluster
+ * (Freecam and the grid size) stands as a column at the band's right edge.
+ */
 @media (min-width: 1200px) {
   .tp-dock:has(.tp-mixer[hidden]) {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .tp-dock:has(.tp-mixer[hidden]) .tp-dock-rack {
-    display: none;
+    align-content: center;
+  }
+
+  .tp-dock:has(.tp-mixer[hidden]) .tp-camera-controls {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px var(--tp-gutter) 12px 16px;
   }
 
   .tp-hud-overlay .tp-dock:has(.tp-mixer[hidden]) .tp-toolbar {

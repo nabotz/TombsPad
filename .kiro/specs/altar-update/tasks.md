@@ -222,21 +222,22 @@ Every task keeps `npm run lint`, `npm test` and `npm run build` green. Tasks mar
     - If PR #32 adds a Canvas step-render callback, pass the next state to `creatures.update(state, next)` from the `startApp` side of that callback; if it does not, task 1.4 already covers this, so record that in the handoff summary
     - _Requirements: 4.4_
 
-- [ ] 7. Wire the Freecam and grid controls
-  - [~] 7.1 Freecam button and grid inputs in the toolbar
+- [x] 7. Wire the Freecam and grid controls
+  - Also merged the Demo button into Examples here (the demo groove is the first entry; the Demo button is gone), per the team lead's comment on PR #33.
+  - [x] 7.1 Freecam button and grid inputs in the toolbar
     - Edit `src/ui/toolbar.ts`: add a Freecam toggle `<button>` (`aria-pressed`, `title`, `aria-label`) and labelled width and height `<input type="number" min="8" max="32" step="1">` to the camera cluster from task 2.3
     - Extend the toolbar connect API with `onFreecamToggle`, `onGridSizeChange(w, h)`, `syncFreecam(active)` and `syncGridSize(w, h)`
     - _Requirements: 6.1, 7.1, 1.4_
 
-  - [~] 7.2 Styles for the new controls
+  - [x] 7.2 Styles for the new controls
     - Edit `src/ui/spookyHudStyles.ts`: give the Freecam button and grid inputs 44×44 px hit areas, the HUD contrast tokens and a pressed state, and keep the camera cluster inside 390 px
     - _Requirements: 1.4, 1.5, 1.6_
 
-  - [~] 7.3 Connect the Freecam button and the Esc key
+  - [x] 7.3 Connect the Freecam button and the Esc key
     - Edit `src/ui/startApp.ts`: the Freecam button calls `enterFreecam` or `leaveFreecam` and `toolbar.syncFreecam`; Esc calls `leaveFreecam` only while Freecam is active and the start card is not visible
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-  - [~] 7.4 Connect the grid inputs
+  - [x] 7.4 Connect the grid inputs
     - Edit `src/ui/startApp.ts`: on `change`, pass the values through `clampGridSize` to `applyGridSize`, then `toolbar.syncGridSize` with the clamped size; also sync after `loadState`, Start blank and the initial link load
     - Confirm Share and `writeShareHash` encode `state` (the Active_Field) and never the Stash
     - _Requirements: 7.1, 7.2, 9.1_

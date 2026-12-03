@@ -39,13 +39,18 @@ import { resolveInitialState } from './initialState.js';
 import { isScaleId, normalizeTempo } from './playbackSettings.js';
 import { buildShareUrl } from './shareUrl.js';
 import { createStartOverlay } from './startOverlay.js';
+import type { StartOverlayHandle } from './startOverlay.js';
 import { mountToolbar } from './toolbar.js';
 
 /** Largest particle/scene delta step per frame, so a background tab stays stable. */
 const MAX_FRAME_DT = 0.05;
 
-const AUDIO_HINT = 'Click anywhere to start the sound. Press Demo to hear a ready-made tune.';
-const EMPTY_ALTAR_HINT = 'Altar is empty \u2014 paint runes or press Demo.';
+const AUDIO_HINT = 'Click anywhere to start the sound, or pick the demo groove in Examples.';
+const EMPTY_ALTAR_HINT = 'Altar is empty \u2014 paint runes or pick one from Examples.';
+/** Shown in the toast's hint slot while Freecam is active. */
+const FREECAM_HINT = 'Freecam: WASD move, Q/E up/down, middle-drag to look, Esc to leave';
+/** First entry of the Examples picker: the same groove as the start card's Play demo. */
+const DEMO_EXAMPLE_NAME = 'Demo groove';
 /** Asked before an example replaces an altar that has painted cells or critters. */
 const REPLACE_ALTAR_QUESTION = 'Replace the current altar with this example?';
 /** Keys whose keydown is not a user activation (MDN, User activation), so cannot resume audio. */
@@ -79,18 +84,25 @@ const FREECAM_KEYS: ReadonlyMap<string, FreecamKeyFlag> = new Map<string, Freeca
 ]);
 
 /**
- * Altar controls for the HUD. The toolbar's Freecam button and grid inputs (task 7) call these.
- * None of them push onto Canvas's Undo stack.
+ * Altar controls for the HUD. The toolbar's Freecam button and grid inputs, and Esc, call these,
+ * and each one keeps the toolbar in sync. None of them push onto Canvas's Undo stack.
  */
 export interface AltarControls {
   /**
    * Resizes the Altar to `width` x `height` cells (each clamped to 8-32) through the Stash.
    * Clears Canvas's undo stack. Does nothing when the clamped size equals the current one.
+   * Either way the grid inputs then show the real size.
    */
   applyGridSize(width: number, height: number): void;
-  /** Starts Freecam from the current camera (switching a 2D view to 3D first). No-op if active. */
+  /**
+   * Starts Freecam from the current camera (switching a 2D view to 3D first), presses the Freecam
+   * button and shows the Freecam hint. No-op if active.
+   */
   enterFreecam(): void;
-  /** Ends Freecam and returns the camera to Canvas's front view. No-op if not active. */
+  /**
+   * Ends Freecam, returns the camera to Canvas's front view, releases the Freecam button and
+   * clears the hint. No-op if not active.
+   */
   leaveFreecam(): void;
   isFreecamActive(): boolean;
 }
@@ -222,8 +234,10 @@ export function startApp(container: HTMLElement): AltarControls {
     }
   };
 
+  // Not while Freecam is active: this message would stay over the Freecam hint, and painting is
+  // off anyway. leaveFreecam calls it again.
   const updateEmptyHint = (): void => {
-    if (!hasAnyContent(state)) {
+    if (!freecamActive && !hasAnyContent(state)) {
       toolbar.setMessage(EMPTY_ALTAR_HINT, 'empty');
     }
   };
@@ -312,14 +326,18 @@ export function startApp(container: HTMLElement): AltarControls {
   canvas.restoreState({ grid: state.grid });
   setGameState(state);
   creatures.update(state);
+  toolbar.syncGridSize(state.grid.width, state.grid.height);
 
-  const dismissHint = (): void => toolbar.setHint(null);
+  // Clears the audio hint. While Freecam is active the hint slot holds the Freecam hint instead.
+  const dismissHint = (): void => toolbar.setHint(freecamActive ? FREECAM_HINT : null);
 
   // Applies a whole new State (Demo, an example) at its own grid size and clears the Stash
   // (Requirement 7.7). restoreState clears Canvas's undo stack.
+  // A new tune starts at the front view with painting on, so Freecam ends first.
   // CreatureRenderer keeps an existing mesh when a critter id comes back, and preset ids start at
   // 0 like any altar's, so drop every mesh first and let update() build each critter at its cell.
   const loadState = (next: State): void => {
+    leaveFreecam();
     state = next;
     stash = EMPTY_STASH;
     sizeAltar(state.grid.width, state.grid.height);
@@ -328,13 +346,17 @@ export function startApp(container: HTMLElement): AltarControls {
     creatures.update({ ...state, critters: [] });
     creatures.update(state);
     popover.focusCritter(null);
+    toolbar.syncGridSize(state.grid.width, state.grid.height);
   };
 
   // Resizes the Altar through the Stash (Requirements 7.3-7.9, 8). `state` is set before
   // restoreState, whose onGridChange merges the grid into `state`. setGridSize clears Canvas's
   // undo stack and nothing is pushed onto it, so Undo never crosses a resize (Requirement 8).
+  // While Freecam is active, sizeAltar recomputes its bounds and Canvas keeps the Freecam pose.
+  // Both paths end with the grid inputs showing the real size, also after a clamp.
   const applyGridSize = (width: number, height: number): void => {
     if (clampGridSize(width) === state.grid.width && clampGridSize(height) === state.grid.height) {
+      toolbar.syncGridSize(state.grid.width, state.grid.height);
       return; // same size: keep the undo stack
     }
     const resized = resizeGrid(state, stash, width, height);
@@ -350,6 +372,7 @@ export function startApp(container: HTMLElement): AltarControls {
       popover.focusCritter(null);
     }
     updateEmptyHint();
+    toolbar.syncGridSize(state.grid.width, state.grid.height);
   };
 
   /** Plain copy of the scene camera's position and orientation. */
@@ -396,6 +419,10 @@ export function startApp(container: HTMLElement): AltarControls {
     freecamActive = true;
     canvas.setPaintingEnabled(false); // Freecam drags never paint (Requirement 6.4)
     applyFreecamPose();
+    // The hint replaces any message, so a persistent "Altar is empty" cannot hide it.
+    toolbar.setMessage(null);
+    toolbar.setHint(FREECAM_HINT);
+    toolbar.syncFreecam(freecamActive);
   };
 
   // Canvas puts the camera back at its front view for the current mode (Requirement 6.3).
@@ -406,6 +433,9 @@ export function startApp(container: HTMLElement): AltarControls {
     canvas.setCameraPose(null);
     canvas.setPaintingEnabled(true);
     freecamPose = frontViewPose(state.grid);
+    toolbar.setHint(null);
+    toolbar.syncFreecam(freecamActive);
+    updateEmptyHint();
   };
 
   /** This frame's Freecam input; the look deltas are consumed. */
@@ -443,6 +473,26 @@ export function startApp(container: HTMLElement): AltarControls {
   });
   // A key released while the tab is in the background never sends keyup.
   window.addEventListener('blur', clearFreecamInput);
+
+  /** The start card, while this launch shows one (set in the start-card branch below). */
+  let startCard: StartOverlayHandle | null = null;
+
+  // Esc closes the topmost thing first, one layer per press:
+  //  1. the start card: modal, and its own listener starts blank (Freecam cannot be on then);
+  //  2. the More sheet: its document listener runs before this window listener and marks the key
+  //     handled with preventDefault;
+  //  3. the Inspector, while Freecam is on (with Freecam off, Esc leaves it alone as before);
+  //  4. Freecam itself (Requirement 6.2).
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+    if (!freecamActive || startCard?.isVisible() === true) return;
+    event.preventDefault();
+    if (!popover.element.hidden) {
+      popover.focusCritter(null);
+      return;
+    }
+    leaveFreecam();
+  });
 
   // Middle-drag looks around while Freecam is active. Dragging right turns right (yaw is positive
   // to the left) and dragging up looks up (pitch is positive up). Canvas ignores the press
@@ -500,23 +550,36 @@ export function startApp(container: HTMLElement): AltarControls {
     toolbar.setMessage('Copy the link below.', 'info');
   };
 
-  const examples = getExamplePaintings();
+  // Examples picker entries: the demo groove first, then the example paintings. Each entry
+  // builds its State when picked.
+  const pickerEntries: ReadonlyArray<{ readonly name: string; build(): State }> = [
+    { name: DEMO_EXAMPLE_NAME, build: createDemoState },
+    ...getExamplePaintings().map((example) => ({ name: example.name, build: () => example.state })),
+  ];
 
-  /** Loading discards the current altar, and Canvas's undo cannot bring it back. */
+  /**
+   * Loading discards the current altar and the Stash, and Canvas's undo cannot bring either back,
+   * so ask when either holds work (cells set aside by a shrink count too).
+   */
   const confirmReplace = (): boolean =>
-    !hasAnyContent(state) || window.confirm(REPLACE_ALTAR_QUESTION);
+    (!hasAnyContent(state) && stash.cells.length === 0 && stash.critters.length === 0) ||
+    window.confirm(REPLACE_ALTAR_QUESTION);
 
-  // Same path as an example. The start card calls this directly: its altar is always empty.
-  const runLoadDemo = (): void => {
+  // Loads a whole new altar and starts playing. No page reload: that would bring back the start
+  // card and need another audio gesture.
+  const playLoadedAltar = (next: State, message: string): void => {
     void unlockAndPreload();
     dismissHint();
-    loadState(createDemoState());
+    loadState(next);
     setPlaying(true);
-    toolbar.syncDawControls();
+    toolbar.syncDawControls(); // the new tempo, scale and Play state
     toolbar.setCopyField(null);
-    toolbar.setMessage('Demo loaded.', 'success');
-    writeShareHash(); // so Share and a refresh keep the demo
+    toolbar.setMessage(message, 'success');
+    writeShareHash(); // so Share and a refresh keep it
   };
+
+  // The start card's Play demo. It skips the confirm: the start card's altar is always empty.
+  const runLoadDemo = (): void => playLoadedAltar(createDemoState(), 'Demo loaded.');
 
   toolbar.connect(canvas, critterTool, {
     getTempo: () => state.tempo,
@@ -542,22 +605,21 @@ export function startApp(container: HTMLElement): AltarControls {
     setMasterVolume: (volume) => setMasterVolume(volume),
     getCameraMode: () => canvas.getCameraMode(),
     setCameraMode: (mode) => canvas.setCameraMode(mode),
-    loadDemo: () => {
-      if (confirmReplace()) runLoadDemo();
+    // enterFreecam and leaveFreecam also sync the button; this covers the no-op case too.
+    onFreecamToggle: () => {
+      if (freecamActive) leaveFreecam();
+      else enterFreecam();
+      toolbar.syncFreecam(freecamActive);
     },
-    examples: examples.map((example) => example.name),
+    // applyGridSize ends with toolbar.syncGridSize from state.grid, also when nothing changed.
+    onGridSizeChange: (width, height) => applyGridSize(clampGridSize(width), clampGridSize(height)),
+    examples: pickerEntries.map((entry) => entry.name),
+    // Every entry, the demo groove included, runs the old Demo path: confirm, load, play, hash.
     loadExample: (index) => {
-      if (!Number.isInteger(index) || index < 0 || index >= examples.length) return;
-      const example = examples[index];
+      if (!Number.isInteger(index) || index < 0 || index >= pickerEntries.length) return;
+      const entry = pickerEntries[index];
       if (!confirmReplace()) return;
-      // No page reload: that would bring back the start card and need another audio gesture.
-      void unlockAndPreload();
-      dismissHint();
-      loadState(example.state);
-      toolbar.syncDawControls(); // the preset's tempo and scale
-      toolbar.setCopyField(null);
-      toolbar.setMessage(`Loaded example: ${example.name}`, 'success');
-      writeShareHash(); // so Share and a refresh keep the preset
+      playLoadedAltar(entry.build(), `Loaded example: ${entry.name}`);
     },
     copyShareLink: () => {
       const url = writeShareHash();
@@ -632,16 +694,20 @@ export function startApp(container: HTMLElement): AltarControls {
     };
     const beginBlank = (): void => {
       closeStart();
+      // The modal card blocks the Freecam button, so this is a no-op guard for AltarControls.
+      leaveFreecam();
       // Start blank keeps the new, empty altar but clears the Stash (Requirement 7.7).
       stash = EMPTY_STASH;
       if (sizeAltar(state.grid.width, state.grid.height)) {
         canvas.restoreState({ grid: state.grid });
       }
+      toolbar.syncGridSize(state.grid.width, state.grid.height);
       void unlockAndPreload();
       dismissHint();
       updateEmptyHint();
     };
     const startOverlay = createStartOverlay({ onPlayDemo: beginDemo, onStartBlank: beginBlank });
+    startCard = startOverlay;
     const backdrop = startOverlay.element;
     const startButtons = Array.from(backdrop.querySelectorAll('button'));
     // A click on the dim area around the card starts blank, like the card's own button.
