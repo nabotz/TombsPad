@@ -242,6 +242,14 @@ export function startApp(container: HTMLElement): AltarControls {
     }
   };
 
+  // Redraws the critters after an edit. While playing, each critter keeps walking toward its cell
+  // in step(state), like the step path below, so an edit mid-beat does not snap every critter
+  // back to the cell it started the beat on. With the same beat phase, interpolate puts an
+  // unchanged critter exactly where it already was. step() is pure: the preview is only read.
+  const syncCreatures = (): void => {
+    creatures.update(state, isPlaying() ? step(state).state : undefined);
+  };
+
   const popover = createCritterPopover({
     getCritter: (id) => state.critters.find((c) => c.id === id),
     getScaleId: () => state.scaleId,
@@ -251,7 +259,7 @@ export function startApp(container: HTMLElement): AltarControls {
         critters: state.critters.map((c) => (c.id === id ? { ...c, direction } : c)),
       };
       setGameState(state);
-      creatures.update(state);
+      syncCreatures();
     },
     onRemove: (id: CritterId) => {
       const removed = removeCritterById(state, id);
@@ -261,7 +269,7 @@ export function startApp(container: HTMLElement): AltarControls {
       }
       state = removed.state;
       setGameState(state);
-      creatures.update(state);
+      syncCreatures();
       updateEmptyHint();
     },
     onSyncMixer: () => toolbar.syncDawControls(),
@@ -283,7 +291,7 @@ export function startApp(container: HTMLElement): AltarControls {
       const prevIds = new Set(state.critters.map((c) => c.id));
       state = next;
       setGameState(state);
-      creatures.update(state);
+      syncCreatures();
       toolbar.setMessage(null);
       const added = state.critters.find((c) => !prevIds.has(c.id));
       if (added) {
@@ -365,7 +373,7 @@ export function startApp(container: HTMLElement): AltarControls {
     sizeAltar(state.grid.width, state.grid.height);
     canvas.restoreState({ grid: state.grid });
     setGameState(state);
-    creatures.update(state);
+    syncCreatures();
     // Close the Inspector when its critter went into the Stash (Requirement 7.8).
     const focusedId = popover.getFocusedId();
     if (focusedId !== null && !state.critters.some((c) => c.id === focusedId)) {
