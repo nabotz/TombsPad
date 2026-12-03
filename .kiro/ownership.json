@@ -45,6 +45,9 @@
 
     "src/core/model/": "nabotz",
     "src/core/share/": "nabotz",
+    "src/ui/three/": "nabotz",
+    "tests/ui/three/": "nabotz",
+    ".kiro/specs/three-hud-mixer/": "nabotz",
     "tests/": "nabotz",
     ".kiro/": "nabotz",
     ".kiro/specs/core-model/": "nabotz",
