@@ -6,6 +6,10 @@
  * Freecam), WebGLRenderer, a width x height grid (16x16 by default) of raised 3D rune tiles with
  * carved graveyard symbols, beat bounce, a per-tile carving glow + hover ring, and the spooky stage.
  * Handles paint/erase actions, undo stack, grid resizing, and grid state restoration.
+ *
+ * Frame_Manager seams: setRenderManager hands the drawing buffer size and every render to a
+ * caller, setAltarViewport limits picking and camera framing to the altar's part of the canvas,
+ * and onContextLost / onContextRestored report WebGL context loss.
  */
 
 import * as THREE from 'three';
@@ -14,9 +18,28 @@ import { GRID_MAX_SIZE, GRID_MIN_SIZE } from '../../core/model/constants';
 import { cellAt, withCell } from '../../core/model/grid';
 import { createInitialState } from '../../core/model/state';
 import type { Grid, Cell, ColorIndex } from '../../core/model/types';
+import {
+  framingFov,
+  isValidAltarViewport,
+  pointerToNdc,
+  type AltarViewportRect,
+} from './altarViewport';
 import { cellCenter, gridFramingScale } from './gridLayout';
 import { createSpookyStage, type SpookyStageHandle } from './spookyStage';
 import { drawRune, drawRuneMask, RUNES } from './runePalette';
+
+export type { AltarViewportRect } from './altarViewport';
+
+/**
+ * Takes over the drawing buffer and the render call from Canvas (the Frame_Manager in
+ * src/ui/three/). See `setRenderManager`.
+ */
+export interface RenderManager {
+  /** Draws one full frame. Canvas calls it wherever it would otherwise render. */
+  renderFrame(): void;
+  /** Brings the drawing buffer and every viewport in line with the page after a resize. */
+  syncSizes(): void;
+}
 
 /** Tools selectable on the canvas. */
 export type CanvasTool = 'paint' | 'erase' | 'critter';
@@ -159,9 +182,48 @@ let hoverOutline: THREE.LineSegments | null = null;
 /** Override render callback (e.g. for external render loops) */
 let renderOverride: (() => void) | null = null;
 
+/** Set by setRenderManager. While set it owns the drawing buffer size and every render. */
+let renderManager: RenderManager | null = null;
+
+/** Set by setAltarViewport: the altar's rect in canvas CSS px, or null for the whole canvas. */
+let altarViewport: AltarViewportRect | null = null;
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
+
+/** Renders one frame: the render manager if set, else the render override, else the scene. */
+function renderNow(): void {
+  if (renderManager) renderManager.renderFrame();
+  else if (renderOverride) renderOverride();
+  else if (renderer && scene && camera) renderer.render(scene, camera);
+}
+
+/**
+ * Adds `cb` to `callbacks` and returns a function that removes it. Each call adds its own entry,
+ * so the same function subscribed twice runs twice and each unsubscribe removes one.
+ */
+function subscribe(callbacks: Set<() => void>, cb: () => void): () => void {
+  const entry = (): void => cb();
+  callbacks.add(entry);
+  return () => {
+    callbacks.delete(entry);
+  };
+}
+
+/**
+ * Calls each callback subscribed when the event fired. One that throws is logged and the rest
+ * still run.
+ */
+function notifyAll(callbacks: ReadonlySet<() => void>, event: string): void {
+  for (const cb of [...callbacks]) {
+    try {
+      cb();
+    } catch (error) {
+      console.error(`Canvas ${event} callback threw:`, error);
+    }
+  }
+}
 
 /**
  * The carving material for one slot, shared by every tile painted with it. drawRune paints the
@@ -319,6 +381,8 @@ export function initCanvas(container: HTMLElement) {
   cameraMode = '3d';
   cameraPoseOverridden = false;
   paintingEnabled = true;
+  renderManager = null;
+  altarViewport = null;
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
   // Sharp on HiDPI screens; capped at 2 to keep phones with 3x screens fast.
@@ -424,11 +488,18 @@ export function initCanvas(container: HTMLElement) {
   let isPointerDown = false;
   let lastPaintedKey = '';
 
+  /** The pointer in NDC over the altar viewport (null outside it), or over the whole canvas. */
+  function pointerNdc(event: PointerEvent): { x: number; y: number } | null {
+    if (!renderer) return null;
+    const box = renderer.domElement.getBoundingClientRect();
+    return pointerToNdc(event.clientX, event.clientY, box, altarViewport);
+  }
+
   function raycastCell(event: PointerEvent): { col: number; row: number } | null {
     if (!renderer || !camera) return null;
-    const rect = renderer.domElement.getBoundingClientRect();
-    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    const ndc = pointerNdc(event);
+    if (!ndc) return null;
+    mouse.set(ndc.x, ndc.y);
     raycaster.setFromCamera(mouse, camera);
     const hits = raycaster.intersectObjects(meshGrid, false);
     if (hits.length === 0) return null;
@@ -457,6 +528,8 @@ export function initCanvas(container: HTMLElement) {
   renderer.domElement.addEventListener('pointerdown', (event) => {
     // Painting is off (Freecam): no stroke, no capture, no tool action.
     if (!paintingEnabled) return;
+    // Outside the altar viewport (over the mixer, say): no stroke, no capture, no onCellClick.
+    if (!pointerNdc(event)) return;
     isPointerDown = true;
     lastPaintedKey = '';
     // Capture the pointer so pointerup still reaches the canvas when the button is released outside it.
@@ -503,6 +576,16 @@ export function initCanvas(container: HTMLElement) {
     if (hoverOutline) hoverOutline.visible = false;
   });
 
+  // ----- Framing and context-loss state -----
+
+  /** Size in CSS px the camera was last framed for, and the size onResize last reported. */
+  let frameWidth = 0;
+  let frameHeight = 0;
+  /** True between a webglcontextlost event and the next webglcontextrestored. */
+  let contextLost = false;
+  const contextLostCallbacks = new Set<() => void>();
+  const contextRestoredCallbacks = new Set<() => void>();
+
   // ----- Public API object -----
   const api = {
     /**
@@ -522,6 +605,9 @@ export function initCanvas(container: HTMLElement) {
      * Called with the canvas size in CSS pixels after every resize, including the refits that
      * setCameraMode, setGridSize and a size-changing restoreState do, since those change
      * getViewportWorldHeight.
+     * While setAltarViewport holds a rect it gets the rect's size instead: on those refits, when
+     * setAltarViewport changes the size, and on a container resize only when the size it last
+     * reported differs.
      */
     onResize: null as ((width: number, height: number) => void) | null,
 
@@ -555,8 +641,7 @@ export function initCanvas(container: HTMLElement) {
       api.onGridChange?.(grid);
       updateMeshColor(col, row, colorIndex as ColorIndex);
       api.triggerCellPulse(col, row);
-      if (renderOverride) renderOverride();
-      else if (renderer && scene && camera) renderer.render(scene, camera);
+      renderNow();
     },
 
     /**
@@ -578,8 +663,7 @@ export function initCanvas(container: HTMLElement) {
       }
       api.onGridChange?.(grid);
       updateMeshColor(col, row, null);
-      if (renderOverride) renderOverride();
-      else if (renderer && scene && camera) renderer.render(scene, camera);
+      renderNow();
     },
 
     /**
@@ -598,8 +682,7 @@ export function initCanvas(container: HTMLElement) {
       undoStack.pop();
       api.onGridChange?.(grid);
       updateMeshColor(entry.col, entry.row, entry.prev.colorIndex ?? null);
-      if (renderOverride) renderOverride();
-      else if (renderer && scene && camera) renderer.render(scene, camera);
+      renderNow();
     },
 
     /** The current grid. It is the live object, not a copy; treat it as read-only. */
@@ -629,8 +712,7 @@ export function initCanvas(container: HTMLElement) {
           updateMeshColor(col, row, colorIndex);
         }
       }
-      if (renderOverride) renderOverride();
-      else if (renderer && scene && camera) renderer.render(scene, camera);
+      renderNow();
     },
 
     /**
@@ -777,7 +859,8 @@ export function initCanvas(container: HTMLElement) {
     /**
      * World units the viewport height spans at the built-in camera's framing distance, for the
      * current camera mode and grid size. Divide the drawing-buffer height by it for pixels per
-     * world unit. A setCameraPose pose does not change it.
+     * world unit; while setAltarViewport holds a rect, divide the altar viewport's height in
+     * buffer pixels instead. A setCameraPose pose does not change it.
      */
     getViewportWorldHeight(): number {
       const { distance } = getBaseParams(cameraMode);
@@ -798,45 +881,163 @@ export function initCanvas(container: HTMLElement) {
 
     /**
      * Replaces Canvas's own renderer.render call (after edits and resizes) with `fn`, for
-     * example a bloom composer. Null restores the default.
+     * example a bloom composer. Null restores the default. A render manager set by
+     * setRenderManager takes precedence over it.
      */
     setRenderOverride(fn: (() => void) | null): void {
       renderOverride = fn;
+    },
+
+    /**
+     * Hands the drawing buffer and every render to `manager` (the Frame_Manager), or takes them
+     * back with null.
+     * Non-null: Canvas no longer calls renderer.setSize or renders itself. Wherever it renders
+     * (paintCell, eraseCell, undo, restoreState, setGridSize, setCameraMode, resizes, a context
+     * restore) it calls `manager.renderFrame()`, ahead of any render override; a container or
+     * window resize calls `manager.syncSizes()` instead of renderer.setSize. Canvas still sets
+     * the camera's aspect and fov, from the altar viewport when one is set, else from the
+     * container as before. Setting a manager does not render.
+     * Null, after a manager: restores the default path (render override, else renderer.render)
+     * and refits once like a resize: renderer.setSize to the container, camera framing,
+     * onResize, render. The pixel ratio is left as the manager set it.
+     */
+    setRenderManager(manager: RenderManager | null): void {
+      const removed = renderManager !== null && manager === null;
+      renderManager = manager;
+      if (removed) resize();
+    },
+
+    /**
+     * Limits picking and camera framing to `rect`, the altar's part of the canvas, or restores
+     * the whole canvas with null. `rect` is in CSS pixels relative to the canvas element's
+     * top-left corner, y down (the Frame_Manager's Layout_Area convention, with `width` and
+     * `height` for its `w` and `h`). A rect with a non-finite field, or a width or height that is
+     * not above 0, is ignored and the previous one is kept.
+     * Picking: a pointer maps to NDC inside the rect; outside it, it hits nothing, hides the
+     * hover outline, starts no stroke and does not call onCellClick.
+     * Framing: the camera's aspect and fov come from the rect's size, so the grid fits it.
+     * When the size used for framing changes, refits the camera and calls onResize with it. Does
+     * not render; the next frame shows the change.
+     */
+    setAltarViewport(rect: AltarViewportRect | null): void {
+      if (rect !== null && !isValidAltarViewport(rect)) return;
+      altarViewport =
+        rect === null ? null : { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      const frame = altarViewport ?? containerSize();
+      if (frame.width === frameWidth && frame.height === frameHeight) return;
+      frameCamera(frame.width, frame.height);
+      api.onResize?.(frame.width, frame.height);
+    },
+
+    /**
+     * Calls `cb` when the WebGL context is lost (`webglcontextlost` on the canvas). Canvas calls
+     * preventDefault on the event first, so the browser can restore the context. A callback that
+     * throws is logged and does not stop the others. Returns a function that unsubscribes `cb`.
+     */
+    onContextLost(cb: () => void): () => void {
+      return subscribe(contextLostCallbacks, cb);
+    },
+
+    /**
+     * Calls `cb` when the WebGL context comes back (`webglcontextrestored` on the canvas), after
+     * Canvas has marked its rune carving textures, glow masks and the stage's stone grain for
+     * upload and before it renders once (render manager, else render override, else
+     * renderer.render). A callback that throws is logged and does not stop the others. Returns a
+     * function that unsubscribes `cb`.
+     */
+    onContextRestored(cb: () => void): () => void {
+      return subscribe(contextRestoredCallbacks, cb);
+    },
+
+    /** True between a `webglcontextlost` event and the next `webglcontextrestored`. */
+    isContextLost(): boolean {
+      return contextLost;
     },
   };
 
   // ----- Resize handling -----
 
-  function resize(): void {
-    if (!renderer || !camera) return;
-    const w = container.clientWidth || FALLBACK_SIZE;
-    const h = container.clientHeight || FALLBACK_SIZE;
-    renderer.setSize(w, h);
+  /** The container's size in CSS px, FALLBACK_SIZE for a side that reports 0. */
+  function containerSize(): { width: number; height: number } {
+    return {
+      width: container.clientWidth || FALLBACK_SIZE,
+      height: container.clientHeight || FALLBACK_SIZE,
+    };
+  }
 
-    const aspect = w / h;
-    const { baseFov } = getBaseParams(cameraMode);
-    if (aspect >= 1) {
-      camera.fov = baseFov;
-    } else {
-      const baseHalfTan = Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
-      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(baseHalfTan / aspect));
-    }
+  /** Sets the camera's aspect and fov for a `width` x `height` frame and records that size. */
+  function frameCamera(width: number, height: number): void {
+    frameWidth = width;
+    frameHeight = height;
+    if (!camera) return;
+    const aspect = width / height;
+    camera.fov = framingFov(getBaseParams(cameraMode).baseFov, aspect);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
+  }
 
-    api.onResize?.(w, h);
+  /**
+   * Sizes the drawing buffer to the container (or asks the render manager to sync), frames the
+   * camera for the altar viewport or the container, calls onResize and renders. `notify` is
+   * 'always' for the refits that change getViewportWorldHeight and for container resizes without
+   * an altar viewport; 'ifChanged' calls onResize only when the framed size changed.
+   */
+  function resize(notify: 'always' | 'ifChanged' = 'always'): void {
+    if (!renderer || !camera) return;
+    const size = containerSize();
+    if (renderManager) renderManager.syncSizes();
+    else renderer.setSize(size.width, size.height);
 
-    if (renderOverride) renderOverride();
-    else if (scene) renderer.render(scene, camera);
+    const frame = altarViewport ?? size;
+    const changed = frame.width !== frameWidth || frame.height !== frameHeight;
+    frameCamera(frame.width, frame.height);
+
+    if (notify === 'always' || changed) api.onResize?.(frame.width, frame.height);
+
+    renderNow();
+  }
+
+  /** ResizeObserver / window resize: onResize only on a size change while a rect is set. */
+  function onContainerResize(): void {
+    resize(altarViewport ? 'ifChanged' : 'always');
   }
 
   resize();
 
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(resize).observe(container);
+    new ResizeObserver(onContainerResize).observe(container);
   } else {
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', onContainerResize);
   }
+
+  // ----- WebGL context loss -----
+
+  /**
+   * Marks the textures Canvas owns for upload: the rune carving textures, the glow masks and
+   * the stage's stone grain. The turf texture inside the stage is not reachable from here; three
+   * re-uploads it anyway, because its own restore handler (registered first) starts from empty
+   * GPU state.
+   */
+  function markTexturesForUpload(): void {
+    for (const material of runeMaterials) {
+      if (material.map) material.map.needsUpdate = true;
+    }
+    for (const mask of runeMasks) mask.needsUpdate = true;
+    if (stageHandle) stageHandle.stoneGrain.needsUpdate = true;
+  }
+
+  renderer.domElement.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    contextLost = true;
+    notifyAll(contextLostCallbacks, 'onContextLost');
+  });
+
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    markTexturesForUpload();
+    notifyAll(contextRestoredCallbacks, 'onContextRestored');
+    renderNow();
+  });
 
   return api;
 }
