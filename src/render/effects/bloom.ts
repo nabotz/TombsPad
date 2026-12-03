@@ -48,13 +48,6 @@ export interface BloomSetup {
   render(): void;
   /** Resize composer and bloom pass, in logical pixels. Ignores non-finite or <= 0. No-op after dispose. */
   setSize(width: number, height: number): void;
-  /**
-   * Resize composer and bloom pass in buffer (device) pixels, ignoring the renderer's pixel
-   * ratio, so the targets match a sub-area of the canvas exactly. Rounds to whole pixels;
-   * ignores non-finite or < 1. A later `setSize` call switches back to logical pixels.
-   * No-op after dispose.
-   */
-  setBufferSize(width: number, height: number): void;
   /** Live tuning. Throws RangeError on invalid values. No-op after dispose. */
   setOptions(options: BloomOptions): void;
   /** Free passes, render targets and composer. Idempotent. Leaves renderer, scene and camera alone. */
@@ -140,21 +133,6 @@ export function setupBloom(
       composer.setSize(width, height);
       // UnrealBloomPass.setSize resizes its targets but not its `resolution` field.
       bloomPass.resolution.set(width * pixelRatio, height * pixelRatio);
-    },
-
-    setBufferSize(width: number, height: number): void {
-      if (disposed) return;
-      const w = Math.round(width);
-      const h = Math.round(height);
-      if (!isValidDimension(w) || !isValidDimension(h)) return;
-      // A composer pixel ratio of 1 makes its logical size equal to buffer pixels. Tracking it
-      // in `pixelRatio` lets a later setSize call restore the renderer's ratio.
-      if (pixelRatio !== 1) {
-        pixelRatio = 1;
-        composer.setPixelRatio(1);
-      }
-      composer.setSize(w, h);
-      bloomPass.resolution.set(w, h);
     },
 
     setOptions(next: BloomOptions): void {
