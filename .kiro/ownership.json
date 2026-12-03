@@ -19,6 +19,8 @@
     "src/core/scale.ts": "sendori",
     "tests/core/scale.test.ts": "sendori",
     "tests/core/scale.prop.test.ts": "sendori",
+    "tests/audio/": "sendori",
+    "tests/render/scene/": "sendori",
     "src/core/model/defaultStep.ts": "sendori",
     "tests/core/model/defaultStep.test.ts": "sendori",
     "tests/core/model/defaultStep.prop.test.ts": "sendori",
