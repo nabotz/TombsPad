@@ -75,6 +75,21 @@ describe('CreatureRenderer enter phase', () => {
     expect(mesh(scene).position.distanceTo(onPlaced)).toBeLessThan(1e-9);
   });
 
+  it('turning a just-placed critter in the same beat keeps it standing on its cell', () => {
+    const scene = new THREE.Scene();
+    const renderer = new CreatureRenderer(scene, GRID);
+    renderer.update(placed, next, { enterPhase: 0.7 });
+    // Turned to face up: same start cell, a new next cell.
+    const turned = withCritters([{ ...ghostAt(3), direction: 'up' }]);
+    const turnedNext = withCritters([{ ...ghostAt(3), position: { x: 3, y: 3 }, direction: 'up' }]);
+    renderer.update(turned, turnedNext, { enterPhase: 0.75 });
+    // Still standing at the original entry phase; before the fix it jumped to the middle of the walk.
+    renderer.interpolate(0.7);
+    expect(mesh(scene).position.distanceTo(onPlaced)).toBeLessThan(1e-9);
+    renderer.interpolate(1);
+    expect(mesh(scene).position.distanceTo(standingPosition(turnedNext))).toBeLessThan(1e-9);
+  });
+
   it('the start phase ends at the beat: the next walk uses the whole beat', () => {
     const scene = new THREE.Scene();
     const renderer = new CreatureRenderer(scene, GRID);

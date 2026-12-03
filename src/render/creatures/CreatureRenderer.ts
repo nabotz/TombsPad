@@ -113,8 +113,8 @@ export class CreatureRenderer {
    * Meshes whose id is missing from the live set, or whose type changed, are removed.
    * `next` is only read; the caller must not schedule its notes.
    * `options.enterPhase` only affects meshes created in this call (see CreatureUpdateOptions).
-   * An existing mesh keeps its start phase while its two cells stay the same, so a second edit in
-   * the same beat does not make a just-placed critter jump.
+   * An existing mesh keeps its start phase while its start cell stays the same, so a second edit in
+   * the same beat (including turning it) does not make a just-placed critter jump.
    */
   update(state: State, next?: State, options?: CreatureUpdateOptions): void {
     const rawEnter = options?.enterPhase;
@@ -144,12 +144,9 @@ export class CreatureRenderer {
       if (existing) {
         // Both ends come from the states, so the result never depends on how far the last
         // interpolate() got.
-        if (
-          !sameCell(existing.fromCell, fromCell) ||
-          !sameCell(existing.toCell, critter.position)
-        ) {
-          existing.startPhase = 0;
-        }
+        // Only a new start cell ends the entry. Turning a just-placed critter changes its target
+        // but not its start, so it keeps standing; a real step always moves fromCell.
+        if (!sameCell(existing.fromCell, fromCell)) existing.startPhase = 0;
         existing.currentPosition.copy(from);
         existing.targetPosition.copy(to);
         existing.fromCell = { x: fromCell.x, y: fromCell.y };
