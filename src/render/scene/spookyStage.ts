@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { addGraveyardGround } from './graveyardGround';
+import { cellCenter, gridFramingScale, REFERENCE_GRID_SIZE } from './gridLayout';
 import { createSlateGrain, SLATE_GRAIN_SIZE } from './slateGrain';
 
 export const STAGE_BACKGROUND = '#13131a';
@@ -28,12 +29,27 @@ function createStoneGrain(): THREE.DataTexture {
   return texture;
 }
 
-/** The plinth leaves the 16×16 playing surface clear, with the lanterns and graves on its ledge. */
-export function createSpookyStage(scene: THREE.Scene): SpookyStageHandle {
+/**
+ * The plinth leaves the `size.width` × `size.height` playing surface clear (16×16 by default),
+ * with the lanterns and graves on its ledge. Everything that rings the grid moves out with its
+ * edges; heights and part sizes stay as tuned for 16×16. Fog thins as the grid grows, so the
+ * Altar looks the same from Canvas's camera, which backs off by the same factor.
+ */
+export function createSpookyStage(
+  scene: THREE.Scene,
+  size: { readonly width: number; readonly height: number } = {
+    width: REFERENCE_GRID_SIZE,
+    height: REFERENCE_GRID_SIZE,
+  },
+): SpookyStageHandle {
+  const { width, height } = size;
+  // How far each edge sits from where it is on the 16×16 layout the numbers below were tuned for.
+  const dx = (width - REFERENCE_GRID_SIZE) / 2;
+  const dz = (height - REFERENCE_GRID_SIZE) / 2;
   const group = new THREE.Group();
   group.name = 'spooky-stage';
   scene.background = new THREE.Color(STAGE_BACKGROUND);
-  scene.fog = new THREE.FogExp2(STAGE_BACKGROUND, 0.006);
+  scene.fog = new THREE.FogExp2(STAGE_BACKGROUND, 0.006 / gridFramingScale(width, height));
 
   const resources: { dispose(): void }[] = [];
   const track = <T extends { dispose(): void }>(resource: T): T => {
@@ -64,30 +80,38 @@ export function createSpookyStage(scene: THREE.Scene): SpookyStageHandle {
   const lightSlate = stone(0x74717a);
   const trim = stone(0x62564b);
 
-  const plinthSize = 19.5;
+  const plinthWidth = 19.5 + 2 * dx;
+  const plinthDepth = 19.5 + 2 * dz;
   const plinthHeight = 0.33;
   const plinthY = -1.12;
-  const disposeGround = addGraveyardGround(group, plinthSize, plinthY - plinthHeight / 2);
-  place(group, block(plinthSize, plinthHeight, plinthSize, 0.13), darkSlate, 0, plinthY, 0);
-  place(group, block(19.1, 0.66, 19.1, 0.13), slate, 0, -0.76, 0);
-  place(group, block(19.25, 0.1, 19.25, 0.04), trim, 0, -0.43, 0);
-  place(group, block(18.95, 0.18, 18.95, 0.07), darkSlate, 0, -0.3, 0);
+  // The ground takes one size; the larger side keeps every tuft off the plinth.
+  const disposeGround = addGraveyardGround(
+    group,
+    Math.max(plinthWidth, plinthDepth),
+    plinthY - plinthHeight / 2,
+  );
+  place(group, block(plinthWidth, plinthHeight, plinthDepth, 0.13), darkSlate, 0, plinthY, 0);
+  place(group, block(19.1 + 2 * dx, 0.66, 19.1 + 2 * dz, 0.13), slate, 0, -0.76, 0);
+  place(group, block(19.25 + 2 * dx, 0.1, 19.25 + 2 * dz, 0.04), trim, 0, -0.43, 0);
+  place(group, block(18.95 + 2 * dx, 0.18, 18.95 + 2 * dz, 0.07), darkSlate, 0, -0.3, 0);
 
-  const longBorder = block(16.67, 0.22, 0.37, 0.045);
-  const sideBorder = block(0.37, 0.22, 15.95, 0.045);
+  const longBorder = block(16.67 + 2 * dx, 0.22, 0.37, 0.045);
+  const sideBorder = block(0.37, 0.22, 15.95 + 2 * dz, 0.045);
   for (const sign of [-1, 1]) {
-    place(group, longBorder, slate, 0, -0.115, sign * 8.18);
-    place(group, sideBorder, slate, sign * 8.18, -0.115, 0);
+    place(group, longBorder, slate, 0, -0.115, sign * (8.18 + dz));
+    place(group, sideBorder, slate, sign * (8.18 + dx), -0.115, 0);
   }
 
   // Ashlar joints along each edge of the base, outside the raycastable tiles.
   const coping = block(0.93, 0.22, 0.48, 0.055);
   for (const sign of [-1, 1]) {
-    for (let i = 0; i < 16; i += 1) {
-      const position = i - 7.5;
+    for (let i = 0; i < width; i += 1) {
       const material = i % 5 === 0 ? lightSlate : slate;
-      place(group, coping, material, position, -0.13, sign * 9.06);
-      const side = place(group, coping, material, sign * 9.06, -0.13, position);
+      place(group, coping, material, cellCenter(i, width), -0.13, sign * (9.06 + dz));
+    }
+    for (let i = 0; i < height; i += 1) {
+      const material = i % 5 === 0 ? lightSlate : slate;
+      const side = place(group, coping, material, sign * (9.06 + dx), -0.13, cellCenter(i, height));
       side.rotation.y = Math.PI / 2;
     }
   }
@@ -121,7 +145,8 @@ export function createSpookyStage(scene: THREE.Scene): SpookyStageHandle {
   ] as const;
   for (const [x, z, yaw, scale] of stones) {
     const grave = new THREE.Group();
-    grave.position.set(x, -0.19, z);
+    // Graves stay on the side ledges, spread along them in proportion to the grid depth.
+    grave.position.set(x + Math.sign(x) * dx, -0.19, z * (height / REFERENCE_GRID_SIZE));
     grave.rotation.set(-0.1, yaw, yaw * 0.24);
     grave.scale.setScalar(scale);
     group.add(grave);
@@ -142,11 +167,13 @@ export function createSpookyStage(scene: THREE.Scene): SpookyStageHandle {
   const finial = track(new THREE.OctahedronGeometry(0.068));
   const flameGeometry = track(new THREE.IcosahedronGeometry(0.183, 1));
   const up = new THREE.Vector3(0, 1, 0);
+  const lanternX = 8.9 + dx;
+  const lanternZ = 8.9 + dz;
   for (const [index, [x, z]] of [
-    [-8.9, -8.9],
-    [8.9, -8.9],
-    [-8.9, 8.9],
-    [8.9, 8.9],
+    [-lanternX, -lanternZ],
+    [lanternX, -lanternZ],
+    [-lanternX, lanternZ],
+    [lanternX, lanternZ],
   ].entries()) {
     place(group, lowerBase, slate, x, -0.08, z);
     place(group, post, darkSlate, x, 0.32, z);
@@ -186,7 +213,7 @@ export function createSpookyStage(scene: THREE.Scene): SpookyStageHandle {
   const motePositions = new Float32Array(moteCount * 3);
   for (let i = 0; i < moteCount; i += 1) {
     const angle = i * 2.39996;
-    const radius = 8 + ((i * 37) % 100) * 0.047;
+    const radius = Math.max(width, height) / 2 + ((i * 37) % 100) * 0.047;
     motePositions[i * 3] = Math.cos(angle) * radius;
     motePositions[i * 3 + 1] = 0.22 + ((i * 53) % 100) * 0.025;
     motePositions[i * 3 + 2] = Math.sin(angle) * radius;
