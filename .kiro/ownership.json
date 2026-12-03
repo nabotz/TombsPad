@@ -28,6 +28,7 @@
     "src/ui/spookyHudStyles.ts": "sendori",
     "src/ui/initialState.ts": "sendori",
     "tests/ui/initialState.test.ts": "sendori",
+    "tests/ui/initialState.prop.test.ts": "sendori",
     ".kiro/specs/canvas-painting/": "sendori",
     ".kiro/specs/audio-engine/": "sendori",
     "docs/kiro-log/sendori.md": "sendori",
