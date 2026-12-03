@@ -118,7 +118,7 @@ export function placeCritter(
     return {
       success: false,
       state,
-      error: `Maximum ${MAX_CRITTERS} critters reached`,
+      error: 'Maximum critters reached',
     };
   }
 
