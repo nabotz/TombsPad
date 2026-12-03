@@ -169,13 +169,18 @@ export function startApp(container: HTMLElement): void {
     onError: (message) => toolbar.setMessage(message, 'error'),
   });
 
+  // Visual lead of one beat. The scheduler plays a step's notes at the beat boundary where the
+  // step runs, and the frame loop then interpolates over the beat after it. So each critter
+  // stands on the cell it just reached (where its note sounds now) and walks toward its cell in
+  // step(state), arriving at the next boundary as that note sounds. step() is pure, so the
+  // preview is only read for positions: it is never sent to the scheduler and its notes are
+  // never played. update() sets both ends, so no interpolate(1) is needed first.
   let stepsTaken = 0;
   setStepFn((s) => {
     stepsTaken += 1;
     const result = step(s);
     state = result.state;
-    creatures.interpolate(1, reducedMotion.matches);
-    creatures.update(state);
+    creatures.update(state, step(state).state);
     for (const note of result.notes) {
       if (!reducedMotion.matches) creatures.triggerNoteEffect(note);
       canvas.triggerCellPulse(note.x, note.y);

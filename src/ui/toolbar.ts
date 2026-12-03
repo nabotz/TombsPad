@@ -335,10 +335,45 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const projectGroup = document.createElement('div');
   projectGroup.className = 'tp-project-controls';
-  projectGroup.append(viewToggleBtn, demoButton, exampleSelect, shareButton);
+  projectGroup.id = 'tp-project-group';
+  projectGroup.append(demoButton, exampleSelect, shareButton);
+
+  // Camera cluster in the dock's right-hand rack; Freecam and grid controls join it later.
+  const cameraControls = document.createElement('div');
+  cameraControls.className = 'tp-camera-controls';
+  cameraControls.setAttribute('role', 'group');
+  cameraControls.setAttribute('aria-label', 'Camera');
+  cameraControls.append(viewToggleBtn);
+
+  // Phones: one disclosure button reveals the same projectGroup node set; CSS moves its box.
+  const MORE_TIP = 'More: show or hide Demo, Examples and Share.';
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'tp-more';
+  moreButton.textContent = 'More';
+  setTip(moreButton, MORE_TIP, true);
+  moreButton.setAttribute('aria-controls', projectGroup.id);
+  const setMoreOpen = (open: boolean): void => {
+    moreButton.setAttribute('aria-expanded', String(open));
+    topHud.dataset.moreOpen = String(open);
+  };
+  const isMoreOpen = (): boolean => moreButton.getAttribute('aria-expanded') === 'true';
+  setMoreOpen(false);
+  moreButton.addEventListener('click', () => setMoreOpen(!isMoreOpen()));
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isMoreOpen()) return;
+    const focusWasInside = topHud.contains(document.activeElement);
+    setMoreOpen(false);
+    if (focusWasInside) moreButton.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!isMoreOpen()) return;
+    if (event.target instanceof Node && topHud.contains(event.target)) return;
+    setMoreOpen(false);
+  });
 
   dawGroup.append(playButton, bpmWrap, scaleSelect, masterWrap);
-  topHud.append(brandWrap, projectGroup, dawGroup);
+  topHud.append(brandWrap, moreButton, projectGroup, dawGroup);
 
   const toast = document.createElement('div');
   toast.className = 'tp-toast';
@@ -601,7 +636,10 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   };
 
   toolbar.append(primaryTools, colours.element, critterOptions, mixerToggleBtn);
-  dock.append(toolbar, mixer.element);
+  const dockRack = document.createElement('div');
+  dockRack.className = 'tp-dock-rack';
+  dockRack.append(cameraControls, mixer.element);
+  dock.append(toolbar, dockRack);
   bottomWrap.appendChild(dock);
 
   container.replaceWith(overlay);

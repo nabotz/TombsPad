@@ -136,6 +136,11 @@ const CSS = `
   justify-self: end;
 }
 
+/* Desktop and tablet: the project cluster stays inline, so the More disclosure is hidden. */
+.tp-hud-overlay .tp-more {
+  display: none;
+}
+
 .tp-hud-overlay :is(button, select) {
   min-height: 32px;
   min-width: 0;
@@ -357,8 +362,16 @@ const CSS = `
   pointer-events: none;
 }
 
+/* Status_Line: exactly one 18 px line; long text is cut with an ellipsis. Flat: no top-lip highlight. */
 .tp-toast {
   left: 12px;
+  box-shadow: 0 2px 5px #100b1480;
+  height: 18px;
+  padding-block: 0;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tp-audio-status {
@@ -381,6 +394,35 @@ const CSS = `
 
 .tp-toolbar > .tp-group {
   gap: 7px;
+}
+
+/* Dock: edit controls on the left, the camera + mixer rack in the third column. */
+.tp-dock {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.tp-dock > .tp-toolbar {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.tp-dock-rack {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.tp-camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  color: var(--tp-text);
 }
 
 .tp-toolbar .tp-label {
@@ -456,11 +498,28 @@ const CSS = `
   transform: rotate(45deg);
 }
 
+/* Outer mixer box: picker row, then the rail. [hidden] (0,2,0) still beats this display. */
 .tp-mixer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px var(--tp-gutter) 15px;
+}
+
+/* The four stones. Desktop: one row of four; under 849 px it becomes a scroll rail. */
+.tp-ch-rail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(10px, 1.4vw, 22px);
-  padding: 9px var(--tp-gutter) 15px;
+}
+
+/* Channel picker: phones and tablets only. */
+.tp-ch-picker {
+  display: none;
 }
 
 .tp-ch-strip {
@@ -554,22 +613,47 @@ const CSS = `
   opacity: 1;
 }
 
+/*
+ * Engraved title: a dark cut (#1b1620) with a 1 px lit lower lip, over a soft accent glow.
+ * The glow is at least 64% accent under every glyph, so the cut keeps >= 4.5:1 on all four stones.
+ */
 .tp-hud-overlay .tp-ch-title {
+  position: relative;
+  isolation: isolate;
   min-height: 32px;
   padding: 0 8px;
   font: 600 clamp(20px, 2.05vw, 28px)/1 var(--tp-display);
   letter-spacing: 0.065em;
-  color: #efe2d2;
-  text-shadow: 0 -1px #19101e, 0 1px #c0a9a059, 0 2px 2px #281d29;
+  color: #1b1620;
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--tp-ch-accent) 55%, #fff6e6);
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
 
+.tp-hud-overlay .tp-ch-title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px -6px;
+  border-radius: 999px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--tp-ch-accent) 82%, transparent) 60%,
+    color-mix(in srgb, var(--tp-ch-accent) 64%, transparent)
+  );
+  filter: blur(3px);
+  pointer-events: none;
+}
+
 .tp-hud-overlay .tp-ch-title:hover {
-  color: var(--tp-ch-accent);
+  color: #1b1620;
   background: transparent;
   border-color: transparent;
+}
+
+.tp-hud-overlay .tp-ch-title:hover::before {
+  filter: blur(3px) brightness(1.12);
 }
 
 .tp-ch-actions {
@@ -710,6 +794,20 @@ const CSS = `
   --tp-fader-cap: linear-gradient(#ebd9c9 0 2px, #b3a0aa 2px 4px, #594753 4px 5px, var(--tp-ch-accent) 5px 7px, #a38e97 7px 10px, #5d4957 10px);
 }
 
+/*
+ * Vertical fader: writing-mode turns the range upright (Chromium 121+, Firefox 120+, Safari 17.4+),
+ * so height is the track length; direction: rtl puts the minimum at the bottom. No rotate() hack.
+ * Older Firefox reads the orient="vertical" attribute set in dawMixer.ts; older WebKit falls back
+ * to the native slider-vertical, which already runs bottom-to-top, so direction is reset there.
+ */
+@supports not (writing-mode: vertical-lr) {
+  .tp-ch-fader input {
+    direction: ltr;
+    -webkit-appearance: slider-vertical;
+    appearance: slider-vertical;
+  }
+}
+
 .tp-ch-fader input::-webkit-slider-thumb {
   appearance: none;
   width: 25px;
@@ -799,6 +897,70 @@ const CSS = `
   gap: 8px;
 }
 
+/* Desktop: the toolbar stacks into a left column so the four stones keep room in the rack. */
+@media (min-width: 1200px) {
+  .tp-toolbar {
+    grid-template-columns: max-content;
+    align-content: start;
+    justify-items: start;
+    gap: 10px;
+  }
+
+  .tp-hud-overlay .tp-mixer-toggle {
+    grid-column: 1;
+  }
+
+  .tp-critter-options {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .tp-camera-controls {
+    padding: 9px var(--tp-gutter) 0 16px;
+  }
+
+  .tp-dock-rack > .tp-mixer {
+    padding-inline-start: 16px;
+  }
+
+  .tp-hud-overlay .tp-ch-title {
+    font-size: clamp(18px, 1.5vw, 22px);
+  }
+}
+
+/* Narrower screens: the rack drops under the toolbar; the camera cluster is a column beside the mixer. */
+@media (max-width: 1199px) {
+  .tp-dock > .tp-toolbar {
+    grid-column: 1 / -1;
+  }
+
+  .tp-dock-rack {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tp-dock-rack > .tp-mixer {
+    grid-column: 1;
+    grid-row: 1;
+    padding-inline-end: 8px;
+  }
+
+  .tp-camera-controls {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding: 9px var(--tp-gutter) 9px 0;
+  }
+
+  /* Mixer closed: the cluster lies flat instead of standing as a column. */
+  .tp-dock-rack:has(> .tp-mixer[hidden]) .tp-camera-controls {
+    flex-direction: row;
+  }
+}
+
 @media (max-width: 950px) {
   .tp-top-hud {
     grid-template-columns: auto 1fr;
@@ -816,20 +978,54 @@ const CSS = `
 }
 
 @media (max-width: 849px) {
-  .tp-mixer {
+  /* The rail bleeds to the mixer edges, so the inline padding moves from the box to its rows. */
+  .tp-mixer,
+  .tp-dock-rack > .tp-mixer {
+    padding-inline: 0;
+  }
+
+  .tp-ch-rail {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: clamp(220px, 79%, 315px);
+    padding-inline: var(--tp-gutter) 8px;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     scroll-snap-type: inline mandatory;
-    scroll-padding-inline: var(--tp-gutter);
+    scroll-padding-inline: var(--tp-gutter) 8px;
     scrollbar-width: thin;
     scrollbar-color: #746b7b #17151e;
   }
 
   .tp-ch-strip {
     scroll-snap-align: start;
+  }
+
+  .tp-ch-picker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding-inline: var(--tp-gutter) 8px;
+  }
+
+  .tp-hud-overlay .tp-ch-pick {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--tp-text);
+    background-color: var(--tp-face);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* Current stone: the channel accent as border and a 3 px underline; the amber focus ring stays. */
+  .tp-hud-overlay .tp-ch-pick[aria-current='true'] {
+    color: var(--tp-ivory);
+    border-color: var(--tp-ch-accent);
+    box-shadow: inset 0 -3px var(--tp-ch-accent), 0 0 6px color-mix(in srgb, var(--tp-ch-accent) 40%, transparent);
   }
 }
 
@@ -860,17 +1056,160 @@ const CSS = `
 }
 
 @media (max-width: 540px) {
+  /*
+   * 390x844 budget with the mixer open: header 100 (4 + 44 + 4 + 44 + 4), toolbar 100 with runes or
+   * 148 with critter options on two lines (4 + 44 + 4 + 92 + 4), rack = mixer 287 (34dvh, inside
+   * 285-300) with the camera column beside it, so the Stage gets 357 or 309 px, never under 303.
+   */
   .tp-hud-overlay {
-    grid-template-rows: auto minmax(260px, 1fr) auto;
+    grid-template-rows: auto minmax(303px, 1fr) auto;
   }
 
   .tp-top-hud {
+    padding-block: 4px;
+    gap: 4px;
+  }
+
+  .tp-toolbar {
+    padding-block: 4px;
+    row-gap: 4px;
+  }
+
+  /* Eight rune keys share 366 px: no gap keeps each hit area 45.75 px wide. */
+  .tp-toolbar > .tp-group {
+    column-gap: 0;
+  }
+
+  /*
+   * Mixer 285-300 px (border-box) = 4 + 44 picker + 4 gap + rail + 6, so the rail gets 227-242 px.
+   * Compact stone = 6 + 44 head + 120 body + 4 + 44 actions + 6 = 224 px, 3 px under the minimum.
+   */
+  .tp-mixer {
+    height: clamp(285px, 34vh, 300px);
+    height: clamp(285px, 34dvh, 300px);
+    padding-block: 4px 6px;
+  }
+
+  /* Phones navigate with the picker; an in-flow scrollbar would eat the rail's vertical budget. */
+  .tp-ch-rail {
+    scrollbar-width: none;
+  }
+
+  .tp-ch-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tp-camera-controls {
+    padding-block: 4px 6px;
+  }
+
+  .tp-ch-strip {
     padding-block: 6px;
-    gap: 6px;
+  }
+
+  /*
+   * Head is one 44 px row: the status sits in the title's bottom 12 px (the title padding keeps the
+   * glyph and glow above it), and the signal pip moves into the arch apex in the stone's top padding.
+   * The status lets taps through, so the title keeps its full 44 px hit area.
+   */
+  .tp-ch-head {
+    grid-template-rows: 44px;
+    gap: 0;
+    margin-bottom: 0;
+  }
+
+  .tp-ch-head > * {
+    grid-area: 1 / 1;
+  }
+
+  .tp-ch-signal {
+    position: absolute;
+    top: 1px;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  .tp-ch-head .tp-ch-status {
+    align-self: end;
+    line-height: 12px;
+    pointer-events: none;
+  }
+
+  .tp-hud-overlay .tp-ch-title {
+    padding-bottom: 12px;
+  }
+
+  .tp-hud-overlay .tp-ch-title::before {
+    inset: 2px -6px 14px;
+  }
+
+  /* Body 120 = settings 44 instrument + 44 octave + 28 reverb + 2 x 2 gap; the fader column is 118. */
+  .tp-ch-settings {
+    gap: 2px;
+  }
+
+  .tp-ch-actions {
+    margin-top: 4px;
+  }
+
+  /* The select keeps its aria-label and tooltip; only the visible word goes. */
+  .tp-ch-instrument {
+    gap: 0;
+    font-size: 0;
   }
 
   .tp-brand {
     font-size: 23px;
+  }
+
+  /* Lift the header above the Stage's toast (z 2) so the More sheet covers it; the start card (z 4) stays on top. */
+  .tp-top-row {
+    z-index: 3;
+  }
+
+  .tp-top-hud {
+    position: relative;
+  }
+
+  .tp-hud-overlay .tp-more {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--tp-ivory);
+  }
+
+  .tp-hud-overlay .tp-more[aria-expanded='true'] {
+    border-color: #877780;
+    background-color: #473944;
+    box-shadow: var(--tp-well);
+  }
+
+  /* Phones: the same projectGroup node becomes a sheet under the header, shown only while More is open. */
+  .tp-top-hud #tp-project-group {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    grid-column: auto;
+    grid-row: auto;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 8px var(--tp-gutter) 10px;
+    color: var(--tp-text);
+    background: var(--tp-slate) var(--tp-face);
+    box-shadow: var(--tp-housing);
+  }
+
+  .tp-top-hud[data-more-open='true'] #tp-project-group {
+    display: flex;
   }
 
   .tp-transport {
@@ -880,7 +1219,17 @@ const CSS = `
   }
 
   .tp-hud-overlay :is(.tp-transport, .tp-project-controls, .tp-toolbar, .tp-start-actions) :is(button, select),
-  .tp-hud-overlay :is(.tp-ch-btn, .tp-ch-select, .tp-ch-oct) {
+  .tp-hud-overlay :is(.tp-ch-btn, .tp-ch-select, .tp-ch-oct, .tp-ch-title, .tp-more) {
+    min-height: 44px;
+  }
+
+  .tp-hud-overlay .tp-toolbar button,
+  .tp-hud-overlay .tp-more {
+    min-width: 44px;
+  }
+
+  .tp-hud-overlay .tp-camera-controls :is(button, select, input) {
+    min-width: 44px;
     min-height: 44px;
   }
 
@@ -953,7 +1302,7 @@ const CSS = `
 
   .tp-ch-fader input {
     width: 44px;
-    height: 104px;
+    height: 84px;
   }
 
   .tp-hud-overlay .tp-ch-settings input[type='range'] {
