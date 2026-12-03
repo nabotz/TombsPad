@@ -338,7 +338,7 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
     - _Requirements: 1.13, 20.2_
 
 - [ ] 8. Stage 1: one renderer, one Pumpkin tombstone and the altar viewport
-  - [~] 8.1 **[BLOCKED: ownership.json return after #33 (H3); Design_Reference commit (H4)]** Hook HUD_3D into `startApp`
+  - [x] 8.1 **[BLOCKED: ownership.json return after #33 (H3); Design_Reference commit (H4)]** Hook HUD_3D into `startApp`
     - Requires `87eed7b` pulled. Edit `src/ui/startApp.ts` only. After the canvas and bloom setup, call `startHud3d` with `canvas.getSceneHandles()`, the bloom setup and `reducedMotion`. When it returns a handle, replace the `canvas.setRenderOverride(() => bloom.render())` call (around line 72) with one that calls `hud.frame`, so altar, composite and UI share the existing `requestAnimationFrame` loop (around line 457)
     - At the note call site that calls `toolbar.pulseChannel(note.critterType)` (around line 187), also call `hud?.pulse(note.critterType)`
     - When the handle is `null`, keep every existing line unchanged so the altar output is identical
