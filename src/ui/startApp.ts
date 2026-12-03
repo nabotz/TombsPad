@@ -14,9 +14,8 @@ import {
   startAudio,
 } from '../audio/AudioEngine';
 import { getBeatPhase, isPlaying, setGameState, setPlaying, setStepFn } from '../audio/scheduler';
-import { step, TEMPO_MAX, TEMPO_MIN } from '../core/model/index.js';
+import { step } from '../core/model/index.js';
 import type { CritterId, Direction, State } from '../core/model/index.js';
-import { encodeState } from '../core/share/index.js';
 import { removeCritterById } from '../core/critters/placement.js';
 import { CreatureRenderer } from '../render/creatures/CreatureRenderer.js';
 import { setupLighting } from '../render/effects/lighting.js';
@@ -24,15 +23,28 @@ import { setupBloom } from '../render/effects/bloom.js';
 import { createCritterPopover } from './critterPopover.js';
 import { bindCritterTool } from './critterTool.js';
 import { createDemoState } from './demoPattern.js';
+import { getExamplePaintings } from './examplePaintings.js';
 import { resolveInitialState } from './initialState.js';
+import { isScaleId, normalizeTempo } from './playbackSettings.js';
+import { buildShareUrl } from './shareUrl.js';
 import { createStartOverlay } from './startOverlay.js';
 import { mountToolbar } from './toolbar.js';
 
 /** Largest particle/scene delta step per frame, so a background tab stays stable. */
 const MAX_FRAME_DT = 0.05;
 
-const AUDIO_HINT = 'Click anywhere to unlock sound. Press Demo to hear all 4 channels.';
+const AUDIO_HINT = 'Click anywhere to start the sound. Press Demo to hear a ready-made tune.';
 const EMPTY_ALTAR_HINT = 'Altar is empty \u2014 paint runes or press Demo.';
+/** Asked before an example replaces an altar that has painted cells or critters. */
+const REPLACE_ALTAR_QUESTION = 'Replace the current altar with this example?';
+/** Keys whose keydown is not a user activation (MDN, User activation), so cannot resume audio. */
+const NON_ACTIVATING_KEYS: ReadonlySet<string> = new Set([
+  'Escape',
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'PrintScreen',
+]);
 
 function hasAnyContent(s: State): boolean {
   if (s.critters.length > 0) return true;
@@ -182,30 +194,58 @@ export function startApp(container: HTMLElement): void {
 
   const dismissHint = (): void => toolbar.setHint(null);
 
+  // Applies a whole new State (Demo, an example). restoreState clears Canvas's undo stack.
+  // CreatureRenderer keeps an existing mesh when a critter id comes back, and preset ids start at
+  // 0 like any altar's, so drop every mesh first and let update() build each critter at its cell.
+  const loadState = (next: State): void => {
+    state = next;
+    canvas.restoreState({ grid: state.grid });
+    setGameState(state);
+    creatures.update({ ...state, critters: [] });
+    creatures.update(state);
+    popover.focusCritter(null);
+  };
+
+  /** Writes the current altar into the hash (replaceState fires no hashchange). Null on failure. */
+  const writeShareHash = (): string | null => {
+    try {
+      const url = buildShareUrl(window.location.href, state);
+      window.history.replaceState(null, '', url);
+      return url;
+    } catch {
+      return null; // encodeState throws a RangeError on an invalid State; not expected here
+    }
+  };
+
+  // Share fallback: the clipboard API is missing outside a secure context and can also refuse.
+  const showCopyField = (url: string): void => {
+    toolbar.setCopyField(url);
+    toolbar.setMessage('Copy the link below.', 'info');
+  };
+
+  const examples = getExamplePaintings();
+
   const runLoadDemo = (): void => {
     void unlockAndPreload();
     dismissHint();
-    const demo = createDemoState();
-    state = demo;
-    canvas.restoreState({ grid: demo.grid });
-    setGameState(state);
-    creatures.update(state);
+    loadState(createDemoState());
     setPlaying(true);
-    popover.focusCritter(null);
     toolbar.syncDawControls();
     toolbar.setMessage('Demo loaded.', 'success');
   };
 
   toolbar.connect(canvas, critterTool, {
     getTempo: () => state.tempo,
-    setTempo: (tempo) => {
-      const clamped = Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, Math.round(tempo)));
-      state = { ...state, tempo: clamped };
+    setTempo: (rawValue) => {
+      const tempo = normalizeTempo(rawValue);
+      if (tempo === null) return; // not a finite number: keep the current tempo
+      state = { ...state, tempo };
       setGameState(state);
     },
     getScaleId: () => state.scaleId,
-    setScaleId: (scaleId) => {
-      state = { ...state, scaleId };
+    setScaleId: (rawValue) => {
+      if (!isScaleId(rawValue)) return; // not one of SCALE_IDS: keep the current scale
+      state = { ...state, scaleId: rawValue };
       setGameState(state);
     },
     getPlaying: () => isPlaying(),
@@ -219,22 +259,46 @@ export function startApp(container: HTMLElement): void {
     getCameraMode: () => canvas.getCameraMode(),
     setCameraMode: (mode) => canvas.setCameraMode(mode),
     loadDemo: runLoadDemo,
-    copyShareLink: async () => {
-      try {
-        const hash = `#${encodeState(state)}`;
-        window.history.replaceState(null, '', hash);
-        const fullUrl = window.location.href;
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          await navigator.clipboard.writeText(fullUrl);
-          toolbar.setMessage('Share link copied to clipboard.', 'success');
-        } else {
-          toolbar.setMessage('Updated URL hash with share link.', 'success');
-        }
-        return true;
-      } catch {
-        toolbar.setMessage('Could not copy share link.', 'error');
+    examples: examples.map((example) => example.name),
+    loadExample: (index) => {
+      if (!Number.isInteger(index) || index < 0 || index >= examples.length) return;
+      const example = examples[index];
+      // Loading discards the current altar, and Canvas's undo cannot bring it back.
+      if (hasAnyContent(state) && !window.confirm(REPLACE_ALTAR_QUESTION)) return;
+      // No page reload: that would bring back the start card and need another audio gesture.
+      void unlockAndPreload();
+      dismissHint();
+      loadState(example.state);
+      toolbar.syncDawControls(); // the preset's tempo and scale
+      toolbar.setCopyField(null);
+      toolbar.setMessage(`Loaded example: ${example.name}`, 'success');
+      writeShareHash(); // so Share and a refresh keep the preset
+    },
+    copyShareLink: () => {
+      const url = writeShareHash();
+      if (url === null) {
+        toolbar.setCopyField(null);
+        toolbar.setMessage('Could not build a share link.', 'error');
         return false;
       }
+      // Typed as always present, but undefined outside a secure context.
+      const clipboard = navigator.clipboard as Clipboard | undefined;
+      if (!clipboard || typeof clipboard.writeText !== 'function') {
+        showCopyField(url);
+        return false;
+      }
+      // Called synchronously in the Share click, so the write runs within the user gesture.
+      return clipboard.writeText(url).then(
+        () => {
+          toolbar.setCopyField(null);
+          toolbar.setMessage('Link copied', 'success');
+          return true;
+        },
+        () => {
+          showCopyField(url);
+          return false;
+        },
+      );
     },
     onAudition: () => {
       audioUnlocked = true;
@@ -259,19 +323,72 @@ export function startApp(container: HTMLElement): void {
     },
   });
 
+  // Escape is not a user activation, so starting with it can leave the AudioContext suspended.
+  // The next activating key press resumes it, as main.ts's first pointerdown does for a click.
+  const resumeAudioOnKey = (event: KeyboardEvent): void => {
+    if (NON_ACTIVATING_KEYS.has(event.key)) return;
+    document.removeEventListener('keydown', resumeAudioOnKey);
+    void unlockAndPreload(); // idempotent: a no-op when audio is already running
+    dismissHint();
+  };
+
   // Haunted Start Card on clean new launch; skipped automatically when opening a share link.
   if (initial.source === 'new' && initial.reason === 'empty') {
-    const startOverlay = createStartOverlay({
-      onPlayDemo: () => {
-        runLoadDemo();
-      },
-      onStartBlank: () => {
-        void unlockAndPreload();
-        dismissHint();
-        updateEmptyHint();
-      },
+    // Every route below runs inside its click/keydown handler, so startAudio() gets the gesture.
+    // Registered only here, so a key pressed while the card is up cannot start sound by itself.
+    const closeStart = (): void => {
+      window.removeEventListener('keydown', onStartKey);
+      document.addEventListener('keydown', resumeAudioOnKey);
+      toolbar.focusFirstControl();
+    };
+    const beginDemo = (): void => {
+      closeStart();
+      runLoadDemo();
+    };
+    const beginBlank = (): void => {
+      closeStart();
+      void unlockAndPreload();
+      dismissHint();
+      updateEmptyHint();
+    };
+    const startOverlay = createStartOverlay({ onPlayDemo: beginDemo, onStartBlank: beginBlank });
+    const backdrop = startOverlay.element;
+    const startButtons = Array.from(backdrop.querySelectorAll('button'));
+    // A click on the dim area around the card starts blank, like the card's own button.
+    backdrop.addEventListener('click', (event) => {
+      if (event.target !== backdrop) return;
+      startOverlay.dismiss();
+      beginBlank();
     });
-    toolbar.getOverlayElement().appendChild(startOverlay.element);
+    // Escape starts blank. Enter on a focused card button clicks it natively; elsewhere it plays
+    // the demo. Tab stays inside the card (aria-modal).
+    function onStartKey(event: KeyboardEvent): void {
+      if (!startOverlay.isVisible()) return;
+      const focused = startButtons.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        startOverlay.dismiss();
+        beginBlank();
+      } else if (event.key === 'Enter' && focused === -1 && !event.isComposing) {
+        // Cancel Enter's default action, which would click the Play button closeStart focuses.
+        event.preventDefault();
+        startOverlay.dismiss();
+        beginDemo();
+      } else if (event.key === 'Tab') {
+        const last = startButtons.length - 1;
+        let next = -1;
+        if (focused === -1) next = 0;
+        else if (event.shiftKey && focused === 0) next = last;
+        else if (!event.shiftKey && focused === last) next = 0;
+        if (next !== -1) {
+          event.preventDefault();
+          startButtons[next]?.focus();
+        }
+      }
+    }
+    window.addEventListener('keydown', onStartKey);
+    toolbar.getOverlayElement().appendChild(backdrop);
+    startButtons[0]?.focus();
   } else {
     if (initial.source === 'new' && initial.reason !== undefined && initial.reason !== 'empty') {
       toolbar.setMessage(
@@ -280,6 +397,7 @@ export function startApp(container: HTMLElement): void {
       );
     }
     toolbar.setHint(AUDIO_HINT);
+    document.addEventListener('keydown', resumeAudioOnKey);
     document.addEventListener(
       'pointerdown',
       () => {
@@ -290,20 +408,29 @@ export function startApp(container: HTMLElement): void {
     );
   }
 
+  // A share link pasted into the address bar of an open tab only changes the hash; reload so
+  // resolveInitialState reads it. Share and examples use replaceState, which fires no hashchange.
+  window.addEventListener('hashchange', () => location.reload());
+
   const toast = container.querySelector<HTMLElement>('.tp-toast');
 
+  // The scheduler steps from a 16 ms timer, so a frame (or several) can land after a beat boundary
+  // but before that beat's step has run. From the phase drop until stepsTaken changes, hold at 1
+  // (the target cell) so critters do not slide back. While paused the phase stays at pausedPhase.
   let lastFrame: number | null = null;
   let elapsedSec = 0;
   let lastPhase = 0;
   let lastSeenSteps = stepsTaken;
+  let holding = false;
   const frame = (now: number): void => {
     const dt = lastFrame === null ? 0 : Math.min((now - lastFrame) / 1000, MAX_FRAME_DT);
     lastFrame = now;
     elapsedSec += dt;
 
     const phase = getBeatPhase();
-    const waitingForStep = phase < lastPhase && stepsTaken === lastSeenSteps;
-    creatures.interpolate(waitingForStep ? 1 : phase, reducedMotion.matches);
+    if (stepsTaken !== lastSeenSteps) holding = false;
+    else if (phase < lastPhase) holding = true;
+    creatures.interpolate(holding ? 1 : phase, reducedMotion.matches);
     lastPhase = phase;
     lastSeenSteps = stepsTaken;
 
