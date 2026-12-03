@@ -40,6 +40,7 @@ import { isScaleId, normalizeTempo } from './playbackSettings.js';
 import { buildShareUrl } from './shareUrl.js';
 import { createStartOverlay } from './startOverlay.js';
 import type { StartOverlayHandle } from './startOverlay.js';
+import { startHud3d } from './three/hud3d.js';
 import { mountToolbar } from './toolbar.js';
 
 /** Largest particle/scene delta step per frame, so a background tab stays stable. */
@@ -172,6 +173,31 @@ export function startApp(container: HTMLElement): AltarControls {
   /** Cells and critters pushed out by a grid shrink. In memory only, for this tab (Req. 7.6). */
   let stash: Stash = EMPTY_STASH;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // HUD_3D (three-hud-mixer task 8.1). startHud3d returns null unless HUD_3D is selected (stage 1:
+  // only with ?hud=3d) and WebGL works; then nothing below changes. With a handle, the
+  // Frame_Manager draws the altar through its own bloom pass plus the UI_Scene, so every render
+  // goes through hud.frame instead of bloom.render (never both). The reserve goes next to
+  // #tp-mixer, which the toolbar mounts in its dock rack. startApp never tears the HUD down in
+  // stage 1; whoever adds a teardown must restore canvas.setRenderOverride(() => bloom.render()),
+  // because frame() does nothing after teardown.
+  const mixerHost = document.getElementById('tp-mixer')?.parentElement ?? null;
+  const hud = mixerHost
+    ? startHud3d({
+        sceneHandles: canvas.getSceneHandles(),
+        container,
+        mixerHost,
+        reducedMotion: () => reducedMotion.matches,
+        getScaleId: () => state.scaleId,
+        // Same follow-up as the DOM mixer's onChannelChange below (runs only after startup).
+        onChannelChange: () => {
+          syncAudioStatus();
+          window.setTimeout(syncAudioStatus, 200);
+          popover.refresh();
+        },
+      })
+    : null;
+  if (hud) canvas.setRenderOverride(() => hud.frame(performance.now()));
 
   // Freecam. Only the camera moves: state, critters and Canvas's undo stack are never touched.
   let freecamActive = false;
@@ -327,6 +353,7 @@ export function startApp(container: HTMLElement): AltarControls {
       if (!reducedMotion.matches) creatures.triggerNoteEffect(note);
       canvas.triggerCellPulse(note.x, note.y);
       toolbar.pulseChannel(note.critterType);
+      hud?.pulse(note.critterType); // HUD_3D: light the channel's Pin (task 8.1)
     }
     if (isPlaying() && state.critters.length > 0) {
       toolbar.pulseBeat();
@@ -816,7 +843,9 @@ export function startApp(container: HTMLElement): AltarControls {
     const topSafe = toast && !toast.hidden ? toast.offsetTop + toast.offsetHeight + 8 : 8;
     popover.updatePosition(camera, container.clientWidth, container.clientHeight, topSafe, 8);
 
-    bloom.render();
+    // HUD_3D draws altar, bloom composite and UI in this same frame (task 8.1).
+    if (hud) hud.frame(now);
+    else bloom.render();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
