@@ -75,7 +75,7 @@ Part A (Canvas & Audio). This log records how Kiro was used, as material for the
 
 - Took over sections 5–8 of the `altar-update` spec from B (PR #33). C first moved the UI wiring files to A in `ownership.json`, so the scope-guard hook allowed the edits.
 - Canvas seams (`cd6a31a`):
-  - `setGridSize` for 8–32 cells per side, with the altar stage scaling to the grid.
+  - `setGridSize` (accepts 1–64 per side; the UI clamps to 8–32), with the altar stage scaling to the grid.
   - `setCameraPose` for Freecam.
   - `setPaintingEnabled`.
   - A camera tilt of 30 degrees.
@@ -128,6 +128,6 @@ Part A (Canvas & Audio). This log records how Kiro was used, as material for the
 
 - Merge PR #33 and PR #35.
 - Mixer Preset export, import validation and apply in `src/audio/`, plus a change subscription for the mixer UI.
-- Grid Pattern wiring, once C's format module is ready.
+- Grid Pattern wiring, once the Grid Pattern format module is ready.
 - The Frame_Manager seams in `Canvas.ts` for the 3D HUD, after #33 and #35.
 - An area steering file, `audio.md`, and trying one Kiro power.
