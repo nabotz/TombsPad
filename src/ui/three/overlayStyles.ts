@@ -37,6 +37,13 @@ export const OVERLAY_RECT_VARS = {
   h: '--tp-h3-h',
 } as const;
 
+/**
+ * Custom property hud3d.ts sets inline on the shared WebGL canvas: how far, in CSS px, the HUD
+ * overlay (`.tp-hud-overlay`) reaches below the bottom of the stage. The canvas grows by it, so it
+ * covers the stage and the bottom dock and the Mixer_Area lies inside it (task 13.4).
+ */
+export const CANVAS_BELOW_VAR = '--tp-h3-canvas-below';
+
 const B = `body.${HUD3D_CLASS}`;
 const V = OVERLAY_RECT_VARS;
 
@@ -59,6 +66,42 @@ const CSS = `
  */
 ${B} #tp-mixer {
   display: none;
+}
+
+/*
+ * Shared WebGL canvas (task 13.4): one canvas over the stage and the bottom dock, so the
+ * Frame_Manager can draw the UI_Scene into the Mixer_Area. The Frame_Manager sizes the drawing
+ * buffer from this CSS box (setSize with updateStyle false), so these rules are the canvas size;
+ * !important beats the inline width/height Canvas.ts wrote before it handed the renderer over.
+ * The stage stays the containing block (its toast, share field and popover keep their places) but
+ * stops clipping, so the canvas can reach into the dock. Absolute positioning keeps the canvas out
+ * of the stage's flow, so the stage's ResizeObserver never sees the canvas grow.
+ *
+ * Stacking: the canvas sits at z-index 0. The stage's own layers (toast and share field z 2,
+ * popover z 3, start card z 4) stay above it. The dock's background is not positioned and paints
+ * under the canvas; the dock's controls are raised to z-index 1 so they paint and take pointer
+ * events above it. The Mixer_Area reserve comes after the canvas in the tree and contains paint,
+ * so its overlay host paints above it too. Where nothing is above it the canvas gets the pointer:
+ * on the altar that is a paint stroke, outside the altar viewport Canvas.ts ignores it.
+ */
+${B} .tp-stage {
+  overflow: visible;
+}
+
+${B} .tp-stage > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 100% !important;
+  height: calc(100% + var(${CANVAS_BELOW_VAR}, 0px)) !important;
+  pointer-events: auto;
+}
+
+${B} .tp-dock > .tp-toolbar,
+${B} .tp-dock-rack > .tp-camera-controls {
+  position: relative;
+  z-index: 1;
 }
 
 /* Mixer_Area reserve: same slot as #tp-mixer in .tp-dock-rack, sized for the UI_Scene. */

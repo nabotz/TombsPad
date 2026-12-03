@@ -23,10 +23,12 @@
  *   `canvas.getSceneHandles().renderer` and draws by
  *   `canvas.setRenderOverride(() => frameManager.renderFrame())`. The manager never calls
  *   `setSize` or `setPixelRatio`; it reads the renderer's pixel ratio (Canvas.ts caps it at 2).
- * - `true` (task 13.4): `syncSizes()` reads `containerSize()` and `devicePixelRatio()`, and on a
- *   change calls `setPixelRatio(min(dpr, 2))` and `setSize(w, h)` before any pass of that frame.
- *   Keeping the World_Camera aspect in step with the altar viewport stays the caller's job, as in
- *   `altarPass.ts`.
+ * - `true` (task 13.4): Canvas.ts hands the renderer over with `setRenderManager` and stops
+ *   resizing it. `syncSizes()` reads `containerSize()` (the canvas element's own CSS box) and
+ *   `devicePixelRatio()`, and on a change calls `setPixelRatio(min(dpr, 2))` and
+ *   `setSize(w, h, false)` before any pass of that frame. `updateStyle` is false so the CSS size
+ *   is never overwritten. Keeping the World_Camera aspect in step with the altar viewport stays
+ *   the caller's job (`canvas.setAltarViewport`), as in `altarPass.ts`.
  * In both modes `renderFrame()` runs `syncSizes()` first, so every viewport and scissor is
  * recomputed before the frame is drawn. The altar pass resizes its bloom target to the new altar
  * viewport inside the same call, before it draws (Requirement 4.6).
@@ -99,7 +101,7 @@ export interface FrameManagerDeps {
   readonly ownsSize?: boolean;
   /** Device pixel ratio cap; values above 2 are capped at 2. Default 2, matching Canvas.ts. */
   readonly maxPixelRatio?: number;
-  /** Container size in CSS px. Read only while `ownsSize` is true. */
+  /** Canvas element CSS box size in CSS px. Read only while `ownsSize` is true. */
   containerSize?(): { readonly width: number; readonly height: number };
   /** Current device pixel ratio (`window.devicePixelRatio`). Read only while `ownsSize` is true. */
   devicePixelRatio?(): number;
@@ -223,7 +225,9 @@ export function createFrameManager(
     const { width, height } = size;
     if (!(Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0)) return;
     if (width === ownedWidth && height === ownedHeight) return;
-    renderer.setSize(width, height);
+    // updateStyle false: the canvas element's CSS box is the input here (overlayStyles.ts sizes
+    // it), so the drawing buffer follows it and never writes an inline width/height back.
+    renderer.setSize(width, height, false);
     ownedWidth = width;
     ownedHeight = height;
   }
