@@ -889,32 +889,52 @@ export function initCanvas(container: HTMLElement) {
     },
 
     /**
-     * Hands the drawing buffer and every render to `manager` (the Frame_Manager), or takes them
-     * back with null.
-     * Non-null: Canvas no longer calls renderer.setSize or renders itself. Wherever it renders
-     * (paintCell, eraseCell, undo, restoreState, setGridSize, setCameraMode, resizes, a context
-     * restore) it calls `manager.renderFrame()`, ahead of any render override; a container or
-     * window resize calls `manager.syncSizes()` instead of renderer.setSize. Canvas still sets
-     * the camera's aspect and fov, from the altar viewport when one is set, else from the
-     * container as before. Setting a manager does not render.
-     * Null, after a manager: restores the default path (render override, else renderer.render)
-     * and refits once like a resize: renderer.setSize to the container, camera framing,
+     * Hands the drawing buffer, the canvas element's box and every render to `manager` (the
+     * Frame_Manager), or takes them back with null.
+     * Non-null: Canvas no longer calls renderer.setSize or renders itself, and never moves or
+     * sizes the canvas element; CSS or the manager owns its box, which may cover more than the
+     * altar (the whole HUD overlay, say). When Canvas held the size until now, it first removes
+     * the inline width and height its renderer.setSize wrote on the element (display: block
+     * stays). Then it calls `manager.syncSizes()` once. A manager that does not size the element
+     * needs CSS that does; without either, the element shows at its drawing buffer size.
+     * Wherever Canvas renders (paintCell, eraseCell, undo, restoreState, setGridSize,
+     * setCameraMode, resizes, a context restore) it calls `manager.renderFrame()`, ahead of any
+     * render override. A container or window resize calls `manager.syncSizes()` instead of
+     * renderer.setSize. Where ResizeObserver exists, a size change of the canvas element alone
+     * (the overlay grows while the container does not) also calls `manager.syncSizes()`, without
+     * rendering. Canvas still sets the camera's aspect and fov, from the altar viewport when one
+     * is set, else from the container as before. Setting a manager does not render.
+     * Null, after a manager: stops watching the canvas element, restores the default path
+     * (render override, else renderer.render) and refits once like a resize: renderer.setSize to
+     * the container (which writes the element's inline width and height again), camera framing,
      * onResize, render. The pixel ratio is left as the manager set it.
      */
     setRenderManager(manager: RenderManager | null): void {
-      const removed = renderManager !== null && manager === null;
+      const previous = renderManager;
       renderManager = manager;
-      if (removed) resize();
+      if (manager === null) {
+        if (previous === null) return;
+        watchCanvasElement(false);
+        resize();
+        return;
+      }
+      if (previous === null) releaseCanvasElementSize();
+      manager.syncSizes();
+      watchCanvasElement(true);
     },
 
     /**
      * Limits picking and camera framing to `rect`, the altar's part of the canvas, or restores
      * the whole canvas with null. `rect` is in CSS pixels relative to the canvas element's
      * top-left corner, y down (the Frame_Manager's Layout_Area convention, with `width` and
-     * `height` for its `w` and `h`). A rect with a non-finite field, or a width or height that is
-     * not above 0, is ignored and the previous one is kept.
-     * Picking: a pointer maps to NDC inside the rect; outside it, it hits nothing, hides the
-     * hover outline, starts no stroke and does not call onCellClick.
+     * `height` for its `w` and `h`), wherever CSS puts that element. While a render manager is
+     * set, Canvas never moves or sizes the canvas element; CSS or the manager owns its box, so
+     * the element may cover the whole HUD overlay with the rect inside it. A rect with a
+     * non-finite field, or a width or height that is not above 0, is ignored and the previous
+     * one is kept.
+     * Picking: every pointer event reads the canvas element's getBoundingClientRect, subtracts
+     * the rect's offset and maps the rect to NDC; outside the rect the pointer hits nothing,
+     * hides the hover outline, starts no stroke and does not call onCellClick.
      * Framing: the camera's aspect and fov come from the rect's size, so the grid fits it.
      * When the size used for framing changes, refits the camera and calls onResize with it. Does
      * not render; the next frame shows the change.
@@ -1002,10 +1022,43 @@ export function initCanvas(container: HTMLElement) {
     resize(altarViewport ? 'ifChanged' : 'always');
   }
 
+  const canvasElement = renderer.domElement;
+  /** Watches the container, and the canvas element while a render manager is set. */
+  let resizeObserver: ResizeObserver | null = null;
+  let watchingCanvasElement = false;
+
+  /**
+   * Removes the inline width and height renderer.setSize wrote on the canvas element, so CSS or
+   * the render manager sizes it. Leaves display: block alone.
+   */
+  function releaseCanvasElementSize(): void {
+    canvasElement.style.removeProperty('width');
+    canvasElement.style.removeProperty('height');
+  }
+
+  /** Starts or stops watching the canvas element's own box. Does nothing without ResizeObserver. */
+  function watchCanvasElement(watch: boolean): void {
+    if (!resizeObserver || watch === watchingCanvasElement) return;
+    if (watch) resizeObserver.observe(canvasElement);
+    else resizeObserver.unobserve(canvasElement);
+    watchingCanvasElement = watch;
+  }
+
+  /**
+   * A container change refits through onContainerResize, which also syncs a render manager. A
+   * change of the canvas element alone only asks the render manager to sync. Canvas writes no
+   * element size while a manager is set, so this cannot feed itself.
+   */
+  function onObservedResize(entries: readonly ResizeObserverEntry[]): void {
+    if (entries.some((entry) => entry.target === container)) onContainerResize();
+    else renderManager?.syncSizes();
+  }
+
   resize();
 
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(onContainerResize).observe(container);
+    resizeObserver = new ResizeObserver(onObservedResize);
+    resizeObserver.observe(container);
   } else {
     window.addEventListener('resize', onContainerResize);
   }
