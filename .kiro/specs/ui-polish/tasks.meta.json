@@ -1,0 +1,234 @@
+{
+  "pbtResults": {
+    "1.4 Property tests for the design tokens": {
+      "status": "passed",
+      "lastRunTimestamp": 1796271614056
+    },
+    "1.9 Property test for the copy table": {
+      "status": "passed",
+      "lastRunTimestamp": 1796271619593
+    },
+    "1.12 Property test for the popover layout": {
+      "status": "passed",
+      "lastRunTimestamp": 1796271624517
+    }
+  },
+  "executionHistory": {
+    "1.1 Create the dependency-injection port types": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266969743
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266981870
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268624616
+      }
+    ],
+    "1.2 Create the design-token module": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266969810
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266981943
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268624847
+      }
+    ],
+    "1.5 Create the inline-SVG icon set": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266969862
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266982085
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268624926
+      }
+    ],
+    "1.7 Create the copy table": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266969901
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266982991
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268625444
+      }
+    ],
+    "1.10 Create the popover layout maths": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266969944
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266983388
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268625963
+      }
+    ],
+    "2.1 Create the accessible popover primitive": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266969983
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268634806
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269244802
+      }
+    ],
+    "2.2 Create the settings popover component": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970023
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269245790
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269897355
+      }
+    ],
+    "2.4 Create the slim mixer panel component": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970064
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269246126
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269897609
+      }
+    ],
+    "3. Checkpoint — PREP compiles on main": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970094
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269897718
+      },
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796271745397
+      }
+    ],
+    "4. BLOCKED: rebase onto the owner's rebased branch": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970128
+      }
+    ],
+    "5.1 Restyle the HUD stylesheet to one material language": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970163
+      }
+    ],
+    "5.2 Restructure the toolbar into clusters and a slim dock": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970200
+      }
+    ],
+    "5.3 Simplify the start overlay": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970234
+      }
+    ],
+    "5.4 Restyle the critter inspector to the shared material": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970268
+      }
+    ],
+    "6. 1B: wire the ports and collapse status in startApp": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970306
+      }
+    ],
+    "7. Checkpoint — Round 1 browser pass and screenshot": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796266970345
+      }
+    ],
+    "1. PREP: pure foundation modules (new files only)": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796268626087
+      }
+    ],
+    "2. PREP: popover primitive and dependency-injected components": [
+      {
+        "executionId": "4574958c-cb2d-418b-a480-8fcf15cba371",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796269897647
+      }
+    ]
+  }
+}
