@@ -115,6 +115,8 @@ function makeRangeControl(
   if (vertical) {
     element.classList.add('tp-ch-fader');
     input.setAttribute('aria-orientation', 'vertical');
+    // Older Firefox only draws a vertical range with the non-standard `orient` attribute.
+    input.setAttribute('orient', 'vertical');
   }
   const updateReadout = (): void => {
     value.textContent = `${input.value}%`;
@@ -148,8 +150,24 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
   container.className = 'tp-mixer';
   container.setAttribute('aria-label', 'Instrument mixer');
 
+  // Phones: one tombstone per view in a horizontal rail, with a picker above it to jump between
+  // channels. The picker only scrolls the rail; it never reads or writes channel settings.
+  const picker = document.createElement('div');
+  picker.className = 'tp-ch-picker';
+  picker.setAttribute('role', 'group');
+  picker.setAttribute('aria-label', 'Channels');
+
+  const rail = document.createElement('div');
+  rail.id = 'tp-ch-rail';
+  rail.className = 'tp-ch-rail';
+
+  container.append(picker, rail);
+
   const refs = new Map<CritterType, ChannelControls>();
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
 
   const syncChannelUI = (type: CritterType, ch: ChannelSettings, anySolo: boolean): void => {
     const r = refs.get(type);
@@ -187,7 +205,8 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
   for (const meta of CHANNELS) {
     const strip = document.createElement('article');
-    strip.className = 'tp-ch-strip';
+    strip.className = 'tp-ch-strip tomb';
+    strip.dataset.type = meta.type;
     strip.style.setProperty('--tp-ch-accent', meta.accent);
     strip.setAttribute('aria-labelledby', `tp-ch-${meta.type}`);
 
@@ -196,7 +215,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const title = document.createElement('button');
     title.type = 'button';
-    title.className = 'tp-ch-title';
+    title.className = 'tp-ch-title tomb-title';
     title.id = `tp-ch-${meta.type}`;
     title.textContent = meta.title;
     title.title = `Show a ${meta.title} on the altar`;
@@ -218,7 +237,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const previewBtn = document.createElement('button');
     previewBtn.type = 'button';
-    previewBtn.className = 'tp-ch-btn tp-ch-audition';
+    previewBtn.className = 'tp-ch-btn tp-ch-audition chip';
     previewBtn.textContent = 'Audition';
     previewBtn.title = `Play a sample of the ${meta.title} sound`;
     previewBtn.setAttribute('aria-label', `Audition ${meta.title} instrument`);
@@ -229,7 +248,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
-    muteBtn.className = 'tp-ch-btn tp-ch-mute';
+    muteBtn.className = 'tp-ch-btn tp-ch-mute chip';
     muteBtn.textContent = 'Mute';
     muteBtn.title = `Silence the ${meta.title}`;
     muteBtn.setAttribute('aria-label', `Mute ${meta.title}`);
@@ -241,7 +260,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
     const soloBtn = document.createElement('button');
     soloBtn.type = 'button';
-    soloBtn.className = 'tp-ch-btn tp-ch-solo';
+    soloBtn.className = 'tp-ch-btn tp-ch-solo chip';
     soloBtn.textContent = 'Solo';
     soloBtn.title = `Hear only the ${meta.title}`;
     soloBtn.setAttribute('aria-label', `Solo ${meta.title}`);
@@ -260,7 +279,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     settings.className = 'tp-ch-settings';
 
     const select = document.createElement('select');
-    select.className = 'tp-ch-select';
+    select.className = 'tp-ch-select well';
     select.setAttribute('aria-label', `${meta.title} instrument`);
     select.title = `Choose the sound the ${meta.title} plays`;
     populatePresetOptions(select);
@@ -312,10 +331,14 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
       (v) => setChannelReverbSend(meta.type, v),
     );
 
-    settings.append(instrumentControl, octaveControl, reverb.element);
-    body.append(volume.element, settings);
+    // Instrument well on top; one controls well holds level, octave and reverb.
+    const controls = document.createElement('div');
+    controls.className = 'tp-ch-controls well';
+    settings.append(octaveControl, reverb.element);
+    controls.append(volume.element, settings);
+    body.append(instrumentControl, controls);
     strip.append(head, body, actions);
-    container.appendChild(strip);
+    rail.appendChild(strip);
     refs.set(meta.type, {
       stone: strip,
       signal,
@@ -331,6 +354,101 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
 
   refresh();
 
+  // Channel picker: built from the channel refs, in strip order (ghost, pumpkin, bat, spider).
+  const strips: HTMLElement[] = [];
+  const pickButtons: HTMLButtonElement[] = [];
+  let currentIndex = -1;
+
+  const setCurrent = (index: number): void => {
+    if (index === currentIndex || index < 0 || index >= pickButtons.length) return;
+    currentIndex = index;
+    pickButtons.forEach((btn, i) => btn.setAttribute('aria-current', String(i === index)));
+  };
+
+  const scrollToStrip = (index: number): void => {
+    const strip = strips[index];
+    const first = strips[0];
+    if (!strip || !first) return;
+    try {
+      // Scroll the rail itself, so the page and the HUD never jump; scroll-snap aligns the stone.
+      rail.scrollTo({
+        left: strip.offsetLeft - first.offsetLeft,
+        behavior: reducedMotion?.matches ? 'auto' : 'smooth',
+      });
+    } catch {
+      // A failed scroll leaves the rail where it is.
+    }
+  };
+
+  for (const { type, title, accent } of CHANNELS) {
+    const ref = refs.get(type);
+    if (!ref) continue;
+    const index = strips.length;
+    strips.push(ref.stone);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tp-ch-pick';
+    btn.dataset.channel = type;
+    btn.style.setProperty('--tp-ch-accent', accent);
+    btn.textContent = title;
+    btn.title = `Show the ${title} channel`;
+    btn.setAttribute('aria-label', `Show the ${title} channel`);
+    btn.setAttribute('aria-controls', rail.id);
+    btn.addEventListener('click', () => {
+      setCurrent(index);
+      scrollToStrip(index);
+    });
+    pickButtons.push(btn);
+    picker.appendChild(btn);
+  }
+  setCurrent(0);
+
+  // Most visible tombstone: IntersectionObserver on the rail, with a scrollLeft / column-width
+  // fallback for browsers without the observer or that report it coarsely.
+  const indexFromScroll = (): number => {
+    const first = strips[0];
+    const second = strips[1];
+    if (!first || !second) return 0;
+    const column = second.offsetLeft - first.offsetLeft;
+    if (column <= 0) return 0;
+    return Math.min(strips.length - 1, Math.max(0, Math.round(rail.scrollLeft / column)));
+  };
+
+  let scrollFrame = 0;
+  const onRailScroll = (): void => {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      setCurrent(indexFromScroll());
+    });
+  };
+
+  if (typeof IntersectionObserver === 'function') {
+    const ratios = new Map<Element, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) ratios.set(entry.target, entry.intersectionRatio);
+        let best = -1;
+        let bestRatio = 0;
+        strips.forEach((strip, i) => {
+          const ratio = ratios.get(strip) ?? 0;
+          if (ratio > bestRatio) {
+            best = i;
+            bestRatio = ratio;
+          }
+        });
+        // All stones out of view (mixer hidden): keep the last current channel.
+        if (best >= 0 && bestRatio >= 0.6) setCurrent(best);
+      },
+      { root: rail, threshold: [0, 0.6, 1] },
+    );
+    for (const strip of strips) observer.observe(strip);
+    // Settle on the final position after a scroll, in case the observer fired coarsely.
+    rail.addEventListener('scrollend', () => setCurrent(indexFromScroll()), { passive: true });
+  } else {
+    rail.addEventListener('scroll', onRailScroll, { passive: true });
+  }
+
   return {
     element: container,
     setVisible(visible) {
@@ -342,14 +460,17 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     refresh,
     pulseChannel(type) {
       const channel = refs.get(type);
-      if (!channel || container.hidden || reducedMotion.matches) return;
+      if (!channel || container.hidden || reducedMotion?.matches) return;
       if (channel.stone.dataset.state === 'muted' || channel.stone.dataset.state === 'suppressed')
         return;
       for (const animation of channel.signal.getAnimations()) animation.cancel();
-      channel.signal.animate([{ opacity: 1, scale: '1.4' }, { scale: '1' }], {
+      const flash = channel.signal.animate([{ opacity: 1, scale: '1.4' }, { scale: '1' }], {
         duration: 280,
         easing: 'ease-out',
       });
+      // The card glows (CSS) for as long as the flash runs; a cancelled flash hands over to the next one.
+      channel.stone.classList.add('playing');
+      flash.onfinish = () => channel.stone.classList.remove('playing');
     },
   };
 }

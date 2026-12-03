@@ -49,11 +49,33 @@ describe('resolveInitialState', () => {
     },
   );
 
-  it.each([true, false])('rejects a valid 8x8 link (leading # = %s)', (withHash) => {
-    const encoded = encodeState(createInitialState({ width: 8, height: 8 }));
+  it.each([true, false])('uses a valid 8x8 link (leading # = %s)', (withHash) => {
+    const state = createInitialState({ width: 8, height: 8 });
+    const encoded = encodeState(state);
     const result = resolveInitialState(withHash ? `#${encoded}` : encoded);
+    expect(result.source).toBe('link');
+    expect(result.reason).toBeUndefined();
+    expect(result.state).toEqual(state);
+  });
+
+  it('uses a valid 32x32 link', () => {
+    const base = createInitialState({ width: 32, height: 32 });
+    const state = { ...base, grid: withCell(base.grid, 31, 31, { colorIndex: 5 }) };
+    const result = resolveInitialState(`#${encodeState(state)}`);
+    expect(result.source).toBe('link');
+    expect(result.reason).toBeUndefined();
+    expect(result.state).toEqual(state);
+  });
+
+  it.each([
+    [7, 7],
+    [33, 33],
+    [8, 33],
+  ])('starts a new 16x16 pad for a valid %ix%i link outside 8-32', (width, height) => {
+    const encoded = encodeState(createInitialState({ width, height }));
+    const result = resolveInitialState(`#${encoded}`);
     expect(result.source).toBe('new');
-    expect(result.reason).toBe('grid is 8x8, expected 16x16');
+    expect(result.reason).toBe(`grid is ${width}x${height}, outside the supported 8-32 range`);
     expect(result.state).toEqual(createInitialState());
     expect(result.state.grid.width).toBe(16);
     expect(result.state.grid.height).toBe(16);

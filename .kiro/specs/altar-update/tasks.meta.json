@@ -1,0 +1,654 @@
+{
+  "pbtResults": {
+    "5.4 Property test for Freecam bounds (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796288041451
+    },
+    "5.5 Property test for Freecam pitch (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796288430989
+    },
+    "5.11 Property test for shrink then grow (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796288467011
+    },
+    "5.18 **[GATED: start after task 5.16]** Property test for share round-trip at custom sizes (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796308702749
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the optional `next` argument to `CreatureRenderer.update`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284885724
+      },
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284896529
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228646
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285247610
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285400291
+      }
+    ],
+    "1.4 Wire the step path in `startApp`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284885794
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228714
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285405194
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285533721
+      }
+    ],
+    "2.1 Header with a `More` disclosure on phones": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284885851
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228755
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285546405
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285660924
+      }
+    ],
+    "2.2 Header, `More` panel and Status_Line CSS": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284885887
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228798
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285546477
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285661306
+      }
+    ],
+    "2.3 Edit rack with a camera cluster and the mixer": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284885927
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228837
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285666577
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286140020
+      }
+    ],
+    "2.4 Dock grid, mobile sizing and touch targets": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284885964
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228878
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285667132
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286140110
+      }
+    ],
+    "2.5 Toast without the accent line": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886000
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228940
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286144260
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286583346
+      }
+    ],
+    "3.1 Engraved Cinzel titles": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886037
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285228983
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286588258
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286854003
+      }
+    ],
+    "3.2 Vertical fader attribute for older Firefox": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886076
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229018
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286588357
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286854312
+      }
+    ],
+    "3.3 Cross-browser vertical fader CSS": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886144
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229056
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286858956
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287113155
+      }
+    ],
+    "3.4 Channel picker synced to the rail": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886179
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229095
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286859286
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287113534
+      }
+    ],
+    "3.5 390 px rail and picker CSS": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886217
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229133
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287118134
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287425348
+      }
+    ],
+    "4. Checkpoint - user browser pass and screenshots": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886263
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229172
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287431832
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287690065
+      }
+    ],
+    "5.1 Freecam types and `step`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886307
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229211
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287694944
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287951238
+      }
+    ],
+    "5.2 Front view and camera conversions": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886352
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229248
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287959106
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288384876
+      }
+    ],
+    "5.4 Property test for Freecam bounds (required)": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886395
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229287
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287959553
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288384660
+      }
+    ],
+    "5.5 Property test for Freecam pitch (required)": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886440
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229352
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288389827
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288494273
+      }
+    ],
+    "5.8 Grid types, constants and `clampGridSize`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886481
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229388
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287695437
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287952248
+      }
+    ],
+    "5.9 Implement `resizeGrid`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886519
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229424
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287960206
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288384948
+      }
+    ],
+    "5.11 Property test for shrink then grow (required)": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886554
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229465
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288390252
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796288493888
+      }
+    ],
+    "5.14 Let `CreatureRenderer` follow the grid size": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886592
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229507
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287696174
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287952498
+      }
+    ],
+    "5.16 **[GATED: start after task 6.1]** Accept 8–32 share links in `initialState.ts`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886625
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229545
+      }
+    ],
+    "5.18 **[GATED: start after task 5.16]** Property test for share round-trip at custom sizes (required)": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886662
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229583
+      }
+    ],
+    "6.1 **[BLOCKED: PR #32 handoff]** Draw the Altar at the loaded grid size": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886702
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229622
+      }
+    ],
+    "6.2 **[BLOCKED: PR #32 handoff]** Add the grid-size apply path": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886769
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229659
+      }
+    ],
+    "6.3 **[BLOCKED: PR #32 handoff]** Enter and leave Freecam": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886803
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229698
+      }
+    ],
+    "6.4 **[BLOCKED: PR #32 handoff]** Freecam input and per-frame pose": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886835
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229733
+      }
+    ],
+    "6.5 **[BLOCKED: PR #32 handoff]** Confirm the step render path passes `next`": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886875
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229770
+      }
+    ],
+    "7.1 Freecam button and grid inputs in the toolbar": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886911
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229820
+      }
+    ],
+    "7.2 Styles for the new controls": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886947
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229886
+      }
+    ],
+    "7.3 Connect the Freecam button and the Esc key": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284886983
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229929
+      }
+    ],
+    "7.4 Connect the grid inputs": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284887019
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285229967
+      }
+    ],
+    "8. Final checkpoint - validation and handoff summary": [
+      {
+        "executionId": "0f98ad96-7c56-4609-9f49-53068ad85fd4",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796284887056
+      },
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285230007
+      }
+    ],
+    "1. Note-timing fix": [
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796285533768
+      }
+    ],
+    "2. HUD layout": [
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796286583397
+      }
+    ],
+    "3. Engraved four-tombstone mixer and the 390 px picker/rail": [
+      {
+        "executionId": "94d7366f-63e6-4cc1-8fb4-0f16848b8338",
+        "chatSessionId": "sess_0c556fea-adde-41a6-b12f-fa93545fb381",
+        "timestamp": 1796287425415
+      }
+    ]
+  }
+}

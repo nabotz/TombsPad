@@ -1,6 +1,7 @@
 // Transport, editing tools, and mixer surrounding the playable altar.
 
 import {
+  DEFAULT_GRID_SIZE,
   SCALE_IDS,
   TEMPO_MAX,
   TEMPO_MIN,
@@ -18,6 +19,7 @@ import {
 import type { CameraViewMode } from '../render/scene/Canvas.js';
 import { drawRune, RUNES } from '../render/scene/runePalette.js';
 import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
+import { GRID_SIZE_MAX, GRID_SIZE_MIN } from './gridResize.js';
 import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
 
@@ -47,10 +49,16 @@ export interface DawControls {
   setMasterVolume(volume: number): void;
   getCameraMode?: () => CameraViewMode;
   setCameraMode?: (mode: CameraViewMode) => void;
-  loadDemo(): void;
-  /** Names of the example paintings, in picker order. Empty disables the picker. */
+  /** Freecam button: startApp enters or leaves Freecam, then calls syncFreecam. */
+  onFreecamToggle(): void;
+  /**
+   * Grid inputs, on change (Enter or blur): the typed width and height, both finite numbers.
+   * startApp clamps them to 8-32, resizes the Altar and calls syncGridSize with the real size.
+   */
+  onGridSizeChange(width: number, height: number): void;
+  /** Names for the Examples picker, in order (the demo groove first). Empty disables it. */
   readonly examples: ReadonlyArray<string>;
-  /** Loads the example at `index`; startApp validates it and may ask before replacing work. */
+  /** Loads the entry at `index`; startApp validates it and may ask before replacing work. */
   loadExample(index: number): void;
   copyShareLink(): Promise<boolean> | boolean;
   onAudition?: () => void;
@@ -67,6 +75,10 @@ export interface Toolbar {
   /** Moves focus to the Play button (used when the start card closes). */
   focusFirstControl(): void;
   syncDawControls(): void;
+  /** Shows Freecam as on or off on the Freecam button. */
+  syncFreecam(active: boolean): void;
+  /** Shows the Altar's real size in the grid inputs. An empty or invalid entry snaps back to it. */
+  syncGridSize(width: number, height: number): void;
   syncAudioState(status: SampleLoadStatus, audioStarted: boolean): void;
   pulseBeat(): void;
   pulseChannel(type: CritterType): void;
@@ -88,8 +100,13 @@ const PLAY_NAME = 'Pause';
 const PAUSE_TIP = 'Pause playback: critters stop and go quiet.';
 const RESUME_TIP = 'Resume playback: critters walk and play again.';
 const EXAMPLES_TIP =
-  'Examples: load a ready-made spooky tune to hear how it works. It replaces the current altar.';
+  'Examples: load the demo groove for all four critters, or another ready-made spooky tune, and start playing. It replaces the current altar.';
 const EXAMPLE_PLACEHOLDER_VALUE = '';
+const FREECAM_TIP =
+  'Freecam: fly the camera around the graveyard. W A S D move, Q and E go up and down, and dragging with the middle mouse button looks around. Painting pauses while you fly. Press Esc or this button to return to the normal view.';
+const GRID_TIP_TAIL = `${GRID_SIZE_MIN} to ${GRID_SIZE_MAX}. Type a number, then press Enter. Shrinking sets aside the runes and critters that no longer fit, and growing brings them back. Resizing clears Undo.`;
+const GRID_WIDTH_TIP = `Grid width: columns on the altar, ${GRID_TIP_TAIL}`;
+const GRID_HEIGHT_TIP = `Grid height: rows on the altar, ${GRID_TIP_TAIL}`;
 
 interface ToggleItem<T> {
   readonly value: T;
@@ -288,15 +305,62 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     syncDawUI();
   });
 
-  const demoButton = document.createElement('button');
-  demoButton.type = 'button';
-  demoButton.textContent = 'Demo';
-  demoButton.title =
-    'Demo: load a ready-made tune for all four critters and start playing. It replaces the current altar.';
-  demoButton.addEventListener('click', () => {
-    daw?.loadDemo();
-    syncDawUI();
-  });
+  const freecamButton = document.createElement('button');
+  freecamButton.type = 'button';
+  freecamButton.className = 'tp-freecam';
+  freecamButton.textContent = 'Freecam';
+  freecamButton.setAttribute('aria-pressed', 'false');
+  setTip(freecamButton, FREECAM_TIP, true);
+  freecamButton.addEventListener('click', () => daw?.onFreecamToggle());
+
+  // Grid size: a visible axis mark and a number field. The field's aria-label is its name.
+  const makeGridField = (
+    axisMark: string,
+    name: string,
+    tip: string,
+  ): { readonly field: HTMLLabelElement; readonly input: HTMLInputElement } => {
+    const field = document.createElement('label');
+    field.className = 'tp-grid-field';
+    field.title = tip;
+    const mark = document.createElement('span');
+    mark.className = 'tp-grid-axis';
+    mark.textContent = axisMark;
+    mark.setAttribute('aria-hidden', 'true');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = String(GRID_SIZE_MIN);
+    input.max = String(GRID_SIZE_MAX);
+    input.step = '1';
+    input.inputMode = 'numeric';
+    input.enterKeyHint = 'done';
+    input.value = String(DEFAULT_GRID_SIZE);
+    input.title = tip;
+    input.setAttribute('aria-label', name);
+    field.append(mark, input);
+    return { field, input };
+  };
+  const gridWidthField = makeGridField('W', 'Grid width', GRID_WIDTH_TIP);
+  const gridHeightField = makeGridField('H', 'Grid height', GRID_HEIGHT_TIP);
+  /** The size last passed to syncGridSize; startApp syncs it right after mount. */
+  let shownGridSize = { width: DEFAULT_GRID_SIZE, height: DEFAULT_GRID_SIZE };
+  const syncGridSizeUI = (width: number, height: number): void => {
+    shownGridSize = { width, height };
+    gridWidthField.input.value = String(width);
+    gridHeightField.input.value = String(height);
+  };
+  // Runs on change (Enter or blur), not on every keystroke. An empty or non-numeric entry snaps
+  // back to the real size; an out-of-range number goes to startApp, which clamps it.
+  const commitGridSize = (): void => {
+    const width = gridWidthField.input.valueAsNumber;
+    const height = gridHeightField.input.valueAsNumber;
+    if (!daw || !Number.isFinite(width) || !Number.isFinite(height)) {
+      syncGridSizeUI(shownGridSize.width, shownGridSize.height);
+      return;
+    }
+    daw.onGridSizeChange(width, height);
+  };
+  gridWidthField.input.addEventListener('change', commitGridSize);
+  gridHeightField.input.addEventListener('change', commitGridSize);
 
   const shareButton = document.createElement('button');
   shareButton.type = 'button';
@@ -335,10 +399,49 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const projectGroup = document.createElement('div');
   projectGroup.className = 'tp-project-controls';
-  projectGroup.append(viewToggleBtn, demoButton, exampleSelect, shareButton);
+  projectGroup.id = 'tp-project-group';
+  projectGroup.append(exampleSelect, shareButton);
+
+  // Camera cluster in the dock's right-hand rack: Freecam and the grid size at every width, plus
+  // 3D Tilt below 1200 px (placeViewToggle puts it first).
+  const cameraControls = document.createElement('div');
+  cameraControls.className = 'tp-camera-controls';
+  cameraControls.setAttribute('role', 'group');
+  cameraControls.setAttribute('aria-label', 'Camera and grid');
+  cameraControls.append(freecamButton, gridWidthField.field, gridHeightField.field);
+
+  // Phones: one disclosure button reveals the same projectGroup node set; CSS moves its box.
+  const MORE_TIP = 'More: show or hide Examples and Share.';
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'tp-more';
+  moreButton.textContent = 'More';
+  setTip(moreButton, MORE_TIP, true);
+  moreButton.setAttribute('aria-controls', projectGroup.id);
+  const setMoreOpen = (open: boolean): void => {
+    moreButton.setAttribute('aria-expanded', String(open));
+    topHud.dataset.moreOpen = String(open);
+  };
+  const isMoreOpen = (): boolean => moreButton.getAttribute('aria-expanded') === 'true';
+  setMoreOpen(false);
+  moreButton.addEventListener('click', () => setMoreOpen(!isMoreOpen()));
+  // Esc closes the open More sheet first. preventDefault marks the key as handled, so startApp's
+  // window-level Esc (leave Freecam) waits for the next press.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isMoreOpen()) return;
+    event.preventDefault();
+    const focusWasInside = topHud.contains(document.activeElement);
+    setMoreOpen(false);
+    if (focusWasInside) moreButton.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!isMoreOpen()) return;
+    if (event.target instanceof Node && topHud.contains(event.target)) return;
+    setMoreOpen(false);
+  });
 
   dawGroup.append(playButton, bpmWrap, scaleSelect, masterWrap);
-  topHud.append(brandWrap, projectGroup, dawGroup);
+  topHud.append(brandWrap, moreButton, projectGroup, dawGroup);
 
   const toast = document.createElement('div');
   toast.className = 'tp-toast';
@@ -592,16 +695,41 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   critterOptions.className = 'tp-critter-options';
   critterOptions.append(types.element, directions.element, modes.element);
 
+  const TOOL_HINTS: Record<ToolName, string> = {
+    paint: 'Pick a rune, then click or drag on the altar.',
+    erase: 'Click or drag over runes to clear them.',
+    critter: 'Pick a critter, then click a tile to place it.',
+  };
+  const hint = document.createElement('p');
+  hint.className = 'tp-hint';
+  hint.textContent = TOOL_HINTS.paint;
+
   const syncTools = (): void => {
     if (!canvas) return;
     const tool = canvas.getActiveTool();
     tools.setPressed(tool);
+    hint.textContent = TOOL_HINTS[tool];
     colours.element.hidden = tool === 'critter';
     critterOptions.hidden = tool !== 'critter';
   };
 
-  toolbar.append(primaryTools, colours.element, critterOptions, mixerToggleBtn);
-  dock.append(toolbar, mixer.element);
+  // Bottom row of the left panel: Mixer and 3D Tilt. Below 1200 px it dissolves (display: contents)
+  // and 3D Tilt leads the camera cluster, so the phone layout keeps its budget.
+  const panelFoot = document.createElement('div');
+  panelFoot.className = 'tp-panel-foot';
+  panelFoot.append(mixerToggleBtn);
+  toolbar.append(primaryTools, colours.element, hint, critterOptions, panelFoot);
+  const widePanel = window.matchMedia('(min-width: 1200px)');
+  const placeViewToggle = (wide: boolean): void => {
+    if (wide) panelFoot.append(viewToggleBtn);
+    else cameraControls.prepend(viewToggleBtn);
+  };
+  placeViewToggle(widePanel.matches);
+  widePanel.addEventListener('change', ({ matches }) => placeViewToggle(matches));
+  const dockRack = document.createElement('div');
+  dockRack.className = 'tp-dock-rack';
+  dockRack.append(cameraControls, mixer.element);
+  dock.append(toolbar, dockRack);
   bottomWrap.appendChild(dock);
 
   container.replaceWith(overlay);
@@ -656,6 +784,10 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       playButton.focus();
     },
     syncDawControls: syncDawUI,
+    syncFreecam(active) {
+      freecamButton.setAttribute('aria-pressed', String(active));
+    },
+    syncGridSize: syncGridSizeUI,
     syncAudioState(status, audioStarted) {
       audioStatus.hidden = !audioStarted || (!status.loading && status.loaded > 0);
       const label = status.loading

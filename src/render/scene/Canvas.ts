@@ -2,16 +2,19 @@
  * Canvas.ts
  * Main Three.js 3D canvas module for TombsPad.
  *
- * Owns the Three.js scene, perspective camera (tilted 3D / top-down 2D),
- * WebGLRenderer, 16x16 raised 3D rune tiles with beat bounce + hover ring, and spooky stage.
- * Handles paint/erase actions, undo stack, and grid state restoration.
+ * Owns the Three.js scene, perspective camera (tilted 3D / top-down 2D, or a caller-held pose for
+ * Freecam), WebGLRenderer, a width x height grid (16x16 by default) of raised 3D rune tiles with
+ * beat bounce + hover ring, and the spooky stage.
+ * Handles paint/erase actions, undo stack, grid resizing, and grid state restoration.
  */
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GRID_MAX_SIZE, GRID_MIN_SIZE } from '../../core/model/constants';
 import { cellAt, withCell } from '../../core/model/grid';
 import { createInitialState } from '../../core/model/state';
 import type { Grid, Cell, ColorIndex } from '../../core/model/types';
+import { cellCenter, gridFramingScale } from './gridLayout';
 import { createSpookyStage, type SpookyStageHandle } from './spookyStage';
 import { drawRune, RUNES } from './runePalette';
 
@@ -21,11 +24,30 @@ export type CanvasTool = 'paint' | 'erase' | 'critter';
 /** Camera perspective presets. */
 export type CameraViewMode = '3d' | '2d';
 
+/** Plain 3D vector in Three.js world axes. Same shape as `Vec3` in src/ui/freecam.ts. */
+export interface Vec3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** Plain quaternion (x, y, z, w). Same shape as `Quat` in src/ui/freecam.ts. */
+export interface Quat {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+}
+
+/** Camera position and orientation for `setCameraPose`. */
+export interface CameraPose {
+  readonly position: Vec3;
+  readonly quaternion: Quat;
+}
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const GRID_SIZE = 16; // 16x16 grid
 
 const STONE_TINTS = [0x4e4b55, 0x504d56, 0x54505a, 0x4b4853, 0x514d54];
 const RUNE_EMISSIVE = 0.28;
@@ -35,12 +57,21 @@ const UNDO_STACK_MAX = 10;
 
 const BASE_HALF_EXTENT_3D = 11.05;
 const BASE_FOV_3D = 34;
-const TILT_DEG = 28;
+/**
+ * 3D view tilt in degrees, measured from straight down (0 would look straight down like 2D).
+ * At 30 the 3D camera looks 60 degrees below the horizon. src/ui/freecam.ts measures pitch from
+ * the horizon instead, so its Front_View "pitched 30 degrees down" is a shallower view than this
+ * one, which is pitch -60 degrees in freecam terms.
+ */
+const TILT_DEG = 30;
 const TARGET_Z_3D = 0.8;
 
 const BASE_HALF_EXTENT_2D = 11.4;
 const BASE_FOV_2D = 14;
 const TARGET_Z_2D = 0;
+
+/** Camera far plane at 16x16. It grows with the framing scale so big grids are not clipped. */
+const CAMERA_FAR = 200;
 
 const TILE_BASE_Y = -0.14;
 const TILE_HEIGHT = 0.28;
@@ -60,6 +91,10 @@ let stageHandle: SpookyStageHandle | null = null;
 /** Grid state from core/model */
 let grid: Grid = createInitialState().grid;
 
+/** Size of the tile layout in cells. Always equal to grid.width and grid.height. */
+let gridWidth = grid.width;
+let gridHeight = grid.height;
+
 /** LIFO stack of { col, row, prev } snapshots, max length UNDO_STACK_MAX */
 const undoStack: Array<{ col: number; row: number; prev: Cell }> = [];
 
@@ -72,16 +107,25 @@ let activeColor = 0;
 /** Camera view mode ('3d' subtle front-tilted perspective default or '2d' top-down) */
 let cameraMode: CameraViewMode = '3d';
 
+/** True while setCameraPose holds the camera; applyCameraPose then leaves it alone. */
+let cameraPoseOverridden = false;
+
+/** False while setPaintingEnabled(false) is in effect (Freecam). */
+let paintingEnabled = true;
+
 type RuneMark = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 type StoneTile = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
-/** Flat tile arrays. Index = row * 16 + col. The raycaster only sees the stone surfaces. */
+/** Flat tile arrays. Index = row * gridWidth + col. The raycaster only sees the stone surfaces. */
 let meshGrid: StoneTile[] = [];
 let runeMarks: RuneMark[] = [];
 let runeMaterials: THREE.MeshBasicMaterial[] = [];
 
+/** Dark slate plane under the tiles, sized to the grid. */
+let mortar: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+
 /** Active vertical pulse timers (in seconds remaining) per cell index. */
-const pulseRemaining = new Float32Array(GRID_SIZE * GRID_SIZE);
+let pulseRemaining = new Float32Array(gridWidth * gridHeight);
 const PULSE_DURATION = 0.34;
 
 /** Hover frame mesh over the pointed cell */
@@ -101,8 +145,21 @@ function createRuneMaterial(path: string, color: string): THREE.MeshBasicMateria
   return new THREE.MeshBasicMaterial({ color: ink, map, transparent: true, depthWrite: false });
 }
 
+function isGridSide(value: number): boolean {
+  return Number.isInteger(value) && value >= GRID_MIN_SIZE && value <= GRID_MAX_SIZE;
+}
+
+/** Throws a RangeError naming `caller` unless both sides are integers in the core-model range. */
+function assertGridSize(caller: string, width: number, height: number): void {
+  if (isGridSide(width) && isGridSide(height)) return;
+  throw new RangeError(
+    `${caller}: width and height must be integers from ${GRID_MIN_SIZE} to ${GRID_MAX_SIZE}, got ${String(width)} x ${String(height)}`,
+  );
+}
+
 function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null): void {
-  const index = row * GRID_SIZE + col;
+  if (col < 0 || col >= gridWidth || row < 0 || row >= gridHeight) return;
+  const index = row * gridWidth + col;
   const mesh = meshGrid[index];
   if (!mesh) return;
   const material = mesh.material;
@@ -120,21 +177,24 @@ function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null
   }
 }
 
+/** Framing for `mode`, scaled by max(gridWidth, gridHeight) / 16 so the whole grid stays in view. */
 function getBaseParams(mode: CameraViewMode): {
   readonly baseHalfExtent: number;
   readonly baseFov: number;
   readonly distance: number;
   readonly targetZ: number;
 } {
-  const baseHalfExtent = mode === '3d' ? BASE_HALF_EXTENT_3D : BASE_HALF_EXTENT_2D;
+  const scale = gridFramingScale(gridWidth, gridHeight);
+  const baseHalfExtent = (mode === '3d' ? BASE_HALF_EXTENT_3D : BASE_HALF_EXTENT_2D) * scale;
   const baseFov = mode === '3d' ? BASE_FOV_3D : BASE_FOV_2D;
   const distance = baseHalfExtent / Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
-  const targetZ = mode === '3d' ? TARGET_Z_3D : TARGET_Z_2D;
+  const targetZ = (mode === '3d' ? TARGET_Z_3D : TARGET_Z_2D) * scale;
   return { baseHalfExtent, baseFov, distance, targetZ };
 }
 
+/** Puts the camera at the built-in pose for `mode`. Does nothing while setCameraPose holds it. */
 function applyCameraPose(mode: CameraViewMode): void {
-  if (!camera) return;
+  if (!camera || cameraPoseOverridden) return;
   const { distance, targetZ } = getBaseParams(mode);
   if (mode === '3d') {
     // Gentle tabletop perspective tilt: bottom edge closer/wider, top edge receding cleanly.
@@ -151,25 +211,43 @@ function applyCameraPose(mode: CameraViewMode): void {
   }
 }
 
+/**
+ * Removes the tiles and the mortar plane and disposes what they own: each tile's material and the
+ * mortar's geometry and material. The shared tile and rune-mark geometries and the rune materials
+ * are kept for the next build. Rune marks are children of the tiles, so they go with them.
+ */
+function disposeTiles(): void {
+  for (const mesh of meshGrid) {
+    mesh.removeFromParent();
+    mesh.material.dispose();
+  }
+  meshGrid = [];
+  runeMarks = [];
+  if (mortar) {
+    mortar.removeFromParent();
+    mortar.geometry.dispose();
+    mortar.material.dispose();
+    mortar = null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Initialization
 // ---------------------------------------------------------------------------
 
 /**
  * Initialize the Three.js canvas inside the given container element.
- * Sets up the scene, 3D camera, renderer, spooky altar stage, and 16x16 3D tile grid.
+ * Sets up the scene, 3D camera, renderer, spooky altar stage, and the 3D tile grid at the current
+ * grid size (16x16 on first load).
  */
 export function initCanvas(container: HTMLElement) {
-  scene = new THREE.Scene();
+  const sceneRoot = new THREE.Scene();
+  scene = sceneRoot;
 
-  if (stageHandle) {
-    stageHandle.dispose();
-  }
-  stageHandle = createSpookyStage(scene);
-
-  camera = new THREE.PerspectiveCamera(BASE_FOV_3D, 1, 0.1, 200);
+  camera = new THREE.PerspectiveCamera(BASE_FOV_3D, 1, 0.1, CAMERA_FAR);
   cameraMode = '3d';
-  applyCameraPose(cameraMode);
+  cameraPoseOverridden = false;
+  paintingEnabled = true;
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
   // Sharp on HiDPI screens; capped at 2 to keep phones with 3x screens fast.
@@ -180,42 +258,75 @@ export function initCanvas(container: HTMLElement) {
   renderer.setSize(FALLBACK_SIZE, FALLBACK_SIZE);
   container.appendChild(renderer.domElement);
 
-  // Dark slate mortar plane beneath the 3D tiles.
-  const mortarGeo = new THREE.PlaneGeometry(16.1, 16.1);
-  const mortarMat = new THREE.MeshBasicMaterial({ color: '#211f28' });
-  const mortar = new THREE.Mesh(mortarGeo, mortarMat);
-  mortar.rotation.x = -Math.PI / 2;
-  mortar.position.set(0, -0.275, 0);
-  scene.add(mortar);
-
-  // Raised 3D bevel rune tiles (top faces sit cleanly at y = 0).
-  const geometry = new RoundedBoxGeometry(0.93, TILE_HEIGHT, 0.93, 1, 0.045);
+  // Shared by every tile and kept across grid rebuilds.
+  const tileGeometry = new RoundedBoxGeometry(0.93, TILE_HEIGHT, 0.93, 1, 0.045);
   const markGeometry = new THREE.PlaneGeometry(0.77, 0.77);
   markGeometry.rotateX(-Math.PI / 2);
-  meshGrid = [];
-  runeMarks = [];
   runeMaterials = RUNES.map(({ path, color }) => createRuneMaterial(path, color));
-  pulseRemaining.fill(0);
 
-  for (let row = 0; row < GRID_SIZE; row++) {
-    for (let col = 0; col < GRID_SIZE; col++) {
-      const material = new THREE.MeshStandardMaterial({
-        map: stageHandle.stoneGrain,
-        roughness: 0.96,
-      });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(col - 7.5, TILE_BASE_Y, row - 7.5);
-      mesh.userData = { col, row };
+  /**
+   * Builds the stage, mortar plane and tiles for a `width` x `height` grid, replacing any built
+   * before, and frames the built-in camera for it. Does not touch `grid` or the undo stack.
+   */
+  function buildAltar(width: number, height: number): void {
+    disposeTiles();
+    stageHandle?.dispose();
+    const stage = createSpookyStage(sceneRoot, { width, height });
+    stageHandle = stage;
+    gridWidth = width;
+    gridHeight = height;
+    pulseRemaining = new Float32Array(width * height);
+    if (hoverOutline) hoverOutline.visible = false;
 
-      scene.add(mesh);
-      meshGrid[row * GRID_SIZE + col] = mesh;
-      const mark = new THREE.Mesh(markGeometry, runeMaterials[0]);
-      mark.position.y = TILE_HEIGHT / 2 + 0.007;
-      mesh.add(mark);
-      runeMarks[row * GRID_SIZE + col] = mark;
-      updateMeshColor(col, row, null);
+    // Dark slate mortar plane beneath the 3D tiles.
+    mortar = new THREE.Mesh(
+      new THREE.PlaneGeometry(width + 0.1, height + 0.1),
+      new THREE.MeshBasicMaterial({ color: '#211f28' }),
+    );
+    mortar.rotation.x = -Math.PI / 2;
+    mortar.position.set(0, -0.275, 0);
+    sceneRoot.add(mortar);
+
+    // Raised 3D bevel rune tiles (top faces sit cleanly at y = 0), centred on the origin with the
+    // same cell centres as CreatureRenderer's gridToWorld.
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const material = new THREE.MeshStandardMaterial({
+          map: stage.stoneGrain,
+          roughness: 0.96,
+        });
+        const mesh = new THREE.Mesh(tileGeometry, material);
+        mesh.position.set(cellCenter(col, width), TILE_BASE_Y, cellCenter(row, height));
+        mesh.userData = { col, row };
+
+        sceneRoot.add(mesh);
+        meshGrid[row * width + col] = mesh;
+        const mark = new THREE.Mesh(markGeometry, runeMaterials[0]);
+        mark.position.y = TILE_HEIGHT / 2 + 0.007;
+        mesh.add(mark);
+        runeMarks[row * width + col] = mark;
+        updateMeshColor(col, row, null);
+      }
     }
+
+    if (camera) camera.far = CAMERA_FAR * Math.max(1, gridFramingScale(width, height));
+    applyCameraPose(cameraMode);
   }
+
+  /**
+   * The setGridSize path: validates, rebuilds the Altar at the new size, resets the grid to an
+   * empty one of that size and clears the undo stack, then refits the viewport (resize() renders
+   * and calls onResize). Throws before changing anything when the size is invalid.
+   */
+  function resizeAltar(caller: string, width: number, height: number): void {
+    assertGridSize(caller, width, height);
+    buildAltar(width, height);
+    grid = createInitialState({ width, height }).grid;
+    undoStack.length = 0;
+    resize();
+  }
+
+  buildAltar(gridWidth, gridHeight);
 
   // Hover indicator frame for accurate 3D painting.
   const hoverEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.96, 0.06, 0.96));
@@ -226,7 +337,7 @@ export function initCanvas(container: HTMLElement) {
   });
   hoverOutline = new THREE.LineSegments(hoverEdges, hoverMat);
   hoverOutline.visible = false;
-  scene.add(hoverOutline);
+  sceneRoot.add(hoverOutline);
 
   // ----- Raycasting pointer interaction -----
   const raycaster = new THREE.Raycaster();
@@ -265,6 +376,8 @@ export function initCanvas(container: HTMLElement) {
   }
 
   renderer.domElement.addEventListener('pointerdown', (event) => {
+    // Painting is off (Freecam): no stroke, no capture, no tool action.
+    if (!paintingEnabled) return;
     isPointerDown = true;
     lastPaintedKey = '';
     // Capture the pointer so pointerup still reaches the canvas when the button is released outside it.
@@ -277,11 +390,17 @@ export function initCanvas(container: HTMLElement) {
   });
 
   renderer.domElement.addEventListener('pointermove', (event) => {
+    // setPaintingEnabled(false) already hid the hover outline.
+    if (!paintingEnabled) return;
     const cell = raycastCell(event);
     if (hoverOutline) {
       if (cell) {
         hoverOutline.visible = true;
-        hoverOutline.position.set(cell.col - 7.5, 0.025, cell.row - 7.5);
+        hoverOutline.position.set(
+          cellCenter(cell.col, gridWidth),
+          0.025,
+          cellCenter(cell.row, gridHeight),
+        );
       } else {
         hoverOutline.visible = false;
       }
@@ -307,14 +426,36 @@ export function initCanvas(container: HTMLElement) {
 
   // ----- Public API object -----
   const api = {
+    /**
+     * Called on pointerdown over a tile, before the active tool acts, with the tile's column, row
+     * and the event. Return false to cancel the paint or erase for that press. Not called for
+     * drag moves, nor while painting is disabled.
+     */
     onCellClick: null as ((col: number, row: number, event: PointerEvent) => boolean | void) | null,
+
+    /**
+     * Called with the new grid after paintCell, eraseCell, undo and restoreState. Not called for
+     * a write that is skipped (same value) or rejected, and not called by setGridSize.
+     */
     onGridChange: null as ((grid: Grid) => void) | null,
+
+    /**
+     * Called with the canvas size in CSS pixels after every resize, including the refits that
+     * setCameraMode, setGridSize and a size-changing restoreState do, since those change
+     * getViewportWorldHeight.
+     */
     onResize: null as ((width: number, height: number) => void) | null,
 
+    /** Color index (0–7) of the cell at (col, row), or null when it is empty or out of bounds. */
     getCellColor(col: number, row: number): number | null {
       return cellAt(grid, col, row)?.colorIndex ?? null;
     },
 
+    /**
+     * Paints (col, row) with `colorIndex` (0–7), pushes the old cell onto the undo stack, calls
+     * onGridChange, pulses the tile and renders. Ignores an out-of-range color, a cell that
+     * already has that color, and a cell outside the grid.
+     */
     paintCell(col: number, row: number, colorIndex: number): void {
       if (colorIndex < 0 || colorIndex > 7) {
         console.warn(`paintCell: colorIndex ${colorIndex} is out of range 0–7, ignoring`);
@@ -339,6 +480,10 @@ export function initCanvas(container: HTMLElement) {
       else if (renderer && scene && camera) renderer.render(scene, camera);
     },
 
+    /**
+     * Clears (col, row), pushes the old cell onto the undo stack, calls onGridChange and renders.
+     * Ignores a cell that is already empty or outside the grid.
+     */
     eraseCell(col: number, row: number): void {
       // Skip no-op writes so a drag inside one cell does not flood the undo stack.
       if ((cellAt(grid, col, row)?.colorIndex ?? null) === null) return;
@@ -358,6 +503,11 @@ export function initCanvas(container: HTMLElement) {
       else if (renderer && scene && camera) renderer.render(scene, camera);
     },
 
+    /**
+     * Restores the cell changed by the latest paint or erase (the stack keeps the last 10), calls
+     * onGridChange and renders. Does nothing when the stack is empty; setGridSize and
+     * restoreState empty it, so Undo never crosses a grid-size change.
+     */
     undo(): void {
       if (undoStack.length === 0) return;
       const entry = undoStack[undoStack.length - 1];
@@ -373,17 +523,29 @@ export function initCanvas(container: HTMLElement) {
       else if (renderer && scene && camera) renderer.render(scene, camera);
     },
 
+    /** The current grid. It is the live object, not a copy; treat it as read-only. */
     getFullState(): { grid: Grid } {
       return { grid };
     },
 
+    /**
+     * Replaces the grid with `state.grid`, clears the undo stack, calls onGridChange and redraws.
+     * When `state.grid` has a different size from the Canvas, it first rebuilds at that size
+     * through the setGridSize path (which also refits the camera and calls onResize). A width or
+     * height that is not an integer from GRID_MIN_SIZE to GRID_MAX_SIZE throws a RangeError
+     * before anything changes.
+     */
     restoreState(state: { grid: Grid }): void {
+      const { width, height } = state.grid;
+      if (width !== gridWidth || height !== gridHeight) {
+        resizeAltar('restoreState', width, height);
+      }
       grid = state.grid;
       // Entries from the previous painting must not apply to the restored one.
       undoStack.length = 0;
       api.onGridChange?.(grid);
-      for (let row = 0; row < GRID_SIZE; row++) {
-        for (let col = 0; col < GRID_SIZE; col++) {
+      for (let row = 0; row < gridHeight; row++) {
+        for (let col = 0; col < gridWidth; col++) {
           const colorIndex = cellAt(grid, col, row)?.colorIndex ?? null;
           updateMeshColor(col, row, colorIndex);
         }
@@ -392,38 +554,124 @@ export function initCanvas(container: HTMLElement) {
       else if (renderer && scene && camera) renderer.render(scene, camera);
     },
 
+    /**
+     * Resizes the Altar to `width` x `height` cells. Rebuilds the tiles, rune marks, mortar
+     * plane, raycast targets and stage, disposing the old per-tile materials and the mortar, and
+     * scales the camera framing by max(width, height) / 16. Resets the grid to an empty grid of
+     * the new size and clears the undo stack, also when the size is unchanged. Renders and calls
+     * onResize, but does not call onGridChange: call restoreState right after with the content
+     * for the new size. Throws a RangeError, before changing anything, unless both sides are
+     * integers from GRID_MIN_SIZE to GRID_MAX_SIZE (1–64); the HUD clamps to 8–32 first.
+     */
+    setGridSize(width: number, height: number): void {
+      resizeAltar('setGridSize', width, height);
+    },
+
+    /** The current grid size in cells (a new object on each call). */
+    getGridSize(): { width: number; height: number } {
+      return { width: gridWidth, height: gridHeight };
+    },
+
+    /**
+     * Sets the tool used by pointer presses. 'critter' leaves cells alone; onCellClick handles
+     * the press.
+     */
     setActiveTool(tool: CanvasTool): void {
       activeTool = tool;
     },
 
+    /** The tool set by setActiveTool. Defaults to 'paint'. */
     getActiveTool(): CanvasTool {
       return activeTool;
     },
 
+    /** Sets the color index the paint tool uses. paintCell ignores values outside 0–7. */
     setActiveColor(colorIndex: number): void {
       activeColor = colorIndex;
     },
 
+    /**
+     * Switches between the tilted '3d' view and the top-down '2d' view, then refits the viewport
+     * (renders and calls onResize). While setCameraPose holds the camera, only the mode and the
+     * field of view change; setCameraPose(null) later moves the camera to the mode's pose.
+     */
     setCameraMode(mode: CameraViewMode): void {
       cameraMode = mode;
       applyCameraPose(mode);
       resize();
     },
 
+    /** The mode set by setCameraMode. Defaults to '3d'. */
     getCameraMode(): CameraViewMode {
       return cameraMode;
     },
 
-    /** Trigger a 3D bounce and glow flash on the tile at (col, row). */
-    triggerCellPulse(col: number, row: number): void {
-      if (col < 0 || col >= GRID_SIZE || row < 0 || row >= GRID_SIZE) return;
-      pulseRemaining[row * GRID_SIZE + col] = PULSE_DURATION;
+    /**
+     * Holds the camera at `pose` (Freecam), or releases it with null.
+     * Non-null: copies the position and the normalised quaternion onto the camera on every call
+     * and suspends the built-in 3D/2D poses, so setCameraMode, setGridSize and resizes leave the
+     * pose alone; the field of view still follows the camera mode and the aspect. A pose with a
+     * non-finite number or a zero-length quaternion is ignored.
+     * Null: releases the camera and moves it to the built-in pose of the current camera mode.
+     * Does not render; the next frame shows the change.
+     */
+    setCameraPose(pose: CameraPose | null): void {
+      if (!camera) return;
+      if (pose === null) {
+        cameraPoseOverridden = false;
+        applyCameraPose(cameraMode);
+        camera.updateMatrixWorld();
+        return;
+      }
+      const { position: p, quaternion: q } = pose;
+      const values = [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
+      if (!values.every((value) => Number.isFinite(value))) return;
+      const length = Math.hypot(q.x, q.y, q.z, q.w);
+      if (!(length > 0) || !Number.isFinite(length)) return;
+      cameraPoseOverridden = true;
+      camera.position.set(p.x, p.y, p.z);
+      camera.quaternion.set(q.x / length, q.y / length, q.z / length, q.w / length);
+      // Keep matrixWorld current for anything that projects through the camera before the render.
+      camera.updateMatrixWorld();
     },
 
-    /** Advance 3D tile bounce animations and spooky lantern/firefly atmosphere. */
+    /** True while setCameraPose holds the camera. */
+    isCameraPoseOverridden(): boolean {
+      return cameraPoseOverridden;
+    },
+
+    /**
+     * Turns pointer editing on or off (on by default). While off, pointer presses and moves do
+     * not raycast, paint, erase, call onCellClick or take pointer capture, and the hover outline
+     * stays hidden. Turning it off ends a stroke in progress. paintCell, eraseCell and undo still
+     * work when called directly.
+     */
+    setPaintingEnabled(enabled: boolean): void {
+      paintingEnabled = enabled;
+      if (enabled) return;
+      endStroke();
+      if (hoverOutline) hoverOutline.visible = false;
+    },
+
+    /** False while setPaintingEnabled(false) is in effect. */
+    isPaintingEnabled(): boolean {
+      return paintingEnabled;
+    },
+
+    /** Starts a bounce and glow flash on the tile at (col, row). Ignores cells outside the grid. */
+    triggerCellPulse(col: number, row: number): void {
+      if (col < 0 || col >= gridWidth || row < 0 || row >= gridHeight) return;
+      pulseRemaining[row * gridWidth + col] = PULSE_DURATION;
+    },
+
+    /**
+     * Advances the tile bounces and the stage's lantern flicker and motes. Call once per frame
+     * with the elapsed and frame-delta times in seconds. With reducedMotion the tiles stay still
+     * and the flash is softer.
+     */
     tickEffects(elapsedSec: number, dt: number, reducedMotion: boolean): void {
       stageHandle?.update(elapsedSec);
-      for (let i = 0; i < GRID_SIZE * GRID_SIZE; i += 1) {
+      for (let i = 0; i < meshGrid.length; i += 1) {
         const rem = pulseRemaining[i];
         const mesh = meshGrid[i];
         if (!mesh) continue;
@@ -437,12 +685,18 @@ export function initCanvas(container: HTMLElement) {
       }
     },
 
+    /**
+     * World units the viewport height spans at the built-in camera's framing distance, for the
+     * current camera mode and grid size. Divide the drawing-buffer height by it for pixels per
+     * world unit. A setCameraPose pose does not change it.
+     */
     getViewportWorldHeight(): number {
       const { distance } = getBaseParams(cameraMode);
       const fov = camera ? camera.fov : BASE_FOV_3D;
       return 2 * distance * Math.tan(THREE.MathUtils.degToRad(fov / 2));
     },
 
+    /** The scene, camera and renderer, for effects (lighting, bloom) and Freecam listeners. */
     getSceneHandles(): {
       scene: THREE.Scene;
       camera: THREE.PerspectiveCamera;
@@ -453,6 +707,10 @@ export function initCanvas(container: HTMLElement) {
       return { scene, camera, renderer };
     },
 
+    /**
+     * Replaces Canvas's own renderer.render call (after edits and resizes) with `fn`, for
+     * example a bloom composer. Null restores the default.
+     */
     setRenderOverride(fn: (() => void) | null): void {
       renderOverride = fn;
     },
