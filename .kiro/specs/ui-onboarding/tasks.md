@@ -85,11 +85,11 @@ Tasks marked with `*` are optional and may be skipped for the freeze. Task 1.9 (
   - Browser check: start screen (click, Enter, Escape; focus on Start then toolbar; no leftover hint), play/pause stops/resumes with no backward slide, tempo and scale change the sound, Share copies a link and shows "Link copied", pasting a new share link reloads to it
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ]* 6. Add control tooltips
+- [x]* 6. Add control tooltips
   - Edit `src/ui/toolbar.ts` to set a `title` and a matching `aria-label` on each new control (Play/Pause, tempo buttons and input, scale select, Share), using no external library
   - _Requirements: 10.1_
 
-- [ ]* 7. Add example paintings
+- [x]* 7. Add example paintings
   - Create `src/ui/examplePaintings.ts` with `getExamplePaintings()` returning two or three presets built from `createInitialState()` and `withCell`
   - Add a small preset picker to the toolbar and load a chosen preset in `startApp` through the same routine that applies `resolveInitialState`'s result at load
   - Add `tests/ui/examplePaintings.test.ts` asserting each preset is a valid 16x16 State with the expected cells and critters

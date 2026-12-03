@@ -1,12 +1,12 @@
 // App wiring for TombsPad (Part B): canvas, toolbar, start screen, critters, lighting, bloom,
-// particles, the beat scheduler, and the playback controls (pause, tempo, scale, share).
+// particles, the beat scheduler, and the playback controls (pause, tempo, scale, share, examples).
 //
 // One clock, one state. The scheduler (src/audio/scheduler.ts) is the only step loop: it calls
 // the step function installed with setStepFn() once per beat on the audio clock and keeps its own
 // gameState. `state` below is a mirror of that gameState. Every edit (paint, erase, undo, critter
-// tool, tempo, scale) updates the mirror and pushes it to the scheduler with setGameState(); every
-// step updates the mirror inside the wrapper. JS is single-threaded, so the mirror is always the
-// latest state.
+// tool, tempo, scale, example) updates the mirror and pushes it to the scheduler with
+// setGameState(); every step updates the mirror inside the wrapper. JS is single-threaded, so the
+// mirror is always the latest state.
 //
 // The scheduler runs on the AudioContext clock, so critters only start moving once audio has
 // started: by the start screen's Start, a later key press, or the first pointerdown (main.ts).
@@ -22,7 +22,9 @@ import type { State } from '../core/model/index.js';
 import { CreatureRenderer } from '../render/creatures/CreatureRenderer.js';
 import { setupLighting } from '../render/effects/lighting.js';
 import { setupBloom } from '../render/effects/bloom.js';
+import { createCatchUpGuard } from './catchUpGuard.js';
 import { bindCritterTool } from './critterTool.js';
+import { getExamplePaintings } from './examplePaintings.js';
 import { resolveInitialState } from './initialState.js';
 import { createPausableStep } from './pausableStep.js';
 import { isScaleId, normalizeTempo } from './playbackSettings.js';
@@ -42,6 +44,14 @@ const NON_ACTIVATING_KEYS: ReadonlySet<string> = new Set([
   'ScrollLock',
   'PrintScreen',
 ]);
+
+/** Asked before an example replaces a pad that has painted cells or critters. */
+const REPLACE_PAD_QUESTION = 'Replace the current pad with this example?';
+
+/** True when `state` has no painted cell and no critter, so loading over it loses nothing. */
+function isEmptyPad(state: State): boolean {
+  return state.critters.length === 0 && state.grid.cells.every((cell) => cell.colorIndex === null);
+}
 
 /** Start TombsPad inside `container` (#app). */
 export function startApp(container: HTMLElement): void {
@@ -96,10 +106,20 @@ export function startApp(container: HTMLElement): void {
   // The scheduler keeps calling this one wrapper; pausing only changes what pausable.stepFn does.
   const pausable = createPausableStep(step);
 
+  // After the main thread was blocked (window.confirm in the example picker, a background tab
+  // coming back), the scheduler runs every missed beat in one tick: a burst of notes and critters
+  // jumping several cells. Steps closer together than half a beat are those catch-up beats. A
+  // normal beat is at least 200 ms (300 BPM), well above the 100 ms gap, so playback keeps them.
+  const catchUpGuard = createCatchUpGuard(() => (60 / state.tempo) * 1000 * 0.5);
+
   // Counts the beats whose real step ran, so the frame loop can tell whether the current beat's
-  // step (and so its new targets) has arrived. Paused beats are not counted: they set no targets.
+  // step (and so its new targets) has arrived. Paused and dropped beats are not counted: they set
+  // no targets.
   let stepsTaken = 0;
   setStepFn((s) => {
+    // Dropped catch-up beat: s is both the scheduler's gameState and the mirror, so returning it
+    // keeps them in sync. stepsTaken stays put, so the frame loop holds critters on their target.
+    if (!catchUpGuard.shouldStep(performance.now())) return { state: s, notes: [] };
     const result = pausable.stepFn(s);
     // Paused: result is { state: s, notes: [] } and s is already the mirror. Nothing moved, so
     // there is nothing to mirror, snap, update or burst.
@@ -114,11 +134,23 @@ export function startApp(container: HTMLElement): void {
     return result;
   });
 
-  // Load the starting state. restoreState fires onGridChange, which keeps `state` (critters
-  // included, since `state` is already the initial state) and pushes it to the scheduler.
-  canvas.restoreState({ grid: state.grid });
-  setGameState(state);
-  creatures.update(state);
+  // Applies a whole new State: the starting state below and an example preset, so a preset loads
+  // exactly the way a share link does. restoreState clears Canvas's undo stack and fires
+  // onGridChange, which keeps `state` (critters included, since `state` is already `next`) and
+  // pushes it to the scheduler. The paused flag lives in `pausable` and is left as it is.
+  const loadState = (next: State): void => {
+    state = next;
+    canvas.restoreState({ grid: state.grid });
+    setGameState(state);
+    // CreatureRenderer keys meshes by critter id and keeps an existing mesh (its model and its
+    // current cell) when an id comes back. Preset ids start at 0 like any pad's, so drop every
+    // mesh first and let update() build each critter at its own cell. Nothing to drop at startup.
+    creatures.update({ ...state, critters: [] });
+    creatures.update(state);
+  };
+  loadState(state);
+
+  const examples = getExamplePaintings();
 
   // Share fallback: the clipboard API is missing outside a secure context and can also refuse
   // (permission denied). Either way the link goes into a selectable field above the status line.
@@ -180,6 +212,27 @@ export function startApp(container: HTMLElement): void {
       // replaceState does not fire hashchange, so this does not trigger the reload below.
       history.replaceState(null, '', url);
       copyShareUrl(url);
+    },
+    examples: examples.map((example) => example.name),
+    loadExample: (index) => {
+      if (!Number.isInteger(index) || index < 0 || index >= examples.length) return;
+      const example = examples[index];
+      // Loading discards the current pad, and Canvas's undo cannot bring it back.
+      if (!isEmptyPad(state) && !window.confirm(REPLACE_PAD_QUESTION)) return;
+      // No page reload: that would bring back the start screen and need another audio gesture.
+      loadState(example.state);
+      toolbar.syncPlayback(); // the preset's tempo and scale
+      toolbar.setCopyField(null);
+      toolbar.setMessage(`Loaded example: ${example.name}`);
+      // Put the preset in the hash, so Share and a page refresh keep it. replaceState does not
+      // fire hashchange, so this does not trigger the reload below.
+      let url: string;
+      try {
+        url = buildShareUrl(window.location.href, state);
+      } catch {
+        return; // not expected for a preset; keep the old hash rather than fail the load
+      }
+      history.replaceState(null, '', url);
     },
   };
 
