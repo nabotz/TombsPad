@@ -30,4 +30,4 @@ ffmpeg -i samples/lead/celesta/midi-69-short.wav -c:a libvorbis -q:a 5 public/au
 
 Quality 5 or 6 was used (see `public/audio/CREDITS.md`).
 
-`whisper-choir`, `breathy-flute` and `tremolo-strings` were rendered with their `breath` field set to `0.0`, which removes the sustained breath hiss. In `tones.py` they currently have `breath` 0.23, 0.13 and 0.061, so set those to `0.0` before rendering to reproduce the shipped files.
+`whisper-choir`, `breathy-flute` and `tremolo-strings` have `breath` set to `0.0` in `tones.py`, which removes the sustained breath hiss. That matches the shipped files.
