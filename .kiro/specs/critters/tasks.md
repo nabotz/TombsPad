@@ -184,7 +184,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - **Dependency**: Get renderer, scene, camera from Part A's getter function
   - _Requirements: 7.2, 7.5, 7.6_
 
-- [-] 19. Checkpoint - Core feature complete
+- [x] 19. Checkpoint - Core feature complete
   - Verify all 4 creatures visible and distinguishable
   - Verify movement synchronized with beats
   - Verify placement and removal work via UI
@@ -251,7 +251,7 @@ This implementation follows a vertical slice approach: build a minimal working s
   - Run 100 iterations per property
   - _Requirements: 9.5, 6.6_
 
-- [ ] 25. Final checkpoint and polish
+- [x] 25. Final checkpoint and polish
   - Run full test suite (unit tests + property tests if implemented)
   - Verify required property tests pass: grid bounds invariant and determinism (100 iterations each)
   - Verify optional property tests pass if implemented
