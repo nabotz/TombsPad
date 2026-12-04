@@ -24,6 +24,7 @@ import {
   pointerToNdc,
   type AltarViewportRect,
 } from './altarViewport';
+import { solveFraming, VIEW_FRAMING } from './cameraFraming';
 import { cellCenter, gridFramingScale } from './gridLayout';
 import { createSpookyStage, type SpookyStageHandle } from './spookyStage';
 import { drawRune, drawRuneMask, RUNES } from './runePalette';
@@ -95,22 +96,27 @@ const RUNE_GLOW_LIFT = 0.011;
 /** Maximum entries retained in the undo stack */
 const UNDO_STACK_MAX = 10;
 
-const BASE_HALF_EXTENT_3D = 11.05;
-const BASE_FOV_3D = 34;
+// The built-in framing numbers (base half-extent B, base fov, tilt, aim depth) live in
+// VIEW_FRAMING in cameraFraming.ts. The lens and tilt the pose uses are read from there, so the
+// pose and solveFraming's maths cannot drift apart.
+
+/** 3D Tilt base vertical field of view in degrees (34). */
+const BASE_FOV_3D = VIEW_FRAMING['3d'].baseFovDeg;
 /**
  * 3D view tilt in degrees, measured from straight down (0 would look straight down like 2D).
  * At 30 the 3D camera looks 60 degrees below the horizon. src/ui/freecam.ts measures pitch from
  * the horizon instead, so its Front_View "pitched 30 degrees down" is a shallower view than this
  * one, which is pitch -60 degrees in freecam terms.
  */
-const TILT_DEG = 30;
-const TARGET_Z_3D = 0.8;
+const TILT_DEG = VIEW_FRAMING['3d'].tiltDeg;
 
-const BASE_HALF_EXTENT_2D = 11.4;
-const BASE_FOV_2D = 14;
-const TARGET_Z_2D = 0;
+/** 2D Top base vertical field of view in degrees (14). */
+const BASE_FOV_2D = VIEW_FRAMING['2d'].baseFovDeg;
 
-/** Camera far plane at 16x16. It grows with the framing scale so big grids are not clipped. */
+/**
+ * Camera far plane at 16x16. It grows with gridFramingScale (longer side / 16) so big grids are
+ * not clipped; the built-in framing never puts the camera further than that scale would.
+ */
 const CAMERA_FAR = 200;
 
 const TILE_BASE_Y = -0.14;
@@ -149,6 +155,12 @@ let cameraMode: CameraViewMode = '3d';
 
 /** True while setCameraPose holds the camera; applyCameraPose then leaves it alone. */
 let cameraPoseOverridden = false;
+
+/**
+ * Aspect (width / height) of the frame the camera was last framed for: the altar viewport rect
+ * while one is set, else the container. Set by frameCamera; the built-in pose frames for it.
+ */
+let frameAspect = 1;
 
 /** False while setPaintingEnabled(false) is in effect (Freecam). */
 let paintingEnabled = true;
@@ -307,25 +319,40 @@ function updateMeshColor(col: number, row: number, colorIndex: ColorIndex | null
   }
 }
 
-/** Framing for `mode`, scaled by max(gridWidth, gridHeight) / 16 so the whole grid stays in view. */
-function getBaseParams(mode: CameraViewMode): {
-  readonly baseHalfExtent: number;
+/**
+ * Built-in framing for `mode` at the current grid size in a frame of aspect `aspect`
+ * (width / height), from solveFraming: each axis is framed by its own size and the frame's shape,
+ * every tile stays inside the frame, and the camera is never further than the longer-side scaling
+ * (gridFramingScale) would put it. 16x16 keeps exactly its framing at every aspect.
+ * `visibleHalfWidth` and `visibleHalfHeight` are measured at the aim point.
+ */
+function getBaseParams(
+  mode: CameraViewMode,
+  aspect: number,
+): {
   readonly baseFov: number;
   readonly distance: number;
   readonly targetZ: number;
+  readonly visibleHalfWidth: number;
+  readonly visibleHalfHeight: number;
 } {
-  const scale = gridFramingScale(gridWidth, gridHeight);
-  const baseHalfExtent = (mode === '3d' ? BASE_HALF_EXTENT_3D : BASE_HALF_EXTENT_2D) * scale;
-  const baseFov = mode === '3d' ? BASE_FOV_3D : BASE_FOV_2D;
-  const distance = baseHalfExtent / Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
-  const targetZ = (mode === '3d' ? TARGET_Z_3D : TARGET_Z_2D) * scale;
-  return { baseHalfExtent, baseFov, distance, targetZ };
+  const framing = solveFraming(mode, gridWidth, gridHeight, aspect);
+  return {
+    baseFov: mode === '3d' ? BASE_FOV_3D : BASE_FOV_2D,
+    distance: framing.distance,
+    targetZ: framing.targetZ,
+    visibleHalfWidth: framing.visibleHalfWidth,
+    visibleHalfHeight: framing.visibleHalfHeight,
+  };
 }
 
-/** Puts the camera at the built-in pose for `mode`. Does nothing while setCameraPose holds it. */
+/**
+ * Puts the camera at the built-in pose for `mode`, framed for the current grid size and
+ * `frameAspect`. Does nothing while setCameraPose holds it.
+ */
 function applyCameraPose(mode: CameraViewMode): void {
   if (!camera || cameraPoseOverridden) return;
-  const { distance, targetZ } = getBaseParams(mode);
+  const { distance, targetZ } = getBaseParams(mode, frameAspect);
   if (mode === '3d') {
     // Gentle tabletop perspective tilt: bottom edge closer/wider, top edge receding cleanly.
     const tiltRad = THREE.MathUtils.degToRad(TILT_DEG);
@@ -380,6 +407,7 @@ export function initCanvas(container: HTMLElement) {
   camera = new THREE.PerspectiveCamera(BASE_FOV_3D, 1, 0.1, CAMERA_FAR);
   cameraMode = '3d';
   cameraPoseOverridden = false;
+  frameAspect = 1;
   paintingEnabled = true;
   renderManager = null;
   altarViewport = null;
@@ -718,11 +746,13 @@ export function initCanvas(container: HTMLElement) {
     /**
      * Resizes the Altar to `width` x `height` cells. Rebuilds the tiles, rune marks, mortar
      * plane, raycast targets and stage, disposing the old per-tile materials and the mortar, and
-     * scales the camera framing by max(width, height) / 16. Resets the grid to an empty grid of
-     * the new size and clears the undo stack, also when the size is unchanged. Renders and calls
-     * onResize, but does not call onGridChange: call restoreState right after with the content
-     * for the new size. Throws a RangeError, before changing anything, unless both sides are
-     * integers from GRID_MIN_SIZE to GRID_MAX_SIZE (1–64); the HUD clamps to 8–32 first.
+     * moves the built-in camera to the framing for the new size and the current frame shape
+     * (solveFraming; a pose held by setCameraPose stays put). The far plane grows with
+     * max(width, height) / 16. Resets the grid to an empty grid of the new size and clears the
+     * undo stack, also when the size is unchanged. Renders and calls onResize, but does not call
+     * onGridChange: call restoreState right after with the content for the new size. Throws a
+     * RangeError, before changing anything, unless both sides are integers from GRID_MIN_SIZE to
+     * GRID_MAX_SIZE (1–64); the HUD clamps to 8–32 first.
      */
     setGridSize(width: number, height: number): void {
       resizeAltar('setGridSize', width, height);
@@ -773,7 +803,8 @@ export function initCanvas(container: HTMLElement) {
      * and suspends the built-in 3D/2D poses, so setCameraMode, setGridSize and resizes leave the
      * pose alone; the field of view still follows the camera mode and the aspect. A pose with a
      * non-finite number or a zero-length quaternion is ignored.
-     * Null: releases the camera and moves it to the built-in pose of the current camera mode.
+     * Null: releases the camera and moves it to the built-in pose of the current camera mode,
+     * framed for the current grid size and frame shape.
      * Does not render; the next frame shows the change.
      */
     setCameraPose(pose: CameraPose | null): void {
@@ -857,15 +888,15 @@ export function initCanvas(container: HTMLElement) {
     },
 
     /**
-     * World units the viewport height spans at the built-in camera's framing distance, for the
-     * current camera mode and grid size. Divide the drawing-buffer height by it for pixels per
-     * world unit; while setAltarViewport holds a rect, divide the altar viewport's height in
-     * buffer pixels instead. A setCameraPose pose does not change it.
+     * World units the viewport height spans at the built-in camera's aim point: twice the
+     * visible half-height of the built-in framing (solveFraming) for the current camera mode,
+     * grid size and frame shape. That equals 2 * distance * tan(camera.fov / 2) for the built-in
+     * pose, so it changes with each of the four. Divide the drawing-buffer height by it for
+     * pixels per world unit; while setAltarViewport holds a rect, divide the altar viewport's
+     * height in buffer pixels instead. A setCameraPose pose does not change it.
      */
     getViewportWorldHeight(): number {
-      const { distance } = getBaseParams(cameraMode);
-      const fov = camera ? camera.fov : BASE_FOV_3D;
-      return 2 * distance * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      return 2 * getBaseParams(cameraMode, frameAspect).visibleHalfHeight;
     },
 
     /** The scene, camera and renderer, for effects (lighting, bloom) and Freecam listeners. */
@@ -902,8 +933,9 @@ export function initCanvas(container: HTMLElement) {
      * render override. A container or window resize calls `manager.syncSizes()` instead of
      * renderer.setSize. Where ResizeObserver exists, a size change of the canvas element alone
      * (the overlay grows while the container does not) also calls `manager.syncSizes()`, without
-     * rendering. Canvas still sets the camera's aspect and fov, from the altar viewport when one
-     * is set, else from the container as before. Setting a manager does not render.
+     * rendering. Canvas still frames the camera (aspect, fov and the built-in pose), from the
+     * altar viewport when one is set, else from the container as before. Setting a manager does
+     * not render.
      * Null, after a manager: stops watching the canvas element, restores the default path
      * (render override, else renderer.render) and refits once like a resize: renderer.setSize to
      * the container (which writes the element's inline width and height again), camera framing,
@@ -935,9 +967,10 @@ export function initCanvas(container: HTMLElement) {
      * Picking: every pointer event reads the canvas element's getBoundingClientRect, subtracts
      * the rect's offset and maps the rect to NDC; outside the rect the pointer hits nothing,
      * hides the hover outline, starts no stroke and does not call onCellClick.
-     * Framing: the camera's aspect and fov come from the rect's size, so the grid fits it.
-     * When the size used for framing changes, refits the camera and calls onResize with it. Does
-     * not render; the next frame shows the change.
+     * Framing: the camera's aspect and fov, and the built-in camera's distance, come from the
+     * rect's shape, so the grid fits it (a pose held by setCameraPose stays put). When the size
+     * used for framing changes, refits the camera and calls onResize with it. Does not render;
+     * the next frame shows the change.
      */
     setAltarViewport(rect: AltarViewportRect | null): void {
       if (rect !== null && !isValidAltarViewport(rect)) return;
@@ -985,15 +1018,23 @@ export function initCanvas(container: HTMLElement) {
     };
   }
 
-  /** Sets the camera's aspect and fov for a `width` x `height` frame and records that size. */
+  /**
+   * Frames the camera for a `width` x `height` frame and records that size and its aspect: sets
+   * the camera's aspect and fov, then moves the built-in camera to the framing for the new shape.
+   * Every frame-shape change (resize, setAltarViewport set, changed or cleared) comes through
+   * here. A pose held by setCameraPose stays put; only its fov and aspect follow the frame.
+   */
   function frameCamera(width: number, height: number): void {
     frameWidth = width;
     frameHeight = height;
+    frameAspect = width / height;
     if (!camera) return;
-    const aspect = width / height;
-    camera.fov = framingFov(getBaseParams(cameraMode).baseFov, aspect);
-    camera.aspect = aspect;
+    camera.fov = framingFov(getBaseParams(cameraMode, frameAspect).baseFov, frameAspect);
+    camera.aspect = frameAspect;
     camera.updateProjectionMatrix();
+    applyCameraPose(cameraMode);
+    // Keep matrixWorld current so a pick before the next render already sees the new pose.
+    camera.updateMatrixWorld();
   }
 
   /**
