@@ -4,7 +4,7 @@
 
 Three HUD Mixer draws the TombsPad HUD and mixer as Three.js objects: four tombstones (Ghost, Pumpkin, Bat, Spider) carved from the same stone as the graves, each with a fader slot, button seats, a coloured Pin and an engraved name. The altar keeps rendering as it does today; the mixer stops being DOM/CSS and becomes a second scene drawn through the **same** `WebGLRenderer`. Semantic HTML stays on top as a Control_Overlay so keyboard, touch and screen-reader access and the long menus keep working.
 
-All HUD_3D code is new and lives under `src/ui/three/` (part B, `zenquessence`), with tests under `tests/ui/three/`. The feature needs three changes in other parts, each made by its owner (see [Needs from other parts](#needs-from-other-parts)): sendori gives up renderer ownership and adds context-loss handling in `src/render/scene/Canvas.ts`, sendori adds `onChannelSettingsChange` to `src/audio/`, and nabotz returns the four Shared_UI_Files after PR #33. This design specifies the part B modules in full and specifies the Canvas change as a minimal seam request; it never edits a part A file.
+Nabotz (part C) owns HUD_3D under `src/ui/three/`, its tests under `tests/ui/three/`, and this spec after #49. Zen owns the app and toolbar integration. Sendori owns the Canvas seams and audio subscription. Integration changes are tracked in [Needs from other parts](#needs-from-other-parts).
 
 **Delivery and rollout.** The feature ships after the Friday 10:00 WIB video (Requirement 1). While a viewport's Rollout_Step is unmerged, TombsPad starts in DOM_HUD and opens HUD_3D only with `?hud=3d`. DOM_HUD stays the fallback after rollout and whenever a Fallback_Trigger fires. Desktop and mobile each get a separate Rollout_Step behind its own gate.
 
@@ -38,7 +38,7 @@ flowchart TD
     MA["Mixer_Area (skipped when closed/off-screen)"]
     OV["Control_Overlay (semantic button / input / select)"]
   end
-  subgraph FM["Frame_Manager (src/ui/three/, zenquessence)"]
+  subgraph FM["Frame_Manager (src/ui/three/, nabotz)"]
     R["single WebGLRenderer (from Canvas seam)"]
     VP["viewport.ts: area+clip+dpr -> viewport/scissor (buffer px)"]
     PASS["pass scheduler (autoClear/scissor)"]
@@ -418,7 +418,7 @@ export function coalesce(changes: readonly ChannelSettingsChange[]): Coalesced;
 
 **Dual approach.** Example/unit tests for specific behaviour and edge cases; property tests with **fast-check** (already a dev dependency, `^4.11.0`) for the universal properties. Minimum **100 iterations** per property test. Each property test is tagged `Feature: three-hud-mixer, Property {n}: {title}` and references the property above. One property is implemented by a single property-based test.
 
-**Property test placement** (all under `zenquessence` folders, `tests/ui/three/`):
+**Property test placement** (under `tests/ui/three/`, owned by nabotz):
 
 | Property | Module under test | Test file |
 | --- | --- | --- |
@@ -457,26 +457,26 @@ The work goes in four stages, each with a gate; a failed stage keeps DOM_HUD the
 | **3** | the shape scales to all four and to the transport/tools | three more tombstones, control rack, transport, tool picker, `runeGlyphs.ts` | Desktop: four tombstones visible; Mobile: mixer starts closed, all channels reachable, Channel_Switch_Stress_Check meets Requirement 15.12–15.14 (Requirement 23.7, 23.8) |
 | **4** | the whole app works on HUD_3D | `audioBinding.ts` + `settingsCoalesce.ts`, `hudMode.ts`, fallback/context-loss, `pinPulse.ts` | Demo/Paint/Undo, critter placement, Play/Pause, 3D/2D/Freecam, Share, every audio control and preset; playback stability on the Reference_Phone; `npm test` + `npm run build` pass; DOM-mixer and Mixer_Preset_Import changes appear before the next frame (Requirement 23.9–23.11, 18.13) |
 
-After the Stage 4 gate, the Mobile_Gate runs the Requirement 15 layout and stress checks in a browser at Mobile_Viewport and the touch/performance checks on the Reference_Phone (Requirement 23.18, 23.19), then the Desktop_Rollout_Step and Mobile_Rollout_Step ship as separate PRs.
+The desktop rollout is a separate PR after Stage 3 and desktop opt-out (`?hud=dom`) are verified, per [#42](https://github.com/nabotz/TombsPad/issues/42). After Stage 4 and context-loss recovery, the Mobile_Gate checks layout and channel switching at 390×844 and touch and performance on the Reference_Phone. Mobile rollout is a separate PR after that gate.
 
 ## Ownership and sequencing
 
-Per `.kiro/ownership.json` (longest-prefix match). The four Shared_UI_Files are sendori's until nabotz's Ownership_Map_Change returns them to part B after PR #33 merges (Requirement 2.6, 2.8).
+Per `.kiro/ownership.json` after #49, nabotz owns the 3D HUD and its spec. The shared UI integration files belong to Zen.
 
 | Path | Owner now | Feature touches it by |
 | --- | --- | --- |
-| `src/ui/three/**` (new) | zenquessence (`src/ui/`) | All HUD_3D modules written here |
-| `tests/ui/three/**` (new) | zenquessence (`tests/ui/`) | All HUD_3D tests written here |
+| `src/ui/three/**` | nabotz | HUD_3D modules |
+| `tests/ui/three/**` | nabotz | HUD_3D tests |
 | `src/render/creatures/`, `src/render/effects/`, `public/` | zenquessence | Reuse bloom/lighting/particles; load fonts from `public/` |
 | `src/render/scene/Canvas.ts` | sendori | **Seam request only** — sendori edits it in the Frame_Manager_Canvas_PR |
 | `src/render/scene/runePalette.ts`, `spookyStage.ts`, `slateGrain.ts` | sendori | Imported, not edited (Requirement 8.3, 25.5) |
 | `src/audio/AudioEngine.ts`, `src/audio/` | sendori | Setters/getters/subscription used, not edited (Requirement 2.3) |
-| `src/ui/startApp.ts` | sendori → zenquessence after #33 | Bootstrap hook; edited by its current owner until the Ownership_Map_Change |
-| `src/ui/toolbar.ts` | sendori → zenquessence after #33 | Mixer toggle / picker coordination; same rule |
-| `src/ui/spookyHudStyles.ts` | sendori → zenquessence after #33 | DOM_HUD fallback styling; same rule |
-| `src/ui/initialState.ts` | sendori → zenquessence after #33 | 8–32 range already landed on origin (`87eed7b`) |
+| `src/ui/startApp.ts` | zenquessence | Bootstrap hook from #44; Zen reviews changes to the app integration |
+| `src/ui/toolbar.ts` | zenquessence | Mixer toggle, picker and toolbar integration |
+| `src/ui/spookyHudStyles.ts` | zenquessence | DOM_HUD fallback styling |
+| `src/ui/initialState.ts` | zenquessence | 8–32 Share validation |
 | `.kiro/ownership.json` | nabotz | Ownership_Map_Change (nabotz) |
-| `.kiro/specs/three-hud-mixer/` | shared | This spec and its follow-ups only (Requirement 2.7) |
+| `.kiro/specs/three-hud-mixer/` | nabotz | This spec and its follow-ups (Requirement 2.7) |
 
 Sequencing: PR #33 (Canvas seams for altar-update) merges → Rune_Palette_Update merges → Frame_Manager_Canvas_PR merges (Requirement 3.1, 3.8); each `Canvas.ts` change lands as its own PR (Requirement 3.6). Until PR #33 merges, HUD_3D work is limited to stage 1 prototype code under `src/ui/three/` that does not touch `Canvas.ts` (Requirement 3.5).
 
@@ -488,8 +488,9 @@ Every request for a change to another part's files, per Requirement 24. Each ent
 | --- | --- | --- | --- |
 | `src/render/scene/Canvas.ts` | Frame_Manager seam: hand renderer control (`setRenderManager`), keep the current public API working; add `setAltarViewport(rect \| null)` for picking and framing; add `webglcontextlost`/`webglcontextrestored` handling (`onContextLost`/`onContextRestored`) | sendori | Agreed (PR #33, comments 7384579473 and 7384637578) — Frame_Manager_Canvas_PR, after the Rune_Palette_Update (#35) |
 | `src/audio/` | Add `onChannelSettingsChange(listener): () => void` with the `ChannelSettingsChange` contract of Requirement 26 (synchronous, fires only on real change, catches throwing listeners) | sendori | Agreed (PR #33, comment 7383508584); not landed yet |
-| `.kiro/ownership.json` | Ownership_Map_Change: return the four Shared_UI_Files (`startApp.ts`, `toolbar.ts`, `spookyHudStyles.ts`, `initialState.ts`) to part B after PR #33 merges | nabotz | Agreed; #33 merged on 2026-12-03, map change pending (PR #33, comment 7384901326) |
-| `.kiro/specs/three-hud-mixer/tombspad-engraved-mixer.html` | Commit the Design_Reference and share the commit before stage 1 (Open Question 1; blocks stage 1 start, Requirement 23.14) | nabotz | Agreed; commit pending |
-| `src/render/scene/runePalette.ts` | Note-glow mask as a **new** export (not a change to `drawRune`) (Requirement 25.10) | sendori | Provided as `drawRuneMask(path)` in PR #35 (open); HUD_3D uses it for the Rune_Key glow once #35 merges |
+| `.kiro/ownership.json` | Return the shared UI files to B and transfer HUD_3D and its spec to C | nabotz | Final ownership merged in #49 |
+| `.kiro/specs/three-hud-mixer/tombspad-engraved-mixer.html` | Add the Design_Reference (Requirement 23.14) | nabotz | Merged in #39 |
+| `src/render/scene/runePalette.ts` | Add the note-glow mask export (Requirement 25.10) | sendori | `drawRuneMask(path)` merged in #35 |
+| `src/ui/startApp.ts` | Review the opt-in Stage 1 bootstrap and renderer handoff against current `main` | zenquessence | Original integration written in #44; see H8 in `tasks.md` |
 | `src/ui/toolbar.ts`, `src/ui/startApp.ts` | Coordinate the Grid Pattern wiring handoff (Open Question 3): confirm who edits which part once these return to part B after #33 | sendori ↔ zenquessence | Proposal posted (PR #33, comment 7385019912) |
 | Reference_Phone Device_Record | Provide exact model, RAM, Android and Chrome versions; least-powerful phone becomes the Reference_Phone (Open Question 2) | team (sendori + any Android owner) | Requested (PR #33, comment 7385019912) |

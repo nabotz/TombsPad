@@ -4,9 +4,9 @@
 
 Three HUD Mixer renders the face of the TombsPad HUD and mixer as Three.js objects. Four tombstones (Ghost, Pumpkin, Bat, Spider) stand below the altar. Each has stone volume, engraved text, fader slots and buttons with physical depth. The tombstones face the screen straight on and share the light direction and stone material family of the graves around the altar. HTML keeps layout, keyboard and touch access, and the menus that need a lot of text.
 
-The brief comes from the owner (nabotz, part C). This document is written for the part B owner (zenquessence). The work needs three changes outside part B, all made by their owners: sendori (part A) changes `src/render/scene/Canvas.ts` for the frame manager and adds context-loss handling in the same pull request, sendori adds a channel-settings subscription to `src/audio/`, and nabotz (part C) updates `.kiro/ownership.json`. Requirement 24 sets how these requests are tracked.
+Nabotz (part C) owns the 3D HUD, its tests and this spec after [#49](https://github.com/nabotz/TombsPad/pull/49). Zen (part B) owns `src/ui/startApp.ts` and `src/ui/toolbar.ts`. Sendori (part A) provided the Canvas renderer and context-loss hooks in #45 and #48 and owns the channel-settings subscription. Requirement 24 sets how these requests are tracked.
 
-**Timing.** This feature is NOT expected before the Friday 10:00 WIB video. It ships afterwards. During prototyping the existing DOM stone HUD (`src/ui/toolbar.ts`, `src/ui/dawMixer.ts`, `src/ui/spookyHudStyles.ts`) stays the default view, and HUD_3D opens only with the `?hud=3d` query parameter. The desktop and mobile defaults switch behind separate gates. After the Stage 4 gate passes, the Desktop_Rollout_Step makes HUD_3D the default at the Desktop_Viewport. The Mobile_Rollout_Step makes HUD_3D the default at the Mobile_Viewport only after the Mobile_Gate also passes on a physical Android phone. DOM_HUD stays available as the fallback after both steps (Requirement 1).
+**Timing.** The Friday video uses the DOM stone HUD. During prototyping, `?hud=3d` opens HUD_3D on the same build. Per [#42](https://github.com/nabotz/TombsPad/issues/42), the desktop default can switch after Stage 3 and a verified `?hud=dom` opt-out. Mobile follows Stage 4, context-loss recovery and the Mobile_Gate on a physical Android phone (Requirement 1).
 
 **Branch context.** `feature/altar-update` (PR #33 into `experiment/spooky-3d-ui`; PR #32 is spooky into main) already asks part A for Canvas seams (`setGridSize`, `setCameraPose`, `setPaintingEnabled`) and a `TILT_DEG` change. The frame manager touches the same `Canvas.ts`. sendori confirmed the order after PR #33 on PR #33 (comment 7383508584): the Rune_Palette_Update lands first, then the Frame_Manager_Canvas_PR (Requirement 3).
 
@@ -18,11 +18,11 @@ The brief comes from the owner (nabotz, part C). This document is written for th
 - **HUD_3D**: The Three.js drawn face of the HUD and mixer described by this document.
 - **DOM_HUD**: The existing HTML and CSS stone HUD (`toolbar.ts`, `dawMixer.ts`, `spookyHudStyles.ts`). It is the default view at a viewport until the Rollout_Step for that viewport and the fallback view afterwards.
 - **HUD_Query_Parameter**: The URL query parameter `hud=3d` (as in `?hud=3d`) that opts in to HUD_3D on the same build. It lives in the query string, outside the `#v1` Share hash.
-- **Desktop_Rollout_Step**: The separate change, made after the Stage 4 gate of Requirement 23 passes, that makes HUD_3D the default visible HUD and mixer at the Desktop_Viewport.
+- **Desktop_Rollout_Step**: A separate PR making HUD_3D the desktop default after the Stage 3 gate and the `?hud=dom` check.
 - **Mobile_Rollout_Step**: The separate change, made after the Stage 4 gate and the Mobile_Gate pass, that makes HUD_3D the default visible HUD and mixer at the Mobile_Viewport.
 - **Rollout_Step**: The Desktop_Rollout_Step for the Desktop_Viewport, or the Mobile_Rollout_Step for the Mobile_Viewport.
 - **Mobile_Gate**: The checks of Requirement 23 criterion 18: the layout checks in a browser at the Mobile_Viewport, and the touch and performance checks on the Reference_Phone.
-- **Frame_Manager**: The new module that owns canvas size, viewports, scissor rectangles and pass order for the single `WebGLRenderer`. Written by zenquessence under `src/ui/three/`.
+- **Frame_Manager**: The module under `src/ui/three/` that owns canvas size, viewports, scissor rectangles and pass order for the single `WebGLRenderer`.
 - **Frame_Manager_Canvas_PR**: The pull request in which sendori changes `Canvas.ts` to hand rendering to the Frame_Manager and adds `webglcontextlost` and `webglcontextrestored` handling.
 - **Altar_Scene**: The Three.js scene holding the altar, the graves, the critters and the particles. Drawn by the world camera.
 - **UI_Scene**: The Three.js scene holding the tombstones, the control rack, the transport and the tool picker. Drawn by the UI_Camera with its own lights.
@@ -51,18 +51,18 @@ The brief comes from the owner (nabotz, part C). This document is written for th
 - **Frame_Pacing_Recording**: A 60-second recording on the Reference_Phone, made after a warm-up, with the demo playing and the Mixer_Panel open.
 - **Channel_Switch_Stress_Check**: 50 consecutive channel switches in a browser at the Mobile_Viewport, cycling through all four channels, using both the Rail channel buttons and swipes.
 - **Visual_Baseline**: The build of commit `9656fa6` ("Unify TombsPad graveyard, HUD, and mixer styling") with Play demo opened, the default camera and the mixer open, captured at a Desktop_Viewport and at a Mobile_Viewport. It shows the rune glyphs from before the Rune_Palette_Update.
-- **Design_Reference**: The file `tombspad-engraved-mixer.html`, the design reference for stone, engraving and layout. nabotz adds it at `.kiro/specs/three-hud-mixer/tombspad-engraved-mixer.html` and shares the commit before stage 1. Until then it is a local file on nabotz's machine (Open Question 1).
+- **Design_Reference**: [`tombspad-engraved-mixer.html`](tombspad-engraved-mixer.html), the reference for stone, engraving and layout added in #39.
 - **Verification_Record**: The written record of a check, naming the viewport or device, the date, and the result.
 - **Needs_List**: The "Needs from other parts" section of `.kiro/specs/three-hud-mixer/design.md`, listing each request to another part with its file, requested change and owner.
-- **Shared_UI_Files**: `src/ui/startApp.ts`, `src/ui/toolbar.ts`, `src/ui/spookyHudStyles.ts` and `src/ui/initialState.ts`, listed under sendori in `.kiro/ownership.json` at the time of writing.
+- **Shared_UI_Files**: `src/ui/startApp.ts`, `src/ui/toolbar.ts`, `src/ui/spookyHudStyles.ts` and `src/ui/initialState.ts`, owned by Zen (part B).
 - **Ownership_Map_Change**: The change by nabotz to `.kiro/ownership.json`, confirmed by nabotz for after PR #33 merges, that returns the Shared_UI_Files to part B.
 - **Cinzel_Font**: The local font `public/fonts/cinzel/cinzel-latin-600-normal.woff2`.
 - **Source_Sans_Font**: The local font `public/fonts/source-sans-3/source-sans-3-latin-wght-normal.woff2`.
 - **Engraving_Mask**: A `CanvasTexture` that holds the channel name drawn in Cinzel_Font and is used for colour and bump.
 - **Fallback_Trigger**: Any of: WebGL fails to start, the WebGL context is lost, or the user opts out of HUD_3D.
 - **Part_A_Files**: `src/render/scene/` (Canvas.ts, spookyStage.ts, slateGrain.ts, gridLayout.ts, runePalette.ts) and `src/audio/`, owned by sendori.
-- **Part_B_Files**: `src/ui/` (except the Shared_UI_Files until the Ownership_Map_Change lands), `src/render/creatures/`, `src/render/effects/`, `public/` and their test folders, owned by zenquessence.
-- **Part_C_Files**: `src/core/model/`, `src/core/share/`, `tests/` (unlisted folders) and `.kiro/` except the shared `.kiro/specs/`, owned by nabotz.
+- **Part_B_Files**: `src/ui/` and `tests/ui/` outside the `three/` subtrees, `src/render/creatures/`, `src/render/effects/`, `public/` and their test folders, owned by zenquessence.
+- **Part_C_Files**: Includes `src/ui/three/`, `tests/ui/three/`, and `.kiro/specs/three-hud-mixer/`, owned by nabotz.
 - **Baseline_Suite**: The existing `npm test` suite (1581 tests in 52 files at the time of writing), `npm run build`, `npm run lint` and `git diff --check`.
 
 ## Requirements
@@ -78,9 +78,9 @@ The brief comes from the owner (nabotz, part C). This document is written for th
 3. WHILE the Rollout_Step for the current viewport has not been merged, THE TombsPad SHALL start in HUD_3D only when the page URL carries the HUD_Query_Parameter.
 4. WHEN HUD_3D is disabled, THE TombsPad SHALL render without creating the UI_Scene, the Tombstone_Views or the Control_Overlay.
 5. WHEN HUD_3D is disabled, THE TombsPad SHALL keep the rendering path of the altar identical in output to the build without this feature.
-6. WHEN the Stage 4 gate of Requirement 23 has passed, THE HUD_3D work SHALL deliver the Desktop_Rollout_Step as a separate pull request that makes HUD_3D the default visible HUD and mixer at the Desktop_Viewport.
-7. IF the Stage 4 gate of Requirement 23 has not passed, THEN THE HUD_3D work SHALL keep both the Desktop_Rollout_Step and the Mobile_Rollout_Step unmerged.
-8. WHILE the Rollout_Step for the current viewport is merged, THE TombsPad SHALL show DOM_HUD whenever a Fallback_Trigger occurs.
+6. WHEN the Stage 3 gate of Requirement 23 has passed and desktop opt-out via `?hud=dom` has been verified, THE HUD_3D work SHALL deliver the Desktop_Rollout_Step as a separate pull request.
+7. UNTIL Stage 4, context-loss recovery and the Mobile_Gate have passed, THE HUD_3D work SHALL keep the Mobile_Rollout_Step unmerged.
+8. WHEN desktop rollout starts, THE TombsPad SHALL use DOM_HUD on startup failure or when the URL carries `?hud=dom`. Automatic context-loss fallback and restore SHALL meet Requirement 19 before mobile rollout.
 9. WHERE the user opts out of HUD_3D after the Rollout_Step for the current viewport, THE TombsPad SHALL start in DOM_HUD.
 10. THE TombsPad SHALL provide semantic HTML controls for keyboard and screen-reader access in both DOM_HUD and HUD_3D.
 11. WHEN the Stage 4 gate of Requirement 23 and the Mobile_Gate have both passed, THE HUD_3D work SHALL deliver the Mobile_Rollout_Step as a separate pull request that makes HUD_3D the default visible HUD and mixer at the Mobile_Viewport.
@@ -90,19 +90,19 @@ The brief comes from the owner (nabotz, part C). This document is written for th
 
 ### Requirement 2: File ownership and placement
 
-**User Story:** As zenquessence, I want all new code in part B folders and every change to another part's files handed off, so that no member's files are edited without agreement.
+**User Story:** As nabotz, I want 3D HUD code in the folders owned by C and a handoff for integration changes in another part's files.
 
 #### Acceptance Criteria
 
 1. THE HUD_3D code SHALL live in new files under `src/ui/three/`, and its tests under `tests/ui/three/`.
-2. THE HUD_3D work SHALL NOT require edits to Part_C_Files.
+2. THE HUD_3D work SHALL record changes outside the 3D HUD paths through the Needs_List.
 3. THE HUD_3D work SHALL use the setters, the getters and the Settings_Subscription of `src/audio/AudioEngine.ts` and `src/audio/scheduler.ts` without editing any file in `src/audio/`.
 4. WHEN a change to a Part_A_File is needed, THE HUD_3D work SHALL record that change as a Needs_List entry (Requirement 24) that names the file, the requested change or API, the reason and the owner.
 5. THE HUD_3D work SHALL NOT edit a Part_A_File before sendori has agreed to the handoff request in writing on the pull request.
-6. WHILE the Ownership_Map_Change has not landed, THE HUD_3D work SHALL edit a Shared_UI_File only after sendori has agreed in a pull request comment who makes that change.
+6. WHEN the integration changes a Shared_UI_File, THE HUD_3D work SHALL coordinate that change with Zen as its owner.
 7. THE HUD_3D work SHALL store this spec and its follow-up documents only under `.kiro/specs/three-hud-mixer/`.
 8. WHEN the Ownership_Map_Change has landed, THE HUD_3D work SHALL treat the Shared_UI_Files as Part_B_Files.
-9. THE Frame_Manager SHALL be written and maintained by zenquessence under `src/ui/three/`.
+9. THE Frame_Manager SHALL be maintained by nabotz under `src/ui/three/`.
 10. THE `Canvas.ts` change that hands rendering to the Frame_Manager SHALL be made by sendori in the Frame_Manager_Canvas_PR.
 
 ### Requirement 3: Sequencing with the altar-update spec
@@ -506,7 +506,6 @@ The brief comes from the owner (nabotz, part C). This document is written for th
 
 ### Open Questions
 
-1. **Design reference commit.** The commit of `tombspad-engraved-mixer.html` at `.kiro/specs/three-hud-mixer/tombspad-engraved-mixer.html` is pending from nabotz. Stage 1 stays blocked until it exists (Requirement 23 criterion 14).
-2. **Phone device details.** Device details are pending from sendori and any other team member with an Android phone. The least powerful phone becomes the Reference_Phone, and its Device_Record goes into every phone Verification_Record.
-3. **Grid Pattern wiring handoff.** sendori takes the Grid Pattern wiring in `toolbar.ts` and `startApp.ts` once nabotz's format and validation module is ready. Those files return to part B after PR #33 through the Ownership_Map_Change, so the wiring needs a handoff entry in the Needs_List (Requirement 24). Confirm who edits which part.
-4. **Context loss on the phone.** What actually happens to the WebGL context when TombsPad is backgrounded and reopened on the Reference_Phone? No repro exists yet; Requirement 19 criterion 9 records the result.
+1. **Phone device details.** Record the model, RAM, Android version and Chrome version of an available Android phone for mobile verification.
+2. **Grid Pattern wiring handoff.** Confirm who integrates Grid Pattern in Zen's `toolbar.ts` and `startApp.ts` once nabotz's format and validation module is ready.
+3. **Context loss on the phone.** Record what happens when TombsPad is backgrounded and reopened on the Reference_Phone (Requirement 19 criterion 9).

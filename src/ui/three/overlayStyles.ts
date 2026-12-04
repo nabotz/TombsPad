@@ -114,6 +114,8 @@ ${B} .${MIXER_RESERVE_CLASS} {
   contain: layout paint;
 }
 
+/* The toolbar still owns the mixer disclosure during Stage 1. */
+${B} #tp-mixer[hidden] + .${MIXER_RESERVE_CLASS},
 ${B} .${MIXER_RESERVE_CLASS}[hidden] {
   display: none;
 }
