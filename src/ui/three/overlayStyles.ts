@@ -1,13 +1,14 @@
 // Control_Overlay styles for HUD_3D. Every rule is scoped under `body.tp-hud3d`, so DOM_HUD
 // (spookyHudStyles.ts, dawMixer.ts, toolbar.ts) keeps its class names and look unchanged.
 //
-// Fonts: no @font-face here. 'Source Sans 3' and 'Cinzel' come from the @font-face rules that
-// spookyHudStyles.ts already registers from `public/fonts/`, so no font is requested from another
-// origin (Requirement 11.1, 11.2).
+// Cinzel is provided by the base HUD. Alegreya Sans ships with the opt-in HUD.
 //
 // Tokens: `--tp-ui` is set on `.tp-root`, the other `--tp-*` tokens on `.tp-hud-overlay`. Each var()
 // carries the spookyHudStyles value as a fallback, so the overlay keeps its contrast even if it is
 // mounted outside those elements.
+
+import alegreyaMedium from './alegreya-sans-latin-500.woff2?url';
+import alegreyaBold from './alegreya-sans-latin-700.woff2?url';
 
 const STYLE_ID = 'tp-hud3d-style';
 
@@ -19,7 +20,7 @@ export const MIXER_RESERVE_CLASS = 'tp-h3-mixer-reserve';
 export const OVERLAY_HOST_CLASS = 'tp-h3-overlay';
 /** One semantic control (`button`, `input[type="range"]`, `select`) placed over a Mesh_Control. */
 export const OVERLAY_CONTROL_CLASS = 'tp-h3-control';
-/** Control label or value readout (Source Sans 3, 12 px or more, 4.5:1 or more). */
+/** Control label or value readout. */
 export const OVERLAY_LABEL_CLASS = 'tp-h3-label';
 
 /**
@@ -50,9 +51,38 @@ const TEXT = 'var(--tp-text, #eee9e1)';
 const FACE = 'var(--tp-face, #302a32)';
 const INSET = 'var(--tp-inset, #201c24)';
 const AMBER = 'var(--tp-amber, #e6b885)';
-const UI_FONT = "var(--tp-ui, 'Source Sans 3', system-ui, sans-serif)";
+const UI_FONT = "'Alegreya Sans', system-ui, sans-serif";
+const STONE_TEXT = '#ded2bf';
+const INSET_TEXT = '#cdbda6';
+const PIGMENT_EDGE = '0 -0.5px #29231c99, 0 1px 1px #30282080';
 
 const CSS = `
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('${alegreyaMedium}') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('${alegreyaBold}') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+${B} .tp-root {
+  --tp-ui: ${UI_FONT};
+}
+
+${B} .tp-hud-overlay :is(.tp-toast, .tp-audio-status, .tp-popover) {
+  background: #22211f;
+  border: 1px solid #504b43;
+  box-shadow: 0 3px 8px #0a0907a8;
+}
+
 /*
  * DOM mixer while HUD_3D is active: display:none, not visibility:hidden. The design has the
  * Control_Overlay replace the DOM mixer for keyboard, touch and screen readers (it keeps the
@@ -203,7 +233,7 @@ ${B} .${MIXER_RESERVE_CLASS}[hidden] {
     color: ${TEXT};
     background: #35342e;
     box-shadow: inset 0 1px #82758545, inset 0 -2px #17131c;
-    font: 600 14px/1 ${UI_FONT};
+    font: 700 14px/1 ${UI_FONT};
   }
 
   ${B} .tp-hud-overlay .tp-h3-picker button[aria-pressed='true'] {
@@ -224,7 +254,7 @@ ${B} .${OVERLAY_HOST_CLASS} {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  font: 400 13px/1.35 ${UI_FONT};
+  font: 500 14px/1.35 ${UI_FONT};
   color: ${TEXT};
 }
 
@@ -251,7 +281,7 @@ ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_CONTROL_CLASS} {
   box-sizing: border-box;
   pointer-events: auto;
   appearance: none;
-  font: 400 13px/1 ${UI_FONT};
+  font: 500 14px/1 ${UI_FONT};
   color: transparent;
   background: transparent;
   border: 0;
@@ -265,7 +295,6 @@ ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_CONTROL_CLASS} {
 }
 
 ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_CONTROL_CLASS}:is(:hover, :active, [aria-pressed='true']) {
-  color: transparent;
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -276,12 +305,15 @@ ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_CONTROL_CLASS}:disabled {
   cursor: default;
 }
 
-/* Flat text follows the surface of the mesh. Only the active toggle takes the warm light. */
 ${B} .${OVERLAY_HOST_CLASS} button.${OVERLAY_CONTROL_CLASS}:not(.tp-h3-title),
 ${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} {
-  color: ${TEXT};
-  font-weight: 600;
-  text-shadow: 0 1px 2px #15121a;
+  color: ${INSET_TEXT};
+  text-shadow: 0 1px 1px #30282080;
+}
+
+${B} .${OVERLAY_HOST_CLASS} button.${OVERLAY_CONTROL_CLASS}:not(.tp-h3-title) {
+  font-weight: 700;
+  text-shadow: ${PIGMENT_EDGE};
 }
 
 ${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS}.tp-h3-octave {
@@ -301,13 +333,13 @@ ${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} {
 }
 
 ${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS}:disabled {
-  color: #beb5be;
+  color: #a99d90;
 }
 
 ${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} :is(option, optgroup) {
   color: ${TEXT};
   background-color: ${FACE};
-  font: 400 14px/1.35 ${UI_FONT};
+  font: 500 14px/1.35 ${UI_FONT};
 }
 
 /* Native thumb centres run between the same world-space endpoints as the mesh handles. */
@@ -380,11 +412,19 @@ ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_LABEL_CLASS} {
   width: var(${V.w}, 0px);
   max-width: 100%;
   white-space: nowrap;
-  color: ${TEXT};
-  font: 600 13px/16px ${UI_FONT};
-  text-shadow: 0 1px 2px #17131c;
+  color: ${STONE_TEXT};
+  font: 500 14px/16px ${UI_FONT};
+  text-shadow: 0 1px 1px #30282080;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_LABEL_CLASS}:not(.tp-h3-title-label) > span:first-child {
+  text-shadow: ${PIGMENT_EDGE};
+}
+
+${B} .${OVERLAY_HOST_CLASS} :is(.tp-h3-volume-label, .tp-h3-reverb-label) > span:nth-child(2) {
+  font-weight: 700;
 }
 
 ${B} .${OVERLAY_HOST_CLASS} .tp-h3-instrument-label::after,

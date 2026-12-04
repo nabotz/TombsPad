@@ -27,13 +27,12 @@
  * Every DOM and WebGL access happens inside functions, so the module imports cleanly in Node.
  */
 
-import { NoColorSpace, type Camera, type Scene, type WebGLRenderer } from 'three';
+import type { Camera, Scene, WebGLRenderer } from 'three';
 import { getInstrumentPreset } from '../../audio/presets.js';
 import { DEFAULT_SCALE_ID, type CritterType, type ScaleId } from '../../core/model/index.js';
 import { createAltarPass } from './altarPass.js';
 import { createAudioActions, createRefreshQueue, createSettingsSource } from './audioBinding.js';
 import type { FrameScheduler } from './audioBinding.js';
-import { createEngravingMask } from './engraving.js';
 import { createFrameManager, type FrameManager } from './FrameManager.js';
 import { resolveHudView, viewportClass } from './hudMode.js';
 import { createLayoutArea } from './layoutAreas.js';
@@ -49,8 +48,7 @@ import {
 } from './overlayStyles.js';
 import { DESKTOP_ROLLOUT_MERGED, MOBILE_ROLLOUT_MERGED } from './rollout.js';
 import { classifyGesture, neighbourChannel, swipeDirection } from './railGesture.js';
-import { getStoneMaterials } from './stoneMaterial.js';
-import { createUiScene, UI_PX_PER_UNIT } from './uiScene.js';
+import { createUiScene } from './uiScene.js';
 import { buildVisualState, CHANNEL_ORDER, channelControlId } from './visualState.js';
 
 // ---------------------------------------------------------------------------
@@ -286,30 +284,6 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
       mode,
     });
     cleanups.push(() => ui.dispose());
-    for (const view of ui.tombstones) {
-      const mask = createEngravingMask(view.channel.toUpperCase(), {
-        textHeightCssPx: view.layout.titlePlate.h * UI_PX_PER_UNIT * 0.65,
-        dpr: 2,
-      });
-      const material = getStoneMaterials().writing.clone();
-      const bump = mask.texture.clone();
-      bump.colorSpace = NoColorSpace;
-      void mask.ready.then(() => {
-        bump.needsUpdate = true;
-      });
-      material.map = mask.texture;
-      material.bumpMap = bump;
-      material.bumpScale = 0.004;
-      material.transparent = true;
-      material.depthWrite = false;
-      material.color.setHex(0xbdb1a6);
-      view.titlePlate.material = material;
-      cleanups.push(() => {
-        material.dispose();
-        bump.dispose();
-        mask.dispose();
-      });
-    }
 
     const altarArea = f.createLayoutArea('altar', options.container, canvas);
     cleanups.push(() => altarArea.dispose());
@@ -372,6 +346,7 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
       ui.layout(mode, CHANNEL_ORDER.indexOf(type));
       for (const [channel, button] of picks) {
         button.setAttribute('aria-pressed', String(channel === type));
+        button.setAttribute('aria-current', String(channel === type));
       }
       overlay.position();
       if (focused?.startsWith(`${previous}:`)) {
@@ -389,6 +364,7 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
       button.type = 'button';
       button.textContent = CHANNEL_TITLES[channel];
       button.setAttribute('aria-pressed', String(channel === activeChannel));
+      button.setAttribute('aria-current', String(channel === activeChannel));
       button.setAttribute('aria-controls', field.id);
       button.addEventListener('click', () => selectChannel(channel));
       picker.append(button);

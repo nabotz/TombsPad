@@ -1,80 +1,13 @@
-// engraving.ts — Engraving_Mask for the HUD_3D Tombstone_View face (Requirement 10).
-//
-// `createEngravingMask(name, scale)` draws a channel name into a `CanvasTexture` in
-// Cinzel 600, but only after `document.fonts.load('600 <n>px Cinzel')` has resolved
-// (Requirement 10.1). The font comes from the `@font-face` rule that
-// `spookyHudStyles.ts` already injects from `public/fonts/`, so this module adds no
-// font request of its own and never asks another origin for a font (Requirements 11.1,
-// 11.2). If the load rejects (or finds no Cinzel face), the mask is drawn in the serif
-// fallback and one warning is logged per session (Requirement 10.2).
-//
-// The mask contains dark grooves and a soft lower-lip highlight. Between glyphs it is transparent
-// so the underlying stone grain and lighting run continuously through the inscription.
-//
-// `engravingCanvasSize` and `fitLabel` are pure (no DOM, no Three.js state) so they run
-// in Node tests. `document` is only touched inside `createEngravingMask`.
+// Bake each Cinzel 600 inscription into the stone surface. The same glyph mask
+// darkens the grain in the cut and lowers its height so the bevel reacts to light.
 
 import * as THREE from 'three';
-
-/** Groove fill and lower-lip highlight. */
-export const ENGRAVING_GROOVE = '#2b272e';
-export const ENGRAVING_LIP = '#ece0ce';
-
-/**
- * Thinnest Cinzel 600 stroke (serif and hairline) as a fraction of the font size.
- * Conservative, so a size that satisfies it keeps every stroke at least this wide.
- */
-export const CINZEL_MIN_STROKE_RATIO = 0.05;
-/** Canvas height as a multiple of the font size (room for the lip highlight and ascenders). */
-export const ENGRAVING_LINE_FACTOR = 1.5;
-/** Canvas width : height of one name plate. */
-export const ENGRAVING_ASPECT = 4;
-/** Largest canvas side in device px, so phones are not handed huge textures. */
-export const ENGRAVING_MAX_SIDE = 2048;
+import { createSlateGrain, SLATE_GRAIN_SIZE } from '../../render/scene/slateGrain.js';
+import { STONE_ROUGHNESS, STONE_SLATE } from './stoneMaterial.js';
+import type { FaceRect } from './tombstone.js';
+import { TOMBSTONE_BODY_HEIGHT, TOMBSTONE_BODY_WIDTH } from './tombstoneGeometry.js';
 
 const ELLIPSIS = '\u2026';
-
-export interface EngravingCanvasSize {
-  /** Canvas width in device px (integer). */
-  readonly width: number;
-  /** Canvas height in device px (integer). */
-  readonly height: number;
-  /** Font size in device px used to draw the name. */
-  readonly fontPx: number;
-  /** Thinnest stroke width in device px at `fontPx`; always >= 1. */
-  readonly minStrokePx: number;
-}
-
-function positiveOr(value: number, fallback: number): number {
-  return Number.isFinite(value) && value > 0 ? value : fallback;
-}
-
-/**
- * Canvas size for an Engraving_Mask whose letters show `textHeightCssPx` tall on screen
- * at device pixel ratio `dpr` and browser zoom `zoom`. The font size is raised until the
- * thinnest stroke is at least 1 device px (Requirement 10.6), and the canvas is capped at
- * `ENGRAVING_MAX_SIDE`. Non-finite or non-positive inputs fall back to text height 0
- * (minimum size), dpr 1 and zoom 1. Never throws.
- */
-export function engravingCanvasSize(
-  textHeightCssPx: number,
-  dpr: number,
-  zoom: number,
-): EngravingCanvasSize {
-  const textHeight = positiveOr(textHeightCssPx, 0);
-  const scale = positiveOr(dpr, 1) * positiveOr(zoom, 1);
-
-  const minFontPx = Math.ceil(1 / CINZEL_MIN_STROKE_RATIO);
-  const maxHeight = Math.floor(ENGRAVING_MAX_SIDE / ENGRAVING_ASPECT);
-  const maxFontPx = Math.floor(maxHeight / ENGRAVING_LINE_FACTOR);
-
-  const wanted = Math.ceil(textHeight * scale);
-  const fontPx = Math.min(Math.max(wanted, minFontPx), maxFontPx);
-  const height = Math.min(Math.ceil(fontPx * ENGRAVING_LINE_FACTOR), maxHeight);
-  const width = Math.min(height * ENGRAVING_ASPECT, ENGRAVING_MAX_SIDE);
-
-  return { width, height, fontPx, minStrokePx: fontPx * CINZEL_MIN_STROKE_RATIO };
-}
 
 /**
  * Fit `text` into `maxWidth` (same units as `measure`). Returns `text` unchanged when it
@@ -102,36 +35,7 @@ export function fitLabel(text: string, maxWidth: number, measure: (s: string) =>
   return label(lo);
 }
 
-// ---------------------------------------------------------------------------------------
-// Texture (browser only)
-
-/** Scale an Engraving_Mask is drawn for. Pass a new one to `redraw` on DPR/zoom changes. */
-export interface EngravingScale {
-  /** On-screen letter height in CSS px. */
-  readonly textHeightCssPx: number;
-  /** Device pixel ratio (`window.devicePixelRatio`). */
-  readonly dpr: number;
-  /** Browser zoom factor; 1 when already folded into `dpr`. */
-  readonly zoom?: number;
-}
-
-export interface EngravingMask {
-  /** One texture for both `map` and `bumpMap`. Shows a blank writing plane until drawn. */
-  readonly texture: THREE.CanvasTexture;
-  /** Resolves after the latest draw (Cinzel or serif fallback) is in the texture. */
-  readonly ready: Promise<void>;
-  /** Redraw for a new DPR or zoom (Requirement 10.7). Resolves when drawn. */
-  redraw(scale: EngravingScale): Promise<void>;
-  /** Release the texture. Pending draws are dropped. */
-  dispose(): void;
-}
-
 let warnedFontFailure = false;
-
-/** Test-only: allow the one-per-session font warning to fire again. */
-export function resetEngravingWarningForTests(): void {
-  warnedFontFailure = false;
-}
 
 function warnFontFailureOnce(reason: unknown): void {
   if (warnedFontFailure) return;
@@ -151,94 +55,151 @@ async function loadCinzel(fontPx: number): Promise<boolean> {
   return false;
 }
 
-function paint(
-  ctx: CanvasRenderingContext2D,
-  name: string,
-  size: EngravingCanvasSize,
-  cinzel: boolean,
-): void {
-  const { width, height, fontPx } = size;
-  const family = cinzel ? `'Cinzel', serif` : 'serif';
+const FACE_WIDTH = 512;
+const FACE_HEIGHT = 704;
+const FIELD_SIZE = 32;
 
-  ctx.save();
-  ctx.clearRect(0, 0, width, height);
+function mineralField(seed: number): (x: number, y: number) => number {
+  const field = new Float32Array(FIELD_SIZE * FIELD_SIZE);
+  for (let i = 0; i < field.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    field[i] = seed / 0x100000000;
+  }
 
-  ctx.font = `600 ${fontPx}px ${family}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  const pad = Math.round(fontPx * 0.25);
-  const text = fitLabel(name, width - 2 * pad, (s) => ctx.measureText(s).width);
-  const x = width / 2;
-  const y = height / 2;
-  const lip = Math.max(1, Math.round(fontPx * 0.06));
-
-  // Soft lower-lip highlight: a blurred light copy just below the cut.
-  ctx.fillStyle = ENGRAVING_LIP;
-  ctx.globalAlpha = 0.7;
-  ctx.filter = `blur(${Math.max(0.5, lip * 0.6)}px)`;
-  ctx.fillText(text, x, y + lip);
-
-  // Groove fill on top, darker than the writing plane.
-  ctx.filter = 'none';
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = ENGRAVING_GROOVE;
-  ctx.fillText(text, x, y);
-  ctx.restore();
+  const at = (x: number, y: number) => field[(y % FIELD_SIZE) * FIELD_SIZE + (x % FIELD_SIZE)] ?? 0;
+  return (x, y) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const dx = x - xi;
+    const dy = y - yi;
+    const u = dx * dx * (3 - 2 * dx);
+    const v = dy * dy * (3 - 2 * dy);
+    return THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(at(xi, yi), at(xi + 1, yi), u),
+      THREE.MathUtils.lerp(at(xi, yi + 1), at(xi + 1, yi + 1), u),
+      v,
+    );
+  };
 }
 
-/**
- * Create the Engraving_Mask for one channel name. The returned texture is usable at once
- * (transparent); the name is drawn only after the Cinzel load settles.
- */
-export function createEngravingMask(name: string, scale: EngravingScale): EngravingMask {
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('TombsPad HUD: 2D canvas context unavailable for the engraving.');
-  const ctx2d: CanvasRenderingContext2D = ctx;
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+function faceTexture(
+  pixels: Uint8Array<ArrayBuffer>,
+  format: THREE.PixelFormat,
+  colorSpace: THREE.ColorSpace,
+) {
+  const texture = new THREE.DataTexture(pixels, FACE_WIDTH, FACE_HEIGHT, format);
+  texture.colorSpace = colorSpace;
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-
-  let generation = 0;
-  let disposed = false;
-
-  function resize(size: EngravingCanvasSize): void {
-    if (canvas.width === size.width && canvas.height === size.height) return;
-    canvas.width = size.width;
-    canvas.height = size.height;
-    // GPU storage is sized once per upload; drop it so the next upload uses the new size.
-    texture.dispose();
-  }
-
-  async function draw(next: EngravingScale): Promise<void> {
-    if (disposed) return;
-    const mine = ++generation;
-    const size = engravingCanvasSize(next.textHeightCssPx, next.dpr, next.zoom ?? 1);
-    const cinzel = await loadCinzel(size.fontPx);
-    if (disposed || mine !== generation) return; // a newer redraw or dispose won
-    resize(size);
-    paint(ctx2d, name, size, cinzel);
-    texture.needsUpdate = true;
-  }
-
-  // Keep the texture transparent until the font settles.
-  const first = engravingCanvasSize(scale.textHeightCssPx, scale.dpr, scale.zoom ?? 1);
-  resize(first);
   texture.needsUpdate = true;
+  return texture;
+}
 
-  const handle: EngravingMask = {
-    texture,
-    ready: draw(scale),
-    redraw: draw,
-    dispose(): void {
+/** Bake a worn slate face and its inscription into one albedo and one linear height map. */
+export function createCarvedSlate(
+  name: string,
+  title: FaceRect,
+  seed: number,
+): { material: THREE.MeshStandardMaterial; dispose(): void } {
+  const color = new Uint8Array(FACE_WIDTH * FACE_HEIGHT * 4);
+  const height = new Uint8Array(FACE_WIDTH * FACE_HEIGHT);
+  const slate = createSlateGrain();
+  const mineral = mineralField(seed);
+  const slateR = STONE_SLATE >> 16;
+  const slateG = (STONE_SLATE >> 8) & 255;
+  const slateB = STONE_SLATE & 255;
+  for (let y = 0; y < FACE_HEIGHT; y++) {
+    const v = (y + 0.5) / FACE_HEIGHT;
+    for (let x = 0; x < FACE_WIDTH; x++) {
+      const u = (x + 0.5) / FACE_WIDTH;
+      const deposit = mineral(u * 9, v * 13);
+      const fleck = mineral(u * 64 + 8, v * 88 + 8);
+      const grain =
+        (slate[((y % SLATE_GRAIN_SIZE) * SLATE_GRAIN_SIZE + (x % SLATE_GRAIN_SIZE)) * 4] ?? 235) -
+        235;
+      const edge = THREE.MathUtils.smoothstep(Math.abs(u - 0.5), 0.16, 0.47);
+      const damp = 1 - THREE.MathUtils.smoothstep(v, 0.03, 0.19 + deposit * 0.08 + 0.1 * edge);
+      const moss = damp * THREE.MathUtils.smoothstep(deposit + fleck * 0.22, 0.27, 0.77);
+      const mottle = (deposit - 0.5) * 24 + (fleck - 0.5) * 19 + grain * 0.37;
+      const pits = THREE.MathUtils.smoothstep(fleck, 0.71, 0.97);
+      const i = (y * FACE_WIDTH + x) * 4;
+      color[i] = slateR + 10 + mottle - 30 * moss - 10 * pits;
+      color[i + 1] = slateG + 11 + mottle - 11 * moss - 10 * pits;
+      color[i + 2] = slateB + 8 + mottle - 47 * moss - 10 * pits;
+      color[i + 3] = 255;
+      height[i / 4] = 154 + grain * 0.48 + 8 * deposit - 24 * pits + 12 * moss;
+    }
+  }
+
+  const map = faceTexture(color, THREE.RGBAFormat, THREE.SRGBColorSpace);
+  const bump = faceTexture(height, THREE.RedFormat, THREE.NoColorSpace);
+  const material = new THREE.MeshStandardMaterial({
+    map,
+    bumpMap: bump,
+    bumpScale: 0.058,
+    roughness: STONE_ROUGHNESS,
+  });
+
+  let disposed = false;
+  const canvas = document.createElement('canvas');
+  canvas.width = FACE_WIDTH;
+  canvas.height = FACE_HEIGHT;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (ctx) {
+    const fontPx = Math.round((title.h / TOMBSTONE_BODY_HEIGHT) * FACE_HEIGHT * 0.66);
+    void loadCinzel(fontPx).then((cinzel) => {
       if (disposed) return;
+      ctx.font = `600 ${fontPx}px ${cinzel ? 'Cinzel, serif' : 'serif'}`;
+      ctx.textAlign = 'center';
+      const text = fitLabel(
+        name,
+        (title.w / TOMBSTONE_BODY_WIDTH) * FACE_WIDTH,
+        (label) => ctx.measureText(label).width,
+      );
+      const metrics = ctx.measureText(text);
+      const x = FACE_WIDTH * (0.5 + title.x / TOMBSTONE_BODY_WIDTH);
+      const y = FACE_HEIGHT * (1 - title.y / TOMBSTONE_BODY_HEIGHT);
+      const baseline = y + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+      ctx.filter = 'blur(0.8px)';
+      ctx.fillText(text, x, baseline);
+      const rimRadius = 3;
+      const top = Math.max(0, Math.floor(y - fontPx));
+      const bottom = Math.min(FACE_HEIGHT, Math.ceil(y + fontPx));
+      const mask = ctx.getImageData(0, top, FACE_WIDTH, bottom - top).data;
+      const coverage = (col: number, row: number) =>
+        (mask[((row - top) * FACE_WIDTH + col) * 4 + 3] ?? 0) / 255;
+      for (let row = top + rimRadius; row < bottom - rimRadius; row++) {
+        for (let col = rimRadius; col < FACE_WIDTH - rimRadius; col++) {
+          const alpha = coverage(col, row);
+          // The stone just outside the cut is worn smoother. Keep the grain through that rim.
+          const spread = Math.max(
+            coverage(col - rimRadius, row),
+            coverage(col + rimRadius, row),
+            coverage(col, row - rimRadius),
+            coverage(col, row + rimRadius),
+          );
+          if (alpha === 0 && spread === 0) continue;
+          const pixel = (FACE_HEIGHT - row - 1) * FACE_WIDTH + col;
+          const i = pixel * 4;
+          const worn = 1 - 0.52 * alpha + 0.22 * Math.max(0, spread - alpha);
+          color[i] = (color[i] ?? 0) * worn;
+          color[i + 1] = (color[i + 1] ?? 0) * worn;
+          color[i + 2] = (color[i + 2] ?? 0) * worn;
+          height[pixel] = Math.max(0, (height[pixel] ?? 0) - 130 * alpha);
+        }
+      }
+      map.needsUpdate = true;
+      bump.needsUpdate = true;
+    });
+  }
+  return {
+    material,
+    dispose() {
       disposed = true;
-      texture.dispose();
+      material.dispose();
+      map.dispose();
+      bump.dispose();
     },
   };
-  return handle;
 }

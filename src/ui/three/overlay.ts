@@ -416,8 +416,7 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
     const reason = desc.disabledReason?.(settings) ?? null;
     const off = reason !== null;
     if (el.disabled !== off) el.disabled = off;
-    const title = off ? reason : desc.title(channelTitle);
-    if (el.title !== title) el.title = title;
+    let title = off ? reason : desc.title(channelTitle);
     if (off) disabled[b.id] = true;
     else delete disabled[b.id];
 
@@ -447,11 +446,17 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
         break;
       }
       case 'select': {
+        const select = el as HTMLSelectElement;
         const value = desc.read(settings);
-        if (write && el.value !== value) el.value = value;
+        if (write && select.value !== value) select.value = value;
+        if (desc.control === 'instrument' && !off) {
+          const preset = select.selectedOptions.item(0)?.label;
+          if (preset) title = `${preset} · ${title}`;
+        }
         break;
       }
     }
+    if (el.title !== title) el.title = title;
   };
 
   const build = (desc: ControlDescriptor): Built => {

@@ -5,7 +5,7 @@
  * cut through its front slab. The handle is placed by `levelToHandle`; the remaining meshes are
  * the Instrument/Octave/Reverb plates,
  * the Mute/Solo/Audition seats placed by `buttonPress` offsets, a Pin in the channel accent,
- * a writing plate for the engraved name and contact shadows
+ * an engraved face and contact shadows
  * under the stone.
  *
  * Frames (world units, see `tombstoneGeometry.ts`):
@@ -27,8 +27,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CritterType } from '../../core/model/index.js';
+import { createCarvedSlate } from './engraving.js';
 import { levelToHandle } from './faderMap.js';
 import { PRESS_DEPTH, SEAT_DEPTH } from './buttonPress.js';
+import { createPlinthGrass } from './mixerTurf.js';
 import type { Anchor3 } from './overlayProject.js';
 import { getStoneMaterials } from './stoneMaterial.js';
 import {
@@ -82,8 +84,7 @@ export interface TombstoneLayout {
 /**
  * The one control layout shared by every tombstone (Requirements 9.11, 9.12): name plate and
  * Pin in the head, with the fader beside Instrument/Octave/Reverb and
- * Mute/Solo/Audition in one row at the base. The title plate
- * keeps the 4:1 aspect of `ENGRAVING_ASPECT` in `engraving.ts`.
+ * Mute/Solo/Audition in one row at the base.
  */
 export const TOMBSTONE_LAYOUT: TombstoneLayout = {
   titlePlate: { x: 0, y: 2.46, w: 1.76, h: 0.44 },
@@ -120,8 +121,8 @@ export const HANDLE_DEPTH = 0.13;
 export const SEAT_WELL_MARGIN = 0.014;
 export const SEAT_WELL_DEPTH = 0.02;
 export const SEAT_BUTTON_DEPTH = 0.06;
-/** Centre z of a button block at rest: its back sits on the well (deeper than any press). */
-export const SEAT_REST_Z = SEAT_WELL_DEPTH + SEAT_BUTTON_DEPTH / 2 + 0.01;
+/** Centre z of a cap at rest. Its sides slide into the well when pressed. */
+export const SEAT_REST_Z = SEAT_WELL_DEPTH + 0.002;
 
 /** Dark slate inside the fader recess. */
 const SLOT_FLOOR_COLOR = 0x211e26;
@@ -153,8 +154,6 @@ export interface TombstoneView {
   readonly handle: THREE.Mesh;
   readonly seats: TombstoneSeats;
   readonly pin: THREE.Mesh;
-  /** Writing plane for the engraved name; swap its material for the Engraving_Mask. */
-  readonly titlePlate: THREE.Mesh;
   readonly reverbHandle: THREE.Mesh;
   /** Fader travel in world units (handle centre from Level 0 to Level 1). */
   readonly travel: number;
@@ -168,6 +167,7 @@ export interface TombstoneView {
 
 interface TombstoneShared {
   readonly floor: THREE.MeshStandardMaterial;
+  readonly grass: THREE.MeshStandardMaterial;
   readonly shadowTexture: THREE.DataTexture;
   readonly shadow: THREE.MeshBasicMaterial;
 }
@@ -202,6 +202,11 @@ function getShared(): TombstoneShared {
   shadowTexture.needsUpdate = true;
   shared = {
     floor: new THREE.MeshStandardMaterial({ color: SLOT_FLOOR_COLOR, roughness: SLOT_ROUGHNESS }),
+    grass: new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      roughness: 1,
+    }),
     shadowTexture,
     shadow: new THREE.MeshBasicMaterial({
       map: shadowTexture,
@@ -216,9 +221,10 @@ function getShared(): TombstoneShared {
 /** Dispose the slot materials and contact-shadow texture/material shared by all views. */
 export function disposeTombstoneShared(): void {
   if (!shared) return;
-  const { floor, shadowTexture, shadow } = shared;
+  const { floor, grass, shadowTexture, shadow } = shared;
   shared = null;
   floor.dispose();
+  grass.dispose();
   shadow.dispose();
   shadowTexture.dispose();
 }
@@ -255,6 +261,7 @@ export function createTombstoneView(
   const plane = new THREE.PlaneGeometry(1, 1);
   const pinGeometry = new THREE.SphereGeometry(1, 16, 12);
   const gripGeometry = new RoundedBoxGeometry(HANDLE_WIDTH, HANDLE_HEIGHT, HANDLE_DEPTH, 2, 0.03);
+  const grassGeometry = createPlinthGrass(accent);
   const pinMaterial = new THREE.MeshStandardMaterial({
     color: accent,
     emissive: accent,
@@ -282,7 +289,10 @@ export function createTombstoneView(
   plinthCap.scale.set(0.95, 0.52, 0.88);
   plinthCap.castShadow = true;
   plinthCap.receiveShadow = true;
-  root.add(plinth, plinthCap);
+  const grass = new THREE.Mesh(grassGeometry, common.grass);
+  grass.name = 'plinth-grass';
+  grass.receiveShadow = true;
+  root.add(plinth, plinthCap, grass);
 
   const fader = layout.fader;
   const travel = fader.travel;
@@ -296,6 +306,7 @@ export function createTombstoneView(
     h: layout.octave.h * 0.85,
   };
   const buttonRects = [layout.mute, layout.solo, layout.audition];
+  const carved = createCarvedSlate(channel.toUpperCase(), layout.titlePlate, accent);
   const slab = createTombstoneFaceGeometry([
     { x: fader.x, y: floorY, w: floorW, h: floorH },
     layout.instrument,
@@ -307,7 +318,7 @@ export function createTombstoneView(
       h: r.h + 2 * SEAT_WELL_MARGIN,
     })),
   ]);
-  const body = new THREE.Mesh(slab, [stone.slabFace, stone.slabEdges]);
+  const body = new THREE.Mesh(slab, [carved.material, stone.slabEdges]);
   body.name = 'body';
   body.castShadow = true;
   body.receiveShadow = true;
@@ -355,19 +366,7 @@ export function createTombstoneView(
     return mesh;
   };
 
-  // Transparent between engraved glyphs so the stone grain is continuous behind the name.
   const title = layout.titlePlate;
-  const titlePlate = addPlane(
-    'title',
-    stone.writing,
-    face,
-    title.x,
-    title.y,
-    Z_TITLE,
-    title.w,
-    title.h,
-  );
-  titlePlate.receiveShadow = true;
   for (const [name, well] of [
     ['instrument-inset', layout.instrument],
     ['octave-inset', octaveWell],
@@ -386,6 +385,17 @@ export function createTombstoneView(
     base.receiveShadow = true;
   }
   const rv = layout.reverb;
+  addBox('level-rail', stone.rail, fader.x, floorY, 0.048, floorH * 0.93, 0.018, -0.084);
+  addBox(
+    'reverb-rail',
+    stone.rail,
+    rv.x,
+    rv.y,
+    rv.w + REVERB_HANDLE_WIDTH * 0.64,
+    0.021,
+    0.012,
+    -0.062,
+  );
   const reverbHandle = addBox(
     'reverb-handle',
     stone.grip,
@@ -399,7 +409,7 @@ export function createTombstoneView(
 
   const handle = new THREE.Mesh(gripGeometry, stone.grip);
   handle.name = 'handle';
-  handle.position.set(fader.x, fader.y, HANDLE_DEPTH / 2);
+  handle.position.set(fader.x, fader.y, HANDLE_DEPTH / 2 - 0.022);
   handle.castShadow = true;
   handle.receiveShadow = true;
   face.add(handle);
@@ -525,6 +535,8 @@ export function createTombstoneView(
     box.dispose();
     gripGeometry.dispose();
     slab.dispose();
+    carved.dispose();
+    grassGeometry.dispose();
     plane.dispose();
     pinGeometry.dispose();
     pinMaterial.dispose();
@@ -540,7 +552,6 @@ export function createTombstoneView(
     handle,
     seats,
     pin,
-    titlePlate,
     reverbHandle,
     travel,
     applyState,

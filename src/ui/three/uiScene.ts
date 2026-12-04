@@ -28,7 +28,8 @@ import type { CritterType } from '../../core/model/index.js';
 import type { ViewportClass } from './hudMode.js';
 import type { OverlayAnchor } from './overlay.js';
 import type { Anchor3 } from './overlayProject.js';
-import { disposeStoneMaterials, getStoneMaterials } from './stoneMaterial.js';
+import { createMixerTurfMap } from './mixerTurf.js';
+import { disposeStoneMaterials } from './stoneMaterial.js';
 import {
   createTombstoneView,
   disposeTombstoneShared,
@@ -65,12 +66,12 @@ export const UI_CAMERA_Z = 10;
 export const UI_CAMERA_NEAR = 0.1;
 export const UI_CAMERA_FAR = 20;
 
-/** The altar key light direction from `startApp.ts` (`x=-6, y=11, z=5`). */
-export const UI_KEY_DIRECTION = Object.freeze({ x: -6, y: 11, z: 5 });
-export const UI_KEY_COLOR = 0xffe1bf;
-export const UI_KEY_INTENSITY = 3.8;
-export const UI_AMBIENT_COLOR = 0xbcb7ae;
-export const UI_AMBIENT_INTENSITY = 1.65;
+/** Raking mixer key, with enough front light to read the control faces. */
+export const UI_KEY_DIRECTION = Object.freeze({ x: -6, y: 8, z: 6 });
+export const UI_KEY_COLOR = 0xffe7cd;
+export const UI_KEY_INTENSITY = 3.15;
+export const UI_AMBIENT_COLOR = 0xc2c4c2;
+export const UI_AMBIENT_INTENSITY = 1.56;
 
 /** Height of one tombstone from the plinth bottom to the head top, world units. */
 const TOMBSTONE_TOTAL_HEIGHT = PLINTH_HEIGHT + TOMBSTONE_BODY_HEIGHT;
@@ -224,11 +225,10 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
   const scene = new THREE.Scene();
   scene.name = 'ui-scene';
   scene.background = new THREE.Color(0x25271f);
-  const groundGrain = getStoneMaterials().body.map!.clone();
-  groundGrain.needsUpdate = true;
+  const groundGrain = createMixerTurfMap();
   const groundGeometry = new THREE.PlaneGeometry(1, 1);
   const groundMaterial = new THREE.MeshStandardMaterial({
-    color: 0x303529,
+    color: 0x707768,
     map: groundGrain,
     roughness: 1,
   });
@@ -236,8 +236,7 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
   ground.name = 'mixer-ground';
   scene.add(ground);
 
-  // Own lights. The key target is left unparented, so it stays at the origin and the light
-  // shines along (-6, 11, 5) towards it; only the direction matters for a DirectionalLight.
+  // Raking light reveals the bevels and the raised and recessed parts of the stone.
   const key = new THREE.DirectionalLight(UI_KEY_COLOR, UI_KEY_INTENSITY);
   key.name = 'ui-light-key';
   key.position.set(UI_KEY_DIRECTION.x, UI_KEY_DIRECTION.y, UI_KEY_DIRECTION.z);

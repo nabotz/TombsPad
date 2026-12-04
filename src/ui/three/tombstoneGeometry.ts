@@ -162,12 +162,24 @@ export function createTombstoneFaceGeometry(
     hole.closePath();
     shape.holes.push(hole);
   }
-  const geometry = extrude(shape, 0.11, 0.03, 0.035);
+  const geometry = extrude(shape, 0.11, 0.035, 0.042);
   const positions = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  // The flat lids use the carved texture. Leave the extruded bevel and recess wall UVs intact.
+  for (const { start, count, materialIndex } of geometry.groups) {
+    if (materialIndex !== 0) continue;
+    for (let i = start; i < start + count; i++) {
+      uv.setXY(
+        i,
+        0.5 + positions.getX(i) / TOMBSTONE_BODY_WIDTH,
+        positions.getY(i) / TOMBSTONE_BODY_HEIGHT,
+      );
+    }
+  }
   const colors = new Float32Array(positions.count * 3);
   const tint = new THREE.Color();
-  const wornCrown = new THREE.Color().setRGB(1.38, 1.19, 1.02);
-  const moss = new THREE.Color().setRGB(0.71, 0.86, 0.61);
+  const wornCrown = new THREE.Color().setRGB(1.18, 1.13, 1.07);
+  const moss = new THREE.Color().setRGB(0.69, 0.83, 0.59);
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i);
     const y = positions.getY(i);
