@@ -679,8 +679,8 @@ export function startApp(container: HTMLElement): AltarControls {
   ];
 
   let welcome: StartOverlayHandle | undefined;
-  const confirmReplace = (question: string): boolean => {
-    const stashIsEmpty = stash.cells.length === 0 && stash.critters.length === 0;
+  const hasAltarWork = (): boolean => {
+    if (stash.cells.length > 0 || stash.critters.length > 0) return true;
     const untouchedPreview =
       demoPreview &&
       state.grid === demoPreview.grid &&
@@ -688,28 +688,30 @@ export function startApp(container: HTMLElement): AltarControls {
       state.tempo === demoPreview.tempo &&
       state.scaleId === demoPreview.scaleId &&
       JSON.stringify(getAllChannelSettings()) === previewMix;
-    return (
-      (stashIsEmpty && (!hasAnyContent(state) || !!untouchedPreview)) || window.confirm(question)
-    );
+    return !untouchedPreview && hasAnyContent(state);
+  };
+
+  const confirmReplace = (question: string): boolean => !hasAltarWork() || window.confirm(question);
+
+  const applyChannelMix = (mix: TemplateMix): void => {
+    for (const type of Object.keys(mix) as CritterType[]) {
+      const channel = mix[type];
+      // Changing a preset sets its default octave and reverb.
+      setChannelPreset(type, channel.presetId);
+      setChannelOctave(type, channel.octave);
+      setChannelReverbSend(type, channel.reverbSend);
+      setChannelVolume(type, channel.volume);
+      setChannelPan(type, channel.pan);
+      setChannelMuted(type, channel.muted);
+      setChannelSolo(type, channel.solo);
+    }
   };
 
   const loadAltar = (next: State, mix?: TemplateMix): void => {
     setPlaying(false);
     dismissHint();
     loadState(next);
-    if (mix) {
-      for (const type of Object.keys(mix) as CritterType[]) {
-        const channel = mix[type];
-        // Changing a preset sets its default octave and reverb.
-        setChannelPreset(type, channel.presetId);
-        setChannelOctave(type, channel.octave);
-        setChannelReverbSend(type, channel.reverbSend);
-        setChannelVolume(type, channel.volume);
-        setChannelPan(type, channel.pan);
-        setChannelMuted(type, channel.muted);
-        setChannelSolo(type, channel.solo);
-      }
-    }
+    if (mix) applyChannelMix(mix);
     toolbar.syncDawControls();
     syncAudioStatus();
     toolbar.setMessage(null);
@@ -761,6 +763,25 @@ export function startApp(container: HTMLElement): AltarControls {
       writeShareHash();
     },
     createShareLink: writeShareHash,
+    getPreset: (kind) =>
+      kind === 'grid-pattern'
+        ? { kind, state }
+        : { kind, masterVolume: getMasterVolume(), channels: getAllChannelSettings() },
+    hasAltarWork,
+    applyPreset: (preset) => {
+      if (preset.kind === 'grid-pattern') {
+        loadAltar(preset.state);
+        writeShareHash();
+        toolbar.setMessage('Grid pattern loaded.', 'success');
+        return;
+      }
+      applyChannelMix(preset.channels);
+      setMasterVolume(preset.masterVolume);
+      toolbar.syncDawControls();
+      syncAudioStatus();
+      popover.refresh();
+      toolbar.setMessage('Mixer preset applied.', 'success');
+    },
     onAudition: () => {
       audioUnlocked = true;
       dismissHint();

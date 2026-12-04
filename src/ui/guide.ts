@@ -23,8 +23,8 @@ export function createGuide(): HTMLDialogElement {
           <dd>Pick an instrument and adjust level, octave, and reverb. <strong>Preview</strong> plays a sample. Open <strong>Notes</strong> to see what each symbol plays. <strong>Mute</strong> silences a channel. <strong>Solo</strong> lets you hear only the soloed channels.</dd>
           <dt>Camera</dt>
           <dd>Switch between <strong>3D Tilt</strong> and <strong>2D Top</strong>. In <strong>Freecam</strong>, use WASD to move and Q/E to rise or descend. Hold the middle mouse button and drag to look in place. Press Esc to return.</dd>
-          <dt>Templates and Share</dt>
-          <dd>Load an editable loop from <strong>Templates</strong>. Open <strong>Share</strong>, then choose <strong>Copy link</strong> to share your altar.</dd>
+          <dt>Templates and projects</dt>
+          <dd>Load an editable loop from <strong>Templates</strong>. Use <strong>Share</strong> to copy a link, or <strong>Import</strong> and <strong>Export</strong> to open and save grid patterns and mixer presets.</dd>
         </dl>
       </section>
     </div>
