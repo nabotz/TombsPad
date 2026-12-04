@@ -220,11 +220,16 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
   const env = options.env ?? {};
   const search = env.search ?? location.search;
   const width = env.innerWidth ?? innerWidth;
-  const view = resolveHudView(search, viewportClass(width), {
-    desktopMerged: DESKTOP_ROLLOUT_MERGED,
-    mobileMerged: MOBILE_ROLLOUT_MERGED,
-    optedOut: env.optedOut ?? false,
-  });
+  const view = resolveHudView(
+    search,
+    viewportClass(width),
+    {
+      desktopMerged: DESKTOP_ROLLOUT_MERGED,
+      mobileMerged: MOBILE_ROLLOUT_MERGED,
+      optedOut: env.optedOut ?? false,
+    },
+    import.meta.env.DEV,
+  );
   if (view === 'dom') return null;
 
   const { sceneHandles } = options;

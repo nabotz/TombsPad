@@ -184,8 +184,8 @@ export function startApp(container: HTMLElement): AltarControls {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // HUD_3D (three-hud-mixer tasks 8.1 and 13.4). startHud3d returns null unless HUD_3D is
-  // selected (stage 1: only with ?hud=3d) and WebGL works; then nothing below changes. With a
-  // handle, the Frame_Manager owns the renderer: Canvas hands it over with setRenderManager, the
+  // selected and WebGL works. With a handle, the Frame_Manager owns the renderer:
+  // Canvas hands it over with setRenderManager, the
   // Frame_Manager sizes the drawing buffer from the canvas (stretched over the stage and the dock)
   // and draws the altar through its own bloom pass plus the UI_Scene. Every render goes through
   // the Frame_Manager instead of bloom.render (never both). The reserve goes next to #tp-mixer,
@@ -544,14 +544,20 @@ export function startApp(container: HTMLElement): AltarControls {
     return input;
   };
 
-  // Held keys count only while Freecam is active, and not while typing in a form field. Keys
-  // with Ctrl, Meta or Alt are shortcuts, not moves. Nothing is prevented, so with Freecam off
-  // every key behaves as before. keyup always releases, even inside a field.
+  /** The start card, while this launch shows one (set in the start-card branch below). */
+  let startCard: StartOverlayHandle | null = null;
+  const canStartFreecamFromInput = (): boolean =>
+    import.meta.env.DEV && hud !== null && startCard?.isVisible() !== true;
+
+  // The preview can enter Freecam on the first movement key. Preserve shortcuts and form input.
   window.addEventListener('keydown', (event) => {
-    if (!freecamActive) return;
     const flag = FREECAM_KEYS.get(event.code);
     if (flag === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isTextEntryTarget(event.target)) return;
+    if (event.defaultPrevented || event.isComposing || isTextEntryTarget(event.target)) return;
+    if (!freecamActive) {
+      if (event.repeat || !canStartFreecamFromInput()) return;
+      enterFreecam();
+    }
     heldFreecamKeys.add(flag);
   });
   window.addEventListener('keyup', (event) => {
@@ -560,9 +566,6 @@ export function startApp(container: HTMLElement): AltarControls {
   });
   // A key released while the tab is in the background never sends keyup.
   window.addEventListener('blur', clearFreecamInput);
-
-  /** The start card, while this launch shows one (set in the start-card branch below). */
-  let startCard: StartOverlayHandle | null = null;
 
   // Esc closes the topmost thing first, one layer per press:
   //  1. the start card: modal, and its own listener starts blank (Freecam cannot be on then);
@@ -585,18 +588,37 @@ export function startApp(container: HTMLElement): AltarControls {
   // to the left) and dragging up looks up (pitch is positive up). Canvas ignores the press
   // because painting is off. preventDefault stops the browser's middle-click autoscroll.
   const canvasElement = renderer.domElement;
-  canvasElement.addEventListener('pointerdown', (event) => {
-    if (!freecamActive || event.button !== MIDDLE_BUTTON) return;
-    event.preventDefault();
-    lookPointerId = event.pointerId;
-    lookLastX = event.clientX;
-    lookLastY = event.clientY;
-    try {
-      canvasElement.setPointerCapture(event.pointerId);
-    } catch {
-      // Throws for an inactive pointer id; the drag still works inside the canvas.
-    }
-  });
+  canvasElement.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.button !== MIDDLE_BUTTON) return;
+      if (!freecamActive) {
+        if (!canStartFreecamFromInput() || event.buttons !== MIDDLE_BUTTON_BIT) return;
+        // The renderer also covers the mixer. Start a camera drag only from the altar.
+        const altar = container.getBoundingClientRect();
+        if (
+          event.clientX < altar.left ||
+          event.clientX >= altar.right ||
+          event.clientY < altar.top ||
+          event.clientY >= altar.bottom
+        ) {
+          return;
+        }
+        enterFreecam();
+      }
+      event.preventDefault();
+      lookPointerId = event.pointerId;
+      lookLastX = event.clientX;
+      lookLastY = event.clientY;
+      try {
+        canvasElement.setPointerCapture(event.pointerId);
+      } catch {
+        // Throws for an inactive pointer id; the drag still works inside the canvas.
+      }
+    },
+    // Enter Freecam before Canvas handles the press as a paint or critter action.
+    { capture: true },
+  );
   canvasElement.addEventListener('pointermove', (event) => {
     if (event.pointerId !== lookPointerId) return;
     if ((event.buttons & MIDDLE_BUTTON_BIT) === 0) {
