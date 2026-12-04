@@ -23,12 +23,14 @@ interface Box {
 
 class RecordingRenderer implements FrameRenderer {
   autoClear = true;
+  readonly shadowMap = { enabled: false };
   pixelRatio = 1;
   width = 300;
   height = 150;
   readonly setSizeCalls: [number, number, boolean | undefined][] = [];
   readonly setPixelRatioCalls: number[] = [];
   readonly rendered: Object3D[] = [];
+  readonly shadowStates: boolean[] = [];
   clearDepthCalls = 0;
 
   getPixelRatio(): number {
@@ -71,6 +73,7 @@ class RecordingRenderer implements FrameRenderer {
   }
   render(scene: Object3D): void {
     this.rendered.push(scene);
+    this.shadowStates.push(this.shadowMap.enabled);
   }
 }
 
@@ -184,7 +187,10 @@ describe('Frame_Manager UI pass and the canvas box', () => {
         renderer,
         uiScene,
         uiCamera: new PerspectiveCamera(),
-        createAltarPass: altarPassStub,
+        createAltarPass: () => ({
+          ...altarPassStub(),
+          renderAltarWithBloom: () => expect(renderer.shadowMap.enabled).toBe(false),
+        }),
         ownsSize: true,
         containerSize: () => ({ width: canvasBox.width, height: canvasBox.height }),
         devicePixelRatio: () => 1,
@@ -208,5 +214,7 @@ describe('Frame_Manager UI pass and the canvas box', () => {
     const { renderer, uiScene } = drawOnce({ left: 0, top: 60, width: 1000, height: 900 });
     expect(renderer.rendered).toEqual([uiScene]);
     expect(renderer.clearDepthCalls).toBe(1);
+    expect(renderer.shadowStates).toEqual([true]);
+    expect(renderer.shadowMap.enabled).toBe(false);
   });
 });

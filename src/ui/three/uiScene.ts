@@ -28,11 +28,10 @@ import type { CritterType } from '../../core/model/index.js';
 import type { ViewportClass } from './hudMode.js';
 import type { OverlayAnchor } from './overlay.js';
 import type { Anchor3 } from './overlayProject.js';
-import { disposeStoneMaterials } from './stoneMaterial.js';
+import { disposeStoneMaterials, getStoneMaterials } from './stoneMaterial.js';
 import {
   createTombstoneView,
   disposeTombstoneShared,
-  HANDLE_HEIGHT,
   HANDLE_WIDTH,
   TOMBSTONE_CONTROLS,
   TOMBSTONE_LAYOUT,
@@ -54,10 +53,9 @@ import { channelControlId, visualStateEqual, type HudVisualState } from './visua
 // ---------------------------------------------------------------------------
 
 /**
- * CSS px per world unit. At 80 the 3.14-unit tombstone is 251 px tall, which fits the 285-300 px
- * mobile Mixer_Panel with margin, and the 0.95-unit fader travel is 76 px (>= 60 px, Req 9.3).
+ * CSS px per world unit at full size. The camera scales down to keep the row inside its viewport.
  */
-export const UI_PX_PER_UNIT = 80;
+export const UI_PX_PER_UNIT = 98;
 /** Free space kept around the visible tombstones, CSS px. */
 export const UI_MARGIN_PX = 12;
 /** Gap between neighbouring plinths in the desktop row, world units. */
@@ -69,10 +67,10 @@ export const UI_CAMERA_FAR = 20;
 
 /** The altar key light direction from `startApp.ts` (`x=-6, y=11, z=5`). */
 export const UI_KEY_DIRECTION = Object.freeze({ x: -6, y: 11, z: 5 });
-export const UI_KEY_COLOR = 0xfff4e6;
-export const UI_KEY_INTENSITY = 3;
-export const UI_AMBIENT_COLOR = 0x9a96a8;
-export const UI_AMBIENT_INTENSITY = 0.8;
+export const UI_KEY_COLOR = 0xffe1bf;
+export const UI_KEY_INTENSITY = 3.8;
+export const UI_AMBIENT_COLOR = 0xbcb7ae;
+export const UI_AMBIENT_INTENSITY = 1.65;
 
 /** Height of one tombstone from the plinth bottom to the head top, world units. */
 const TOMBSTONE_TOTAL_HEIGHT = PLINTH_HEIGHT + TOMBSTONE_BODY_HEIGHT;
@@ -201,11 +199,12 @@ export function rowPositions(count: number, gap: number = TOMBSTONE_GAP): number
 function controlExtents(layout: TombstoneLayout): Readonly<Record<TombstoneControl, SizePx>> {
   const rect = (r: FaceRect): SizePx => ({ w: r.w, h: r.h });
   return {
+    title: rect(layout.titlePlate),
     instrument: rect(layout.instrument),
     octave: rect(layout.octave),
     reverb: rect(layout.reverb),
     // The handle's full sweep, so the range thumb tracks the handle along the slot.
-    volume: { w: HANDLE_WIDTH, h: layout.fader.travel + HANDLE_HEIGHT },
+    volume: { w: HANDLE_WIDTH, h: layout.fader.travel },
     mute: rect(layout.mute),
     solo: rect(layout.solo),
     audition: rect(layout.audition),
@@ -224,13 +223,36 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
 
   const scene = new THREE.Scene();
   scene.name = 'ui-scene';
+  scene.background = new THREE.Color(0x25271f);
+  const groundGrain = getStoneMaterials().body.map!.clone();
+  groundGrain.needsUpdate = true;
+  const groundGeometry = new THREE.PlaneGeometry(1, 1);
+  const groundMaterial = new THREE.MeshStandardMaterial({
+    color: 0x303529,
+    map: groundGrain,
+    roughness: 1,
+  });
+  const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+  ground.name = 'mixer-ground';
+  scene.add(ground);
 
   // Own lights. The key target is left unparented, so it stays at the origin and the light
   // shines along (-6, 11, 5) towards it; only the direction matters for a DirectionalLight.
   const key = new THREE.DirectionalLight(UI_KEY_COLOR, UI_KEY_INTENSITY);
   key.name = 'ui-light-key';
   key.position.set(UI_KEY_DIRECTION.x, UI_KEY_DIRECTION.y, UI_KEY_DIRECTION.z);
-  key.castShadow = false;
+  key.castShadow = true;
+  const shadowSpan = Math.max(2.5, (channels.length * (PLINTH_WIDTH + TOMBSTONE_GAP)) / 2);
+  key.shadow.camera.left = -shadowSpan;
+  key.shadow.camera.right = shadowSpan;
+  key.shadow.camera.top = 3;
+  key.shadow.camera.bottom = -3;
+  key.shadow.camera.far = 30;
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.mapSize.set(1024, 512);
+  key.shadow.bias = -0.00025;
+  key.shadow.normalBias = 0.008;
+  key.shadow.autoUpdate = false;
   const ambient = new THREE.AmbientLight(UI_AMBIENT_COLOR, UI_AMBIENT_INTENSITY);
   ambient.name = 'ui-light-ambient';
   scene.add(key, ambient);
@@ -273,6 +295,9 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
     camera.bottom = f.bottom;
     camera.zoom = 1;
     camera.position.set(f.centerX, f.centerY, UI_CAMERA_Z);
+    ground.position.set(f.centerX, f.centerY, -0.83);
+    ground.scale.set(f.right - f.left + 0.02, f.top - f.bottom + 0.02, 1);
+    groundGrain.repeat.set(ground.scale.x * 0.75, ground.scale.y * 0.75);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   };
@@ -285,15 +310,11 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
 
   const placeViews = (): void => {
     if (mode === 'mobile') {
-      // TODO(task 11.2): mobile Rail framing (one full tombstone, scroll/snap between channels).
-      // For now only the visible channel is shown, centred.
       views.forEach((view, i) => {
         view.root.visible = i === visibleIndex;
         view.root.position.set(0, 0, 0);
       });
     } else {
-      // TODO(task 11.2): desktop row with the control rack; one base line, fader axis and
-      // button row across the four views. For now all views sit in one centred row.
       const xs = rowPositions(views.length);
       views.forEach((view, i) => {
         view.root.visible = true;
@@ -301,6 +322,7 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
       });
     }
     scene.updateMatrixWorld();
+    key.shadow.needsUpdate = true;
   };
 
   const applyLayout = (next: ViewportClass, index?: number): void => {
@@ -348,8 +370,24 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
     if (disposed) return false;
     if (last !== null && visualStateEqual(view, last)) return false;
     for (const tomb of views) {
+      const beforeY = tomb.handle.position.y;
+      const beforeX = tomb.reverbHandle.position.x;
+      const { mute, solo, audition } = tomb.seats;
+      const beforeMute = mute.position.z;
+      const beforeSolo = solo.position.z;
+      const beforeAudition = audition.position.z;
       const ch = view.channels.find((c) => c.type === tomb.channel);
       if (ch) tomb.applyState(ch);
+      if (
+        tomb.root.visible &&
+        (tomb.handle.position.y !== beforeY ||
+          tomb.reverbHandle.position.x !== beforeX ||
+          mute.position.z !== beforeMute ||
+          solo.position.z !== beforeSolo ||
+          audition.position.z !== beforeAudition)
+      ) {
+        key.shadow.needsUpdate = true;
+      }
     }
     last = view;
     return true;
@@ -376,6 +414,10 @@ export function createUiScene(options: UiSceneOptions): UiSceneHandle {
       if (disposed) return;
       disposed = true;
       for (const view of views) view.dispose();
+      ground.removeFromParent();
+      groundGeometry.dispose();
+      groundMaterial.dispose();
+      groundGrain.dispose();
       disposeTombstoneShared();
       // The stone materials and tombstone geometry are HUD_3D's own caches; the getters rebuild
       // them on next use (Requirement 7.7).

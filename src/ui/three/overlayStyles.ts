@@ -21,8 +21,6 @@ export const OVERLAY_HOST_CLASS = 'tp-h3-overlay';
 export const OVERLAY_CONTROL_CLASS = 'tp-h3-control';
 /** Control label or value readout (Source Sans 3, 12 px or more, 4.5:1 or more). */
 export const OVERLAY_LABEL_CLASS = 'tp-h3-label';
-/** Channel status text (`Muted`, `Solo`, `Other channel soloed`). */
-export const OVERLAY_STATUS_CLASS = 'tp-h3-status';
 
 /**
  * Custom properties overlay.ts sets inline on each control: the projected Mesh_Control rect from
@@ -104,27 +102,114 @@ ${B} .tp-dock-rack > .tp-camera-controls {
   z-index: 1;
 }
 
-/* Mixer_Area reserve: same slot as #tp-mixer in .tp-dock-rack, sized for the UI_Scene. */
+/* Keep the edit controls in one compact band and align the stone row with the altar. */
+${B} .tp-hud-overlay .tp-dock {
+  grid-template-columns: minmax(0, 1fr);
+  background: #282a23;
+}
+
+${B} .tp-hud-overlay .tp-dock > :is(.tp-toolbar, .tp-dock-rack) {
+  grid-column: 1;
+  grid-row: auto;
+}
+
+${B} .tp-hud-overlay .tp-dock-rack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+${B} .tp-hud-overlay .tp-dock-rack > .tp-camera-controls {
+  grid-column: 1;
+  grid-row: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 5px var(--tp-gutter);
+}
+
+@media (min-width: 1200px) {
+  ${B} .tp-hud-overlay .tp-dock > .tp-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 22px;
+    padding: 8px var(--tp-gutter);
+    background: var(--tp-stone-tex) 0 30% / 384px, #38362e;
+    background-blend-mode: multiply;
+    box-shadow: inset 0 -1px #1a1b17;
+  }
+
+  ${B} .tp-hud-overlay .tp-dock > .tp-toolbar > .tp-group {
+    display: flex;
+    padding: 3px;
+    gap: 6px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  ${B} .tp-hud-overlay .tp-panel-foot {
+    margin: 0;
+  }
+
+  ${B} .tp-hud-overlay .tp-hint {
+    display: none;
+  }
+}
+
+/* The UI scene paints in the field below the mobile channel selector. */
 ${B} .${MIXER_RESERVE_CLASS} {
-  position: relative;
-  display: block;
   min-width: 0;
-  height: clamp(260px, 36vh, 380px);
+  grid-row: 2;
+  grid-column: 1;
+}
+
+${B} .tp-h3-field {
+  position: relative;
+  height: clamp(296px, 36vh, 346px);
   overflow: hidden;
   contain: layout paint;
 }
 
-/* The toolbar still owns the mixer disclosure during Stage 1. */
+${B} .tp-h3-picker {
+  display: none;
+}
+
+/* The toolbar owns the mixer disclosure in the preview. */
 ${B} #tp-mixer[hidden] + .${MIXER_RESERVE_CLASS},
 ${B} .${MIXER_RESERVE_CLASS}[hidden] {
   display: none;
 }
 
-/* Mobile layout (< 850 px, the design's default breakpoint): Mixer_Panel 285-300 px (Requirement 15.4). */
 @media (max-width: 849px) {
-  ${B} .${MIXER_RESERVE_CLASS} {
-    height: clamp(285px, 34vh, 300px);
-    height: clamp(285px, 34dvh, 300px);
+  ${B} .tp-h3-field {
+    height: 322px;
+    touch-action: pan-y;
+  }
+
+  ${B} .tp-h3-picker {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px 12px 0;
+    background: #282a23;
+  }
+
+  ${B} .tp-hud-overlay .tp-h3-picker button {
+    min-height: 44px;
+    padding: 0 3px;
+    border: 0;
+    border-radius: 4px;
+    color: ${TEXT};
+    background: #35342e;
+    box-shadow: inset 0 1px #82758545, inset 0 -2px #17131c;
+    font: 600 14px/1 ${UI_FONT};
+  }
+
+  ${B} .tp-hud-overlay .tp-h3-picker button[aria-pressed='true'] {
+    color: ${AMBER};
+    background: #413e32;
+    box-shadow: inset 0 2px #17131c;
   }
 }
 
@@ -191,16 +276,70 @@ ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_CONTROL_CLASS}:disabled {
   cursor: default;
 }
 
-/* Native select menus: the closed select is invisible; the open list stays readable (11.56:1). */
-${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} option {
+/* Flat text follows the surface of the mesh. Only the active toggle takes the warm light. */
+${B} .${OVERLAY_HOST_CLASS} button.${OVERLAY_CONTROL_CLASS}:not(.tp-h3-title),
+${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} {
+  color: ${TEXT};
+  font-weight: 600;
+  text-shadow: 0 1px 2px #15121a;
+}
+
+${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS}.tp-h3-octave {
+  padding-inline-end: 22px;
+  text-align: right;
+  text-align-last: right;
+}
+
+${B} .${OVERLAY_HOST_CLASS} button.${OVERLAY_CONTROL_CLASS}[aria-pressed='true'] {
+  color: ${AMBER};
+}
+
+${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} {
+  padding-inline: 7px 15px;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS}:disabled {
+  color: #beb5be;
+}
+
+${B} .${OVERLAY_HOST_CLASS} select.${OVERLAY_CONTROL_CLASS} :is(option, optgroup) {
   color: ${TEXT};
   background-color: ${FACE};
   font: 400 14px/1.35 ${UI_FONT};
 }
 
-/* Fader: a vertical drag changes Level and does not scroll the Rail or the page (Requirement 15.7). */
+/* Native thumb centres run between the same world-space endpoints as the mesh handles. */
 ${B} .${OVERLAY_HOST_CLASS} input[type='range'].${OVERLAY_CONTROL_CLASS} {
   touch-action: none;
+}
+
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-volume {
+  height: calc(var(${V.h}, 0px) + 44px);
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-reverb {
+  width: calc(var(${V.w}, 0px) + 44px);
+}
+
+@supports not (writing-mode: vertical-lr) {
+  ${B} .${OVERLAY_HOST_CLASS} .tp-h3-volume {
+    direction: ltr;
+    appearance: slider-vertical;
+  }
+}
+
+${B} .${OVERLAY_HOST_CLASS} input.${OVERLAY_CONTROL_CLASS}::-webkit-slider-runnable-track {
+  background: transparent;
+  box-shadow: none;
+}
+
+${B} .${OVERLAY_HOST_CLASS} input.${OVERLAY_CONTROL_CLASS}::-moz-range-track {
+  background: transparent;
+  box-shadow: none;
 }
 
 ${B} .${OVERLAY_HOST_CLASS} input[type='range'].${OVERLAY_CONTROL_CLASS}::-webkit-slider-thumb {
@@ -231,31 +370,61 @@ ${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_CONTROL_CLASS}:focus-visible {
   box-shadow: 0 0 0 2px ${INSET}, 0 0 0 4px ${AMBER}, 0 0 0 6px ${INSET};
 }
 
-/*
- * Labels, value readouts and status text (Requirement 11.1, 11.3, 11.4): Source Sans 3 at 12 px or
- * more, on their own flat plate so the contrast does not depend on the stone under them.
- * --tp-text #eee9e1 on --tp-face #302a32 = 11.56:1 (WCAG relative luminance 0.819 vs 0.025).
- */
-${B} .${OVERLAY_HOST_CLASS} :is(.${OVERLAY_LABEL_CLASS}, .${OVERLAY_STATUS_CLASS}) {
+/* Labels are anchored to the edges of the sculpted controls. */
+${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_LABEL_CLASS} {
   position: absolute;
+  display: flex;
+  justify-content: space-between;
+  top: calc(var(${V.y}, 0px) - 17px);
+  left: var(${V.x}, 0px);
+  width: var(${V.w}, 0px);
   max-width: 100%;
-  padding: 1px 6px;
-  overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
   color: ${TEXT};
-  background: ${FACE};
-  border-radius: 3px;
-  font: 500 12px/16px ${UI_FONT};
+  font: 600 13px/16px ${UI_FONT};
+  text-shadow: 0 1px 2px #17131c;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
-${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_STATUS_CLASS} {
-  font-weight: 600;
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-instrument-label::after,
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-octave-label::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  right: 7px;
+  top: calc(15px + var(${V.h}, 0px) / 2);
+  transform: rotate(45deg);
 }
 
-${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_STATUS_CLASS}:empty {
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-octave-label {
+  top: calc(var(${V.y}, 0px) + var(${V.h}, 0px) / 2 - 8px);
+}
+
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-octave-label::after {
+  top: 4px;
+}
+
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-volume-label {
+  top: calc(var(${V.y}, 0px) - 38px);
+  flex-direction: column;
+  align-items: center;
+}
+
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-reverb-label {
+  top: calc(var(${V.y}, 0px) - 20px);
+}
+
+${B} .${OVERLAY_HOST_CLASS} .tp-h3-title-label {
+  top: calc(var(${V.y}, 0px) + var(${V.h}, 0px) - 6px);
+  justify-content: center;
+  color: ${AMBER};
+}
+
+${B} .${OVERLAY_HOST_CLASS} .${OVERLAY_LABEL_CLASS}[hidden] {
   display: none;
 }
 `;

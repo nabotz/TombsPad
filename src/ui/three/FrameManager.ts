@@ -15,8 +15,8 @@
  *    from the visible part, `clearDepth()` only, `autoClear = false`, then `render(uiScene,
  *    uiCamera)` straight to the canvas. The UI pass never goes through the bloom composer.
  * Closed areas, areas whose `visibleRect()` is null and areas with a zero-area scissor are
- * skipped (no draw call). The renderer's viewport, scissor, scissor test, render target and
- * `autoClear` are restored after the frame.
+ * skipped (no draw call). The renderer's viewport, scissor, scissor test, render target,
+ * shadow map setting and `autoClear` are restored after the frame.
  *
  * Size ownership (`ownsSize`):
  * - `false` (stage 1 prototype): Canvas.ts keeps the canvas size. The caller passes
@@ -55,6 +55,7 @@ export type { LayoutArea } from './layoutAreas.js';
 /** The part of `THREE.WebGLRenderer` the Frame_Manager calls. A real renderer satisfies it. */
 export interface FrameRenderer {
   autoClear: boolean;
+  readonly shadowMap: { enabled: boolean };
   getPixelRatio(): number;
   /** Called only while `ownsSize` is true. */
   setPixelRatio(value: number): void;
@@ -310,6 +311,7 @@ export function createFrameManager(
       if (!hasArea(rects.viewport) || !hasArea(rects.scissor)) continue;
       setRects(rects);
       renderer.clearDepth();
+      renderer.shadowMap.enabled = true;
       renderer.render(deps.uiScene, deps.uiCamera);
     }
   }
@@ -334,13 +336,15 @@ export function createFrameManager(
       const savedScissorTest = renderer.getScissorTest();
       const savedTarget = renderer.getRenderTarget();
       const savedAutoClear = renderer.autoClear;
-      // The passes clear explicitly; nothing may clear on its own between them.
+      const savedShadows = renderer.shadowMap.enabled;
+      // The passes manage color and depth inside their own scissor.
       renderer.autoClear = false;
       try {
         drawPasses();
         frames++;
       } finally {
         renderer.autoClear = savedAutoClear;
+        renderer.shadowMap.enabled = savedShadows;
         renderer.setRenderTarget(savedTarget);
         renderer.setViewport(savedViewport.x, savedViewport.y, savedViewport.z, savedViewport.w);
         renderer.setScissor(savedScissor.x, savedScissor.y, savedScissor.z, savedScissor.w);

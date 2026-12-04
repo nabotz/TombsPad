@@ -35,10 +35,15 @@ export const WRITING_GRAIN_REPEAT = 3;
 export interface StoneMaterials {
   /** Tombstone body and other plain stone faces (slate). */
   readonly body: THREE.MeshStandardMaterial;
+  /** Body variants with stone wear painted on the slab's vertices. */
+  readonly slabFace: THREE.MeshStandardMaterial;
+  readonly slabEdges: THREE.MeshStandardMaterial;
   /** Body edge, plinth edge and slot lips (dark slate, higher-contrast grain). */
   readonly perimeter: THREE.MeshStandardMaterial;
   /** Writing plane behind the engraving (light slate, finer grain). */
   readonly writing: THREE.MeshStandardMaterial;
+  readonly grip: THREE.MeshStandardMaterial;
+  readonly inset: THREE.MeshStandardMaterial;
 }
 
 /**
@@ -93,6 +98,9 @@ export function getStoneMaterials(): StoneMaterials {
   if (cache) return cache.materials;
   const grain = createSlateGrain();
   const bodyGrain = createGrainTexture(grain, BODY_GRAIN_REPEAT);
+  const stoneRelief = bodyGrain.clone();
+  stoneRelief.colorSpace = THREE.NoColorSpace;
+  stoneRelief.needsUpdate = true;
   const perimeterGrain = createGrainTexture(
     stretchGrainContrast(grain, PERIMETER_GRAIN_CONTRAST),
     PERIMETER_GRAIN_REPEAT,
@@ -100,12 +108,24 @@ export function getStoneMaterials(): StoneMaterials {
   const writingGrain = createGrainTexture(grain, WRITING_GRAIN_REPEAT);
   const stone = (color: number, map: THREE.Texture) =>
     new THREE.MeshStandardMaterial({ color, map, roughness: STONE_ROUGHNESS, metalness: 0 });
+  const slabFace = stone(STONE_SLATE, bodyGrain);
+  slabFace.vertexColors = true;
+  slabFace.bumpMap = stoneRelief;
+  slabFace.bumpScale = 0.012;
+  const slabEdges = stone(0x514a4c, perimeterGrain);
+  slabEdges.vertexColors = true;
+  slabEdges.bumpMap = stoneRelief;
+  slabEdges.bumpScale = 0.012;
   const materials: StoneMaterials = {
     body: stone(STONE_SLATE, bodyGrain),
+    slabFace,
+    slabEdges,
     perimeter: stone(STONE_DARK_SLATE, perimeterGrain),
     writing: stone(STONE_LIGHT_SLATE, writingGrain),
+    grip: stone(0x9f9180, writingGrain),
+    inset: stone(0x50494b, bodyGrain),
   };
-  cache = { materials, textures: [bodyGrain, perimeterGrain, writingGrain] };
+  cache = { materials, textures: [bodyGrain, perimeterGrain, writingGrain, stoneRelief] };
   return materials;
 }
 
@@ -114,8 +134,6 @@ export function disposeStoneMaterials(): void {
   if (!cache) return;
   const { materials, textures } = cache;
   cache = null;
-  materials.body.dispose();
-  materials.perimeter.dispose();
-  materials.writing.dispose();
+  for (const material of Object.values(materials)) material.dispose();
   for (const texture of textures) texture.dispose();
 }
