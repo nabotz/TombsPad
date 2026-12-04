@@ -1,0 +1,157 @@
+{
+  "pbtResults": {
+    "3.1 Append the preservation property tests to `tests/render/scene/cameraFraming.prop.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796365545377
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `src/render/scene/cameraFraming.ts`": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358478954
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358488735
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358721983
+      }
+    ],
+    "2.1 Write the bug-condition property test in `tests/render/scene/cameraFraming.prop.test.ts`": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358479000
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358731636
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796359030760
+      }
+    ],
+    "3.1 Append the preservation property tests to `tests/render/scene/cameraFraming.prop.test.ts`": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358479042
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796359030888
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796361874921
+      }
+    ],
+    "4.1 Implement `solveFraming` axis-and-guard maths in `src/render/scene/cameraFraming.ts`": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358479073
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796361875536
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796362560740
+      }
+    ],
+    "4.2 Wire `src/render/scene/Canvas.ts` to the module": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358479107
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796362561182
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796365074046
+      }
+    ],
+    "5. Checkpoint — re-run the framing tests": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358479161
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796365082356
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796365558378
+      }
+    ],
+    "6. Final checkpoint": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358479198
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796365562716
+      },
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796370416282
+      }
+    ],
+    "1. Extract today's framing into a pure module (unfixed baseline)": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796358722029
+      }
+    ],
+    "2. Prove the bug with an exploration property test (expected to FAIL on the baseline)": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796359030822
+      }
+    ],
+    "3. Preservation tests (must PASS on the unfixed baseline)": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796361874975
+      }
+    ],
+    "4. Implement the fix": [
+      {
+        "executionId": "c10b5801-83a4-4d3b-9c3e-a452f685e660",
+        "chatSessionId": "sess_e2638e69-d819-4c8a-a330-791c6ded9fd1",
+        "timestamp": 1796365074096
+      }
+    ]
+  }
+}
