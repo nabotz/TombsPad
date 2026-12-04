@@ -239,8 +239,12 @@ function buildPreset(spec: PresetSpec): State {
  */
 export function getExamplePaintings(): ReadonlyArray<ExamplePainting> {
   return Object.freeze(
-    PRESETS.map((spec): ExamplePainting =>
-      Object.freeze({ name: spec.name, state: buildPreset(spec) }),
+    getExamplePaintingTemplates().map((template): ExamplePainting =>
+      Object.freeze({ name: template.name, state: template.build() }),
     ),
   );
+}
+
+export function getExamplePaintingTemplates(): ReadonlyArray<{ name: string; build(): State }> {
+  return PRESETS.map((spec) => ({ name: spec.name, build: () => buildPreset(spec) }));
 }

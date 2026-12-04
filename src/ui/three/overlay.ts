@@ -15,16 +15,24 @@
  * - Handlers only call `AudioActions`. They never touch Freecam, the World_Camera or the UI_Camera
  *   (Requirement 16.4).
  *
- * Stage 1 scope: Pumpkin volume fader and Mute (`STAGE1_CONTROLS`). Task 9.3 adds the rest.
- *
  * Every DOM call happens inside functions, so the module imports cleanly in Node.
  */
 
-import type { ChannelSettings } from '../../audio/presets.js';
+import {
+  INSTRUMENT_PRESETS,
+  type ChannelSettings,
+  type InstrumentCategory,
+} from '../../audio/presets.js';
 import type { CritterType } from '../../core/model/index.js';
 import type { AudioActions, SettingsSource } from './audioBinding.js';
 import { PRESS_MS } from './buttonPress.js';
-import { OVERLAY_CONTROL_CLASS, OVERLAY_HOST_CLASS, OVERLAY_RECT_VARS } from './overlayStyles.js';
+import { statusText } from './channelStatus.js';
+import {
+  OVERLAY_CONTROL_CLASS,
+  OVERLAY_HOST_CLASS,
+  OVERLAY_LABEL_CLASS,
+  OVERLAY_RECT_VARS,
+} from './overlayStyles.js';
 import {
   isAnchorInFrustum,
   projectAnchor,
@@ -32,7 +40,7 @@ import {
   type OrthoParams,
   type Rect,
 } from './overlayProject.js';
-import { channelControlId, type HudTransient } from './visualState.js';
+import { CHANNEL_ORDER, channelControlId, type HudTransient } from './visualState.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -89,6 +97,7 @@ interface ControlBase {
   title(channelTitle: string): string;
   /** Hit-area size in CSS px when the anchor carries no mesh extent. */
   readonly fallbackSize: { readonly w: number; readonly h: number };
+  readonly caption?: string;
   /** Reason the control is disabled for these settings, or null when enabled (Requirement 17.12). */
   disabledReason?(settings: ChannelSettings): string | null;
 }
@@ -105,7 +114,7 @@ export interface RangeDescriptor extends ControlBase {
 /** Latching `button` with `aria-pressed` (Mute, Solo). */
 export interface ToggleDescriptor extends ControlBase {
   readonly kind: 'toggle';
-  /** Button text; transparent on screen, shown in forced-colors mode. */
+  /** Button text drawn over the mesh. */
   readonly text: string;
   read(settings: ChannelSettings): boolean;
   write(actions: AudioActions, type: CritterType, next: boolean): void;
@@ -114,12 +123,24 @@ export interface ToggleDescriptor extends ControlBase {
 /** Native `select` (Instrument, Octave). */
 export interface SelectDescriptor extends ControlBase {
   readonly kind: 'select';
-  options(): readonly { readonly value: string; readonly label: string }[];
+  options(): readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly group?: string;
+    readonly disabled?: boolean;
+  }[];
   read(settings: ChannelSettings): string;
   write(actions: AudioActions, type: CritterType, value: string): void;
 }
 
-export type ControlDescriptor = RangeDescriptor | ToggleDescriptor | SelectDescriptor;
+interface ActionDescriptor extends ControlBase {
+  readonly kind: 'action';
+  readonly text: string;
+  run(actions: AudioActions, type: CritterType): void;
+}
+
+export type ControlDescriptor =
+  RangeDescriptor | ToggleDescriptor | SelectDescriptor | ActionDescriptor;
 
 export interface ControlOverlayOptions {
   /** Overlay host element inside the Mixer_Area reserve; gets `OVERLAY_HOST_CLASS`. */
@@ -130,8 +151,7 @@ export interface ControlOverlayOptions {
   readonly source: Pick<SettingsSource, 'snapshot'>;
   /** Mesh anchors keyed by control id, read on every `position()`. */
   readonly anchors: AnchorSource;
-  /** Controls to build; defaults to `STAGE1_CONTROLS`. */
-  readonly controls?: readonly ControlDescriptor[];
+  readonly controls: readonly ControlDescriptor[];
   /** Clock in ms for press times; must match the `nowMs` given to `buildVisualState`. */
   readonly now?: () => number;
 }
@@ -156,7 +176,7 @@ export interface ControlOverlay {
 // ---------------------------------------------------------------------------
 
 /** Channel names, matching `CHANNELS` titles in `dawMixer.ts`. */
-const CHANNEL_TITLES: Readonly<Record<CritterType, string>> = {
+export const CHANNEL_TITLES: Readonly<Record<CritterType, string>> = {
   ghost: 'Ghost',
   pumpkin: 'Pumpkin',
   bat: 'Bat',
@@ -175,6 +195,7 @@ export function volumeControl(channel: CritterType): RangeDescriptor {
     channel,
     control: 'volume',
     className: 'tp-h3-volume',
+    caption: 'Level',
     vertical: true,
     label: (t) => `${t} volume`,
     title: (t) => `How loud the ${t} plays`,
@@ -200,11 +221,112 @@ export function muteControl(channel: CritterType): ToggleDescriptor {
   };
 }
 
-/** Stage 1 scope: the Pumpkin volume fader and Mute. */
-export const STAGE1_CONTROLS: readonly ControlDescriptor[] = [
-  volumeControl('pumpkin'),
-  muteControl('pumpkin'),
+const PRESET_GROUPS: Record<InstrumentCategory, string> = {
+  synth: 'Synths',
+  bass: 'Bass (Sampled)',
+  lead: 'Lead (Sampled)',
+  arpeggio: 'Arpeggio (Sampled)',
+  harmony: 'Harmony (Sampled)',
+  percussion: 'Drum & effect kits',
+  effects: 'Drum & effect kits',
+};
+
+const PRESET_OPTIONS = INSTRUMENT_PRESETS.map((preset) => ({
+  label: preset.name,
+  value: preset.id,
+  group: PRESET_GROUPS[preset.category],
+}));
+
+const OCTAVE_OPTIONS = [
+  { label: '—', value: '', disabled: true },
+  ...[-2, -1, 0, 1, 2].map((n) => ({ label: n > 0 ? `+${n}` : String(n), value: String(n) })),
 ];
+
+export function mixerControls(callbacks: {
+  readonly isKit: (presetId: string) => boolean;
+  readonly inspect: (type: CritterType) => void;
+  readonly audition: ActionDescriptor['run'];
+}): readonly ControlDescriptor[] {
+  const fallbackSize = { w: 44, h: 44 };
+  return CHANNEL_ORDER.flatMap((channel): ControlDescriptor[] => [
+    {
+      kind: 'action',
+      channel,
+      control: 'title',
+      className: 'tp-h3-title',
+      text: '',
+      label: (t) => `Show a ${t} on the altar`,
+      title: (t) => `Show a ${t} on the altar`,
+      fallbackSize,
+      run: (_, type) => callbacks.inspect(type),
+    },
+    volumeControl(channel),
+    {
+      kind: 'select',
+      channel,
+      control: 'instrument',
+      className: 'tp-h3-instrument',
+      caption: 'Instrument',
+      label: (t) => `${t} instrument`,
+      title: (t) => `Choose the sound the ${t} plays`,
+      fallbackSize,
+      options: () => PRESET_OPTIONS,
+      read: (s) => s.presetId,
+      write: (actions, type, v) => actions.setPreset(type, v),
+    },
+    {
+      kind: 'select',
+      channel,
+      control: 'octave',
+      className: 'tp-h3-octave',
+      caption: 'Octave',
+      label: (t) => `${t} octave`,
+      title: (t) => `Play the ${t} higher or lower`,
+      fallbackSize,
+      disabledReason: (s) => (callbacks.isKit(s.presetId) ? 'Octave does not apply to kits' : null),
+      options: () => OCTAVE_OPTIONS,
+      read: (s) => (callbacks.isKit(s.presetId) ? '' : String(s.octave)),
+      write: (actions, type, v) => actions.setOctave(type, Number(v)),
+    },
+    {
+      kind: 'range',
+      channel,
+      control: 'reverb',
+      className: 'tp-h3-reverb',
+      vertical: false,
+      caption: 'Reverb',
+      label: (t) => `${t} reverb`,
+      title: (t) => `How much reverb the ${t} gets`,
+      fallbackSize,
+      read: (s) => s.reverbSend,
+      write: (actions, type, v) => actions.setReverbSend(type, v),
+    },
+    muteControl(channel),
+    {
+      kind: 'toggle',
+      channel,
+      control: 'solo',
+      className: 'tp-h3-solo',
+      text: 'Solo',
+      label: (t) => `Solo ${t}`,
+      title: (t) => `Hear only the ${t}`,
+      fallbackSize,
+      read: (s) => s.solo,
+      write: (actions, type, next) => actions.setSolo(type, next),
+    },
+    {
+      kind: 'action',
+      channel,
+      control: 'audition',
+      className: 'tp-h3-audition',
+      text: 'Preview',
+      label: (t) => `Preview ${t} instrument`,
+      title: (t) => `Play a sample of the ${t} sound`,
+      fallbackSize,
+      run: callbacks.audition,
+    },
+  ]);
+}
 
 // ---------------------------------------------------------------------------
 // Projection helpers (pure)
@@ -238,6 +360,8 @@ interface Built {
   readonly id: string;
   readonly desc: ControlDescriptor;
   readonly el: HTMLButtonElement | HTMLInputElement | HTMLSelectElement;
+  readonly readout: HTMLSpanElement | null;
+  readonly value: HTMLSpanElement | null;
   /** Last written CSS vars and visibility, to skip redundant DOM writes. */
   vars: string;
   shown: boolean;
@@ -247,8 +371,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** Build the Control_Overlay inside `host`. */
 export function createControlOverlay(options: ControlOverlayOptions): ControlOverlay {
-  const { host, area, camera, actions, source, anchors } = options;
-  const descriptors = options.controls ?? STAGE1_CONTROLS;
+  const { host, area, camera, actions, source, anchors, controls } = options;
   const now = options.now ?? (() => performance.now());
 
   const pressed: Record<string, number> = {};
@@ -281,17 +404,13 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
 
   const settingsOf = (desc: ControlDescriptor): ChannelSettings => source.snapshot()[desc.channel];
 
-  /** Whether the user is working this control, so `sync` must not overwrite its value. */
-  const isBusy = (b: Built): boolean => dragging === b.id || transient.focused === b.id;
-
   const setValueText = (input: HTMLInputElement): void => {
     input.setAttribute('aria-valuetext', `${input.value}%`);
   };
 
   /** Write one control from the Audio_State. `force` also writes the value of a busy control. */
-  const syncOne = (b: Built, force: boolean): void => {
+  const syncOne = (b: Built, settings: ChannelSettings, anySolo: boolean, force = false): void => {
     const { desc, el } = b;
-    const settings = settingsOf(desc);
     const channelTitle = CHANNEL_TITLES[desc.channel];
 
     const reason = desc.disabledReason?.(settings) ?? null;
@@ -302,7 +421,7 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
     if (off) disabled[b.id] = true;
     else delete disabled[b.id];
 
-    const write = force || !isBusy(b);
+    const write = force || dragging !== b.id;
     switch (desc.kind) {
       case 'range': {
         const input = el as HTMLInputElement;
@@ -311,11 +430,20 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
           input.value = value;
           setValueText(input);
         }
+        if (b.value && b.value.textContent !== `${input.value}%`) {
+          b.value.textContent = `${input.value}%`;
+        }
         break;
       }
       case 'toggle': {
-        const value = String(desc.read(settings));
+        const active = desc.read(settings);
+        const value = String(active);
         if (el.getAttribute('aria-pressed') !== value) el.setAttribute('aria-pressed', value);
+        break;
+      }
+      case 'action': {
+        const status = statusText(settings.muted, settings.solo, anySolo);
+        if (b.value && b.value.textContent !== status) b.value.textContent = status;
         break;
       }
       case 'select': {
@@ -330,6 +458,23 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
     const id = channelControlId(desc.channel, desc.control);
     const channelTitle = CHANNEL_TITLES[desc.channel];
     let el: Built['el'];
+    let readout: HTMLSpanElement | null = null;
+    let value: HTMLSpanElement | null = null;
+    if (desc.caption || desc.control === 'title') {
+      readout = document.createElement('span');
+      readout.className = `${OVERLAY_LABEL_CLASS} ${desc.className}-label`;
+      readout.hidden = true;
+      if (desc.caption) {
+        const caption = document.createElement('span');
+        caption.textContent = desc.caption;
+        readout.append(caption);
+        readout.setAttribute('aria-hidden', 'true');
+      }
+      if (desc.kind === 'range' || desc.control === 'title') {
+        value = document.createElement('span');
+        readout.append(value);
+      }
+    }
 
     switch (desc.kind) {
       case 'range': {
@@ -338,6 +483,7 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
         input.min = '0';
         input.max = '100';
         input.step = '1';
+        setValueText(input);
         if (desc.vertical) {
           input.setAttribute('aria-orientation', 'vertical');
           // Older Firefox only draws a vertical range with the non-standard `orient` attribute.
@@ -361,24 +507,49 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
           pressed[id] = now();
           const next = !desc.read(settingsOf(desc));
           desc.write(actions, desc.channel, next);
-          syncOne(b, true);
+          syncOne(b, settingsOf(desc), next, true);
         });
         el = button;
         break;
       }
       case 'select': {
         const select = document.createElement('select');
+        const groups = new Map<string, HTMLOptGroupElement>();
         for (const opt of desc.options()) {
           const option = document.createElement('option');
           option.value = opt.value;
           option.textContent = opt.label;
-          select.append(option);
+          option.disabled = opt.disabled ?? false;
+          option.hidden = option.disabled;
+          if (!opt.group) {
+            select.append(option);
+            continue;
+          }
+          let group = groups.get(opt.group);
+          if (!group) {
+            group = document.createElement('optgroup');
+            group.label = opt.group;
+            groups.set(opt.group, group);
+            select.append(group);
+          }
+          group.append(option);
         }
         listen(select, 'change', () => {
           desc.write(actions, desc.channel, select.value);
-          syncOne(b, true);
+          syncOne(b, settingsOf(desc), false, true);
         });
         el = select;
+        break;
+      }
+      case 'action': {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = desc.text;
+        listen(button, 'click', () => {
+          pressed[id] = now();
+          desc.run(actions, desc.channel);
+        });
+        el = button;
         break;
       }
     }
@@ -397,18 +568,21 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
     listen(el, 'blur', () => {
       if (transient.focused === id) transient.focused = null;
       if (dragging === id) dragging = null;
-      syncOne(b, true);
+      if (desc.kind === 'range' || desc.kind === 'select') {
+        syncOne(b, settingsOf(desc), false, true);
+      }
     });
 
-    const b: Built = { id, desc, el, vars: '', shown: false };
+    const b: Built = { id, desc, el, readout, value, vars: '', shown: false };
     return b;
   };
 
-  for (const desc of descriptors) {
+  for (const desc of controls) {
     const b = build(desc);
     built.push(b);
     byId.set(b.id, b);
     host.append(b.el);
+    if (b.readout) host.append(b.readout);
   }
 
   // A drag can end outside the input, so listen on the document.
@@ -417,7 +591,7 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
     if (dragging === null) return;
     const b = byId.get(dragging);
     dragging = null;
-    if (b) syncOne(b, false);
+    if (b) syncOne(b, settingsOf(b.desc), false);
   };
   doc.addEventListener('pointerup', endDrag);
   doc.addEventListener('pointercancel', endDrag);
@@ -430,6 +604,7 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
     if (b.shown === visible) return;
     b.shown = visible;
     b.el.hidden = !visible;
+    if (b.readout) b.readout.hidden = !visible;
     // Hidden controls leave the tab order (Requirement 17.1: only controls on screen are reachable).
     if (visible) b.el.removeAttribute('tabindex');
     else b.el.tabIndex = -1;
@@ -474,11 +649,13 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
       const vars = `${px(r.x)}|${px(r.y)}|${px(r.w)}|${px(r.h)}`;
       if (vars !== b.vars) {
         b.vars = vars;
-        const s = b.el.style;
-        s.setProperty(OVERLAY_RECT_VARS.x, px(r.x));
-        s.setProperty(OVERLAY_RECT_VARS.y, px(r.y));
-        s.setProperty(OVERLAY_RECT_VARS.w, px(r.w));
-        s.setProperty(OVERLAY_RECT_VARS.h, px(r.h));
+        for (const el of [b.el, b.readout]) {
+          if (!el) continue;
+          el.style.setProperty(OVERLAY_RECT_VARS.x, px(r.x));
+          el.style.setProperty(OVERLAY_RECT_VARS.y, px(r.y));
+          el.style.setProperty(OVERLAY_RECT_VARS.w, px(r.w));
+          el.style.setProperty(OVERLAY_RECT_VARS.h, px(r.h));
+        }
       }
       show(b, true);
     }
@@ -492,7 +669,9 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
       const elapsed = t - (pressed[id] ?? Number.NaN);
       if (!Number.isFinite(elapsed) || elapsed >= PRESS_MS) delete pressed[id];
     }
-    for (const b of built) syncOne(b, false);
+    const settings = source.snapshot();
+    const anySolo = CHANNEL_ORDER.some((channel) => settings[channel].solo);
+    for (const b of built) syncOne(b, settings[b.desc.channel], anySolo);
   };
 
   sync();
@@ -508,7 +687,10 @@ export function createControlOverlay(options: ControlOverlayOptions): ControlOve
       disposed = true;
       for (const cleanup of cleanups) cleanup();
       cleanups.length = 0;
-      for (const b of built) b.el.remove();
+      for (const b of built) {
+        b.el.remove();
+        b.readout?.remove();
+      }
       built.length = 0;
       byId.clear();
       if (addedHostClass) host.classList.remove(OVERLAY_HOST_CLASS);

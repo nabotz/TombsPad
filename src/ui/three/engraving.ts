@@ -8,21 +8,17 @@
 // 11.2). If the load rejects (or finds no Cinzel face), the mask is drawn in the serif
 // fallback and one warning is logged per session (Requirement 10.2).
 //
-// The same texture is meant for both `map` and `bumpMap` of the tombstone face
-// (Requirement 10.3). It is painted as a light writing plane with darker grooves
-// (Requirement 10.4) and a soft, light lower-lip highlight just below each stroke
-// (Requirement 10.5). Because `map` multiplies the stone colour, the plane is close to
-// white and the grooves read as cut into the stone in both colour and bump.
+// The mask contains dark grooves and a soft lower-lip highlight. Between glyphs it is transparent
+// so the underlying stone grain and lighting run continuously through the inscription.
 //
 // `engravingCanvasSize` and `fitLabel` are pure (no DOM, no Three.js state) so they run
 // in Node tests. `document` is only touched inside `createEngravingMask`.
 
 import * as THREE from 'three';
 
-/** Writing plane, groove fill and lower-lip highlight (greyscale, so bump reads the same). */
-export const ENGRAVING_PLANE = '#cfcfcf';
-export const ENGRAVING_GROOVE = '#4a4a4a';
-export const ENGRAVING_LIP = '#ffffff';
+/** Groove fill and lower-lip highlight. */
+export const ENGRAVING_GROOVE = '#2b272e';
+export const ENGRAVING_LIP = '#ece0ce';
 
 /**
  * Thinnest Cinzel 600 stroke (serif and hairline) as a fraction of the font size.
@@ -166,8 +162,6 @@ function paint(
 
   ctx.save();
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = ENGRAVING_PLANE;
-  ctx.fillRect(0, 0, width, height);
 
   ctx.font = `600 ${fontPx}px ${family}`;
   ctx.textAlign = 'center';
@@ -195,7 +189,7 @@ function paint(
 
 /**
  * Create the Engraving_Mask for one channel name. The returned texture is usable at once
- * (a blank writing plane); the name is drawn only after the Cinzel load settles.
+ * (transparent); the name is drawn only after the Cinzel load settles.
  */
 export function createEngravingMask(name: string, scale: EngravingScale): EngravingMask {
   const canvas = document.createElement('canvas');
@@ -231,11 +225,9 @@ export function createEngravingMask(name: string, scale: EngravingScale): Engrav
     texture.needsUpdate = true;
   }
 
-  // Blank writing plane until the font settles, so no unstyled glyph is ever shown.
+  // Keep the texture transparent until the font settles.
   const first = engravingCanvasSize(scale.textHeightCssPx, scale.dpr, scale.zoom ?? 1);
   resize(first);
-  ctx2d.fillStyle = ENGRAVING_PLANE;
-  ctx2d.fillRect(0, 0, first.width, first.height);
   texture.needsUpdate = true;
 
   const handle: EngravingMask = {

@@ -21,6 +21,8 @@ import type { CameraViewMode } from '../render/scene/Canvas.js';
 import { drawRune, RUNES } from '../render/scene/runePalette.js';
 import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
 import { GRID_SIZE_MAX, GRID_SIZE_MIN } from './gridResize.js';
+import { createGuide } from './guide.js';
+import { createShareDialog } from './shareDialog.js';
 import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
 
@@ -57,11 +59,10 @@ export interface DawControls {
    * startApp clamps them to 8-32, resizes the Altar and calls syncGridSize with the real size.
    */
   onGridSizeChange(width: number, height: number): void;
-  /** Names for the Examples picker, in order (the demo groove first). Empty disables it. */
-  readonly examples: ReadonlyArray<string>;
+  readonly templates: ReadonlyArray<{ readonly name: string; readonly group: string }>;
   /** Loads the entry at `index`; startApp validates it and may ask before replacing work. */
-  loadExample(index: number): void;
-  copyShareLink(): Promise<boolean> | boolean;
+  loadTemplate(index: number): void;
+  createShareLink(): string | null;
   onAudition?: () => void;
   onChannelChange?: (type: CritterType) => void;
   onInspectChannel?: (type: CritterType) => void;
@@ -71,9 +72,7 @@ export interface Toolbar {
   connect(canvas: ToolbarCanvas, critterTool: CritterToolHandle, daw?: DawControls): void;
   setMessage(text: string | null, tone?: ToastTone): void;
   setHint(text: string | null): void;
-  /** Share fallback: shows `text` in a selected read-only field so it can be copied by hand. */
-  setCopyField(text: string | null): void;
-  /** Moves focus to the Play button (used when the start card closes). */
+  /** Moves focus to Play when an action in the welcome strip hides it. */
   focusFirstControl(): void;
   syncDawControls(): void;
   /** Shows Freecam as on or off on the Freecam button. */
@@ -83,7 +82,7 @@ export interface Toolbar {
   syncAudioState(status: SampleLoadStatus, audioStarted: boolean): void;
   pulseBeat(): void;
   pulseChannel(type: CritterType): void;
-  getOverlayElement(): HTMLElement;
+  addWelcome(element: HTMLElement): void;
 }
 
 /**
@@ -100,12 +99,9 @@ function setTip(control: HTMLElement, text: string, asName = false): void {
 const PLAY_NAME = 'Pause';
 const PAUSE_TIP = 'Pause playback: critters stop and go quiet.';
 const RESUME_TIP = 'Resume playback: critters walk and play again.';
-const EXAMPLES_TIP =
-  'Examples: load the demo groove for all four critters, or another ready-made spooky tune, and start playing. It replaces the current altar.';
-const EXAMPLE_PLACEHOLDER_VALUE = '';
 const FREECAM_TIP =
   'Freecam: fly the camera around the graveyard. W A S D move, Q and E go up and down, and dragging with the middle mouse button looks around. Painting pauses while you fly. Press Esc or this button to return to the normal view.';
-const GRID_TIP_TAIL = `${GRID_SIZE_MIN} to ${GRID_SIZE_MAX}. Type a number, then press Enter. Shrinking sets aside the runes and critters that no longer fit, and growing brings them back. Resizing clears Undo.`;
+const GRID_TIP_TAIL = `${GRID_SIZE_MIN} to ${GRID_SIZE_MAX}. Type a number, then press Enter. Shrinking sets aside the note symbols and critters that no longer fit, and growing brings them back. Resizing clears Undo.`;
 const GRID_WIDTH_TIP = `Grid width: columns on the altar, ${GRID_TIP_TAIL}`;
 const GRID_HEIGHT_TIP = `Grid height: rows on the altar, ${GRID_TIP_TAIL}`;
 const PITCH_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
@@ -125,7 +121,7 @@ function runeTip(index: number, note: string, kitLabel?: string | null): string 
   const action = kitLabel
     ? `plays ${kitLabel}${note && `, base note ${note}`}`
     : `paints ${note && `base note ${note}, `}note ${index + 1} of ${RUNES.length} of the scale`;
-  return `${symbol} (${name}): ${action}.`;
+  return `${symbol} note symbol (${name}) ${action}.`;
 }
 
 interface ToggleItem<T> {
@@ -279,7 +275,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
 
   const scaleSelect = document.createElement('select');
   scaleSelect.className = 'tp-scale';
-  setTip(scaleSelect, 'Scale: choose the base notes shown on the rune keys.', true);
+  setTip(scaleSelect, 'Scale: choose the base notes shown on the symbol keys.', true);
   for (const id of SCALE_IDS) {
     const opt = document.createElement('option');
     opt.value = id;
@@ -380,45 +376,66 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   gridWidthField.input.addEventListener('change', commitGridSize);
   gridHeightField.input.addEventListener('change', commitGridSize);
 
+  const share = createShareDialog();
   const shareButton = document.createElement('button');
   shareButton.type = 'button';
   shareButton.textContent = 'Share';
-  shareButton.title = 'Share: copy a link that reopens this exact altar.';
+  shareButton.title = 'Get a link to this altar.';
+  shareButton.setAttribute('aria-haspopup', 'dialog');
+  shareButton.setAttribute('aria-controls', share.element.id);
   shareButton.addEventListener('click', () => {
-    void daw?.copyShareLink();
+    if (!daw) return;
+    const url = daw.createShareLink();
+    if (url) share.show(url);
+    else setMessage('Could not build a share link.');
   });
 
-  // Options other than the placeholder are built in connect() from daw.examples.
-  const examplePlaceholder = document.createElement('option');
-  examplePlaceholder.value = EXAMPLE_PLACEHOLDER_VALUE;
-  examplePlaceholder.textContent = 'Examples\u2026';
-  const exampleSelect = document.createElement('select');
-  exampleSelect.className = 'tp-examples';
-  exampleSelect.appendChild(examplePlaceholder);
-  exampleSelect.disabled = true;
-  setTip(exampleSelect, EXAMPLES_TIP, true);
-  // An action, not a setting: it goes back to the placeholder so the same example can be chosen again.
-  exampleSelect.addEventListener('change', () => {
-    const value = exampleSelect.value;
-    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
-    if (daw && value !== EXAMPLE_PLACEHOLDER_VALUE) daw.loadExample(Number(value));
+  const templatePlaceholder = document.createElement('option');
+  templatePlaceholder.value = '';
+  templatePlaceholder.textContent = 'Templates';
+  const templateSelect = document.createElement('select');
+  templateSelect.className = 'tp-templates';
+  templateSelect.appendChild(templatePlaceholder);
+  templateSelect.disabled = true;
+  templateSelect.setAttribute('aria-label', 'Templates');
+  templateSelect.title = 'Templates: load a ready-made pattern on the altar.';
+  // Reset the action so the same template can be selected again.
+  templateSelect.addEventListener('change', () => {
+    const value = templateSelect.value;
+    templateSelect.value = '';
+    if (value !== '') daw?.loadTemplate(Number(value));
   });
-  const setExamples = (names: ReadonlyArray<string>): void => {
-    const options = names.map((name, index) => {
+  const setTemplates = (templates: DawControls['templates']): void => {
+    const groups = new Map<string, HTMLOptGroupElement>();
+    templates.forEach(({ name, group }, index) => {
+      let options = groups.get(group);
+      if (!options) {
+        options = document.createElement('optgroup');
+        options.label = group;
+        groups.set(group, options);
+      }
       const option = document.createElement('option');
       option.value = String(index);
       option.textContent = name;
-      return option;
+      options.appendChild(option);
     });
-    exampleSelect.replaceChildren(examplePlaceholder, ...options);
-    exampleSelect.value = EXAMPLE_PLACEHOLDER_VALUE;
-    exampleSelect.disabled = names.length === 0;
+    templateSelect.replaceChildren(templatePlaceholder, ...groups.values());
+    templateSelect.value = '';
+    templateSelect.disabled = templates.length === 0;
   };
+
+  const guide = createGuide();
+  const guideButton = document.createElement('button');
+  guideButton.type = 'button';
+  guideButton.textContent = 'Guide';
+  guideButton.setAttribute('aria-haspopup', 'dialog');
+  guideButton.setAttribute('aria-controls', guide.id);
+  guideButton.addEventListener('click', () => guide.showModal());
 
   const projectGroup = document.createElement('div');
   projectGroup.className = 'tp-project-controls';
   projectGroup.id = 'tp-project-group';
-  projectGroup.append(exampleSelect, shareButton);
+  projectGroup.append(templateSelect, guideButton, shareButton);
 
   // Camera cluster in the dock's right-hand rack: Freecam and the grid size at every width, plus
   // 3D Tilt below 1200 px (placeViewToggle puts it first).
@@ -429,7 +446,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   cameraControls.append(freecamButton, gridWidthField.field, gridHeightField.field);
 
   // Phones: one disclosure button reveals the same projectGroup node set; CSS moves its box.
-  const MORE_TIP = 'More: show or hide Examples and Share.';
+  const MORE_TIP = 'More: show or hide Templates, Guide, and Share.';
   const moreButton = document.createElement('button');
   moreButton.type = 'button';
   moreButton.className = 'tp-more';
@@ -453,7 +470,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     if (focusWasInside) moreButton.focus();
   });
   document.addEventListener('pointerdown', (event) => {
-    if (!isMoreOpen()) return;
+    if (guide.open || share.element.open || !isMoreOpen()) return;
     if (event.target instanceof Node && topHud.contains(event.target)) return;
     setMoreOpen(false);
   });
@@ -479,16 +496,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     toast.textContent = text;
   };
 
-  // Share fallback when the clipboard is missing or refuses: a selectable link under the toast.
-  const copyField = document.createElement('input');
-  copyField.type = 'text';
-  copyField.readOnly = true;
-  copyField.className = 'tp-share-field';
-  setTip(copyField, 'Share link: copy it to reopen this exact altar.', true);
-  copyField.hidden = true;
-
   topRow.append(topHud);
-  container.append(toast, copyField, audioStatus);
+  container.append(toast, audioStatus);
 
   const bottomWrap = document.createElement('div');
   bottomWrap.className = 'tp-bottom-wrap';
@@ -507,7 +516,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       {
         value: 'paint',
         label: 'Paint',
-        tip: 'Paint: click or drag over cells to paint them with the selected rune.',
+        tip: 'Paint: click or drag over tiles to paint the selected note symbol.',
       },
       {
         value: 'erase',
@@ -517,7 +526,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       {
         value: 'critter',
         label: 'Critter',
-        tip: 'Critter: click a cell to place the selected critter. It walks one cell per beat and plays the rune it lands on.',
+        tip: 'Critter: click a tile to place the selected critter. It walks one tile per beat and plays the note it lands on.',
       },
     ],
     (tool) => {
@@ -537,7 +546,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   undoGroup.appendChild(undoButton);
 
   const colours = toggleGroup<number>(
-    'Runes',
+    'Symbols',
     RUNES.map((s, i) => ({
       value: i,
       label: '',
@@ -713,8 +722,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   critterOptions.append(types.element, directions.element, modes.element);
 
   const TOOL_HINTS: Record<ToolName, string> = {
-    paint: 'Pick a rune, then click or drag on the altar.',
-    erase: 'Click or drag over runes to clear them.',
+    paint: 'Pick a note symbol, then click or drag on the altar.',
+    erase: 'Click or drag over note symbols to clear them.',
     critter: 'Pick a critter, then click a tile to place it.',
   };
   const hint = document.createElement('p');
@@ -750,7 +759,25 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   bottomWrap.appendChild(dock);
 
   container.replaceWith(overlay);
-  overlay.append(topRow, container, bottomWrap);
+  overlay.append(topRow, container, bottomWrap, guide, share.element);
+
+  function setMessage(text: string | null, tone: ToastTone = 'error'): void {
+    if (toastClearTimer !== null) {
+      window.clearTimeout(toastClearTimer);
+      toastClearTimer = null;
+    }
+    currentMessage = text;
+    currentTone = text === null ? 'info' : tone;
+    updateToast();
+    if (text !== null && (tone === 'success' || tone === 'info')) {
+      toastClearTimer = window.setTimeout(() => {
+        currentMessage = null;
+        currentTone = 'info';
+        toastClearTimer = null;
+        updateToast();
+      }, 4200);
+    }
+  }
 
   return {
     connect(nextCanvas, nextCritterTool, nextDaw) {
@@ -764,37 +791,13 @@ export function mountToolbar(container: HTMLElement): Toolbar {
       types.setPressed(selection.type);
       directions.setPressed(selection.direction);
       modes.setPressed(critterTool.getMode());
-      setExamples(daw?.examples ?? []);
+      setTemplates(daw?.templates ?? []);
       syncDawUI();
     },
-    setMessage(text, tone = 'error') {
-      if (toastClearTimer !== null) {
-        window.clearTimeout(toastClearTimer);
-        toastClearTimer = null;
-      }
-      currentMessage = text;
-      currentTone = text === null ? 'info' : tone;
-      updateToast();
-      if (text !== null && (tone === 'success' || tone === 'info')) {
-        toastClearTimer = window.setTimeout(() => {
-          currentMessage = null;
-          currentTone = 'info';
-          toastClearTimer = null;
-          updateToast();
-        }, 4200);
-      }
-    },
+    setMessage,
     setHint(text) {
       currentHint = text;
       updateToast();
-    },
-    setCopyField(text) {
-      copyField.value = text ?? '';
-      copyField.hidden = text === null;
-      if (text !== null) {
-        copyField.focus();
-        copyField.select();
-      }
     },
     focusFirstControl() {
       playButton.focus();
@@ -824,8 +827,8 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     pulseChannel(type) {
       mixer?.pulseChannel(type);
     },
-    getOverlayElement() {
-      return overlay;
+    addWelcome(element) {
+      topRow.appendChild(element);
     },
   };
 }
