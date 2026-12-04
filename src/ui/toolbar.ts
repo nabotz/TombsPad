@@ -11,7 +11,7 @@ import {
   type Direction,
   type ScaleId,
 } from '../core/model/index.js';
-import { colorToNote, SCALES } from '../core/scale.js';
+import { colorToNote, midiNoteName, midiPitchClass, SCALES } from '../core/scale.js';
 import {
   getChannelSettings,
   getKitColorLabel,
@@ -22,6 +22,7 @@ import { drawRune, RUNES } from '../render/scene/runePalette.js';
 import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
 import { GRID_SIZE_MAX, GRID_SIZE_MIN } from './gridResize.js';
 import { createGuide } from './guide.js';
+import { createInstrumentNotesDialog } from './instrumentNotes.js';
 import { createShareDialog } from './shareDialog.js';
 import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
@@ -44,6 +45,7 @@ export interface DawControls {
   getTempo(): number;
   setTempo(tempo: number): void;
   getScaleId(): ScaleId;
+  getSelectedMixerChannel?: () => CritterType | undefined;
   /** Sends the raw select value; startApp checks it with isScaleId. */
   setScaleId(rawValue: string): void;
   getPlaying(): boolean;
@@ -104,13 +106,6 @@ const FREECAM_TIP =
 const GRID_TIP_TAIL = `${GRID_SIZE_MIN} to ${GRID_SIZE_MAX}. Type a number, then press Enter. Shrinking sets aside the note symbols and critters that no longer fit, and growing brings them back. Resizing clears Undo.`;
 const GRID_WIDTH_TIP = `Grid width: columns on the altar, ${GRID_TIP_TAIL}`;
 const GRID_HEIGHT_TIP = `Grid height: rows on the altar, ${GRID_TIP_TAIL}`;
-const PITCH_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-
-function formatNote(midi: number): string {
-  const octave = Math.floor(midi / PITCH_NAMES.length) - 1;
-  return `${PITCH_NAMES[midi % PITCH_NAMES.length]}${octave}`;
-}
-
 /**
  * A rune key's tooltip and aria-label: the symbol and slot colour, then the base note the active
  * scale gives the slot (`note`, empty until a scale is known) and, with a drum kit on the active
@@ -280,7 +275,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     const opt = document.createElement('option');
     opt.value = id;
     const { name, notes } = SCALES[id];
-    opt.textContent = `${PITCH_NAMES[notes[0] % PITCH_NAMES.length]} ${name}`;
+    opt.textContent = `${midiPitchClass(notes[0])} ${name}`;
     scaleSelect.appendChild(opt);
   }
   scaleSelect.addEventListener('change', () => {
@@ -568,7 +563,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     for (const entry of colours.buttons) {
       const index = entry.value as ColorIndex;
       const midi = colorToNote(scaleId, index);
-      const note = midi === null ? '' : formatNote(midi);
+      const note = midi === null ? '' : midiNoteName(midi);
       const kitLabel = channel && getKitColorLabel(channel.presetId, index);
       entry.button.textContent = note;
       setTip(entry.button, runeTip(index, note, kitLabel), true);
@@ -675,6 +670,20 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     setMixerVisible(!mixer.isVisible());
   });
 
+  const notes = createInstrumentNotesDialog(
+    () => daw?.getScaleId() ?? DEFAULT_SCALE_ID,
+    colours.buttons.map(({ button }) => button.style.getPropertyValue('--tp-rune-cut')),
+  );
+  const notesButton = document.createElement('button');
+  notesButton.type = 'button';
+  notesButton.textContent = 'Notes';
+  notesButton.title = 'See which sound each symbol plays in the mixer.';
+  notesButton.setAttribute('aria-haspopup', 'dialog');
+  notesButton.setAttribute('aria-controls', notes.element.id);
+  notesButton.addEventListener('click', () => {
+    notes.show(daw?.getSelectedMixerChannel?.() ?? mixer?.selectedChannel() ?? 'ghost');
+  });
+
   mixer = createDawMixer({
     getScaleId: () => daw?.getScaleId() ?? DEFAULT_SCALE_ID,
     onAudition: () => daw?.onAudition?.(),
@@ -687,6 +696,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   const setMixerVisible = (visible: boolean): void => {
     mixer?.setVisible(visible);
     mixerToggleBtn.setAttribute('aria-expanded', String(visible));
+    notesButton.hidden = !visible;
   };
   const desktopMixer = window.matchMedia('(min-width: 850px)');
   setMixerVisible(desktopMixer.matches);
@@ -739,11 +749,14 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     critterOptions.hidden = tool !== 'critter';
   };
 
-  // Bottom row of the left panel: Mixer and 3D Tilt. Below 1200 px it dissolves (display: contents)
+  // Bottom row of the left panel: Mixer, Notes and 3D Tilt. Below 1200 px it uses display: contents
   // and 3D Tilt leads the camera cluster, so the phone layout keeps its budget.
   const panelFoot = document.createElement('div');
   panelFoot.className = 'tp-panel-foot';
-  panelFoot.append(mixerToggleBtn);
+  const mixerTools = document.createElement('div');
+  mixerTools.className = 'tp-mixer-tools';
+  mixerTools.append(mixerToggleBtn, notesButton);
+  panelFoot.appendChild(mixerTools);
   toolbar.append(primaryTools, colours.element, hint, critterOptions, panelFoot);
   const widePanel = window.matchMedia('(min-width: 1200px)');
   const placeViewToggle = (wide: boolean): void => {
@@ -759,7 +772,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   bottomWrap.appendChild(dock);
 
   container.replaceWith(overlay);
-  overlay.append(topRow, container, bottomWrap, guide, share.element);
+  overlay.append(topRow, container, bottomWrap, guide, share.element, notes.element);
 
   function setMessage(text: string | null, tone: ToastTone = 'error'): void {
     if (toastClearTimer !== null) {

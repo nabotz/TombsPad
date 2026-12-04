@@ -148,6 +148,8 @@ export interface Hud3dHandle {
   frame(nowMs: number): void;
   /** Light the channel's Pin now (a note just played on it). */
   pulse(type: CritterType): void;
+  /** The channel shown in the single-stone layout, when active. */
+  selectedChannel(): CritterType | undefined;
   /** Altar viewport height in buffer px, for the particle scale (Requirement 5.5). */
   altarViewportHeightBufferPx(): number;
   /** Remove `tp-hud3d`, the styles and the reserve, and dispose everything. Idempotent. */
@@ -496,6 +498,8 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
         if (!alive) return;
         pinAt[type] = now();
       },
+
+      selectedChannel: () => (alive && mode === 'mobile' ? activeChannel : undefined),
 
       altarViewportHeightBufferPx: () => (alive ? frameManager.altarViewportHeightBufferPx() : 0),
 

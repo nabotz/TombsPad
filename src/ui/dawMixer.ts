@@ -24,7 +24,7 @@ interface ChannelMeta {
   readonly accent: string;
 }
 
-const CHANNELS: ReadonlyArray<ChannelMeta> = [
+export const CHANNELS: ReadonlyArray<ChannelMeta> = [
   { type: 'ghost', title: 'Ghost', accent: '#b4c9e4' },
   { type: 'pumpkin', title: 'Pumpkin', accent: '#e8aa70' },
   { type: 'bat', title: 'Bat', accent: '#8bc7bb' },
@@ -54,6 +54,7 @@ export interface DawMixerHandle {
   readonly element: HTMLElement;
   setVisible(visible: boolean): void;
   isVisible(): boolean;
+  selectedChannel(): CritterType;
   refresh(): void;
   pulseChannel(type: CritterType): void;
 }
@@ -457,6 +458,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     isVisible() {
       return !container.hidden;
     },
+    selectedChannel: () => CHANNELS[currentIndex].type,
     refresh,
     pulseChannel(type) {
       const channel = refs.get(type);

@@ -732,6 +732,7 @@ export function startApp(container: HTMLElement): AltarControls {
       setGameState(state);
     },
     getScaleId: () => state.scaleId,
+    getSelectedMixerChannel: () => hud?.selectedChannel(),
     setScaleId: (rawValue) => {
       if (!isScaleId(rawValue)) return; // not one of SCALE_IDS: keep the current scale
       state = { ...state, scaleId: rawValue };

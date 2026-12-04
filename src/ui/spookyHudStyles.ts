@@ -568,12 +568,18 @@ const CSS = `
   outline-color: var(--tp-amber);
 }
 
+.tp-mixer-tools {
+  display: flex;
+  gap: 6px;
+  grid-column: 3;
+  justify-self: end;
+}
+
 .tp-hud-overlay .tp-mixer-toggle {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   gap: 8px;
-  grid-column: 3;
   color: var(--tp-ivory);
   padding-inline: 12px;
 }
@@ -1104,6 +1110,69 @@ const CSS = `
   color: var(--tp-muted);
 }
 
+.tp-notes-dialog {
+  --tp-dialog-width: 600px;
+}
+
+.tp-notes-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px 24px 24px;
+}
+
+.tp-notes-channel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tp-notes-channel select {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.tp-notes-instrument {
+  margin: 0;
+  color: var(--tp-muted);
+}
+
+.tp-notes-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tp-notes-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(auto, 48%);
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--tp-inset);
+}
+
+.tp-notes-symbol {
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+  background:
+    var(--tp-note-mask) center / 84% no-repeat,
+    color-mix(in srgb, var(--tp-note-color) 56%, #655a50);
+  box-shadow: var(--tp-cap-shadow);
+}
+
+.tp-notes-list strong {
+  color: var(--tp-ivory);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 @media (max-width: 580px) {
   .tp-dialog-header {
     padding-inline: 16px;
@@ -1115,8 +1184,13 @@ const CSS = `
     padding: 16px;
   }
 
-  .tp-share-body {
+  .tp-share-body,
+  .tp-notes-body {
     padding-inline: 16px;
+  }
+
+  .tp-notes-list {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1340,7 +1414,7 @@ const CSS = `
     width: 100%;
   }
 
-  .tp-hud-overlay .tp-mixer-toggle {
+  .tp-mixer-tools {
     grid-column: 2;
     grid-row: 1;
   }
@@ -1820,6 +1894,7 @@ const CSS = `
   .tp-panel-foot {
     display: flex;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: auto;
   }

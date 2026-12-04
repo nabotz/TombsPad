@@ -31,6 +31,17 @@ export const SCALES: Record<ScaleId, ScaleDef> = {
   },
 };
 
+const PITCH_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+export function midiPitchClass(midi: number): string {
+  return PITCH_NAMES[midi % PITCH_NAMES.length];
+}
+
+export function midiNoteName(midi: number): string {
+  const octave = Math.floor(midi / PITCH_NAMES.length) - 1;
+  return `${midiPitchClass(midi)}${octave}`;
+}
+
 export function colorToNote(scaleId: ScaleId, colorIndex: ColorIndex): number | null {
   // Runtime guard: ColorIndex is a branded union but callers may cast arbitrary numbers
   if (!Number.isInteger(colorIndex) || (colorIndex as number) < 0 || (colorIndex as number) > 7) {

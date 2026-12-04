@@ -20,7 +20,7 @@ export function createGuide(): HTMLDialogElement {
         <h3>Controls</h3>
         <dl>
           <dt>Mixer</dt>
-          <dd>Pick an instrument and adjust level, octave, and reverb. <strong>Preview</strong> plays a sample. <strong>Mute</strong> silences a channel. <strong>Solo</strong> lets you hear only the soloed channels.</dd>
+          <dd>Pick an instrument and adjust level, octave, and reverb. <strong>Preview</strong> plays a sample. Open <strong>Notes</strong> to see what each symbol plays. <strong>Mute</strong> silences a channel. <strong>Solo</strong> lets you hear only the soloed channels.</dd>
           <dt>Camera</dt>
           <dd>Switch between <strong>3D Tilt</strong> and <strong>2D Top</strong>. In <strong>Freecam</strong>, use WASD to move and Q/E to rise or descend. Hold the middle mouse button and drag to look in place. Press Esc to return.</dd>
           <dt>Templates and Share</dt>
