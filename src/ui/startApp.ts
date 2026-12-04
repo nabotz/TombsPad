@@ -132,9 +132,10 @@ function widen(lo: number, hi: number, v: number): [number, number] {
  * Freecam bounds for a `width` x `height` Altar that also contain `include` (the camera position
  * when Freecam starts). Pure.
  *
- * GRAVEYARD_BOUNDS is sized for 16x16, but Canvas frames other sizes from a distance scaled by
- * gridFramingScale (camera y about 31 at 16 cells, about 63 at 32), and the stage footprint grows
- * with the grid. So x, z and the top of the box are scaled by gridFramingScale(width, height).
+ * GRAVEYARD_BOUNDS is sized for 16x16. Canvas frames other sizes per axis (#52), at most as far
+ * back as the older longer-side framing: camera y is about 31 at 16 cells, about 54 for 32x32 in
+ * a 16:9 frame, and never above about 63. The stage footprint grows with the grid. So x, z and
+ * the top of the box are scaled by gridFramingScale(width, height), which still covers that.
  * The floor stays at GRAVEYARD_BOUNDS.min.y: the stage keeps its 16x16 heights at every size.
  * Each axis is then widened to contain `include`, so the first `step` never pulls the camera.
  */
@@ -175,7 +176,7 @@ export function startApp(container: HTMLElement): AltarControls {
 
   // Freecam. Only the camera moves: state, critters and Canvas's undo stack are never touched.
   let freecamActive = false;
-  let freecamPose: FreecamPose = frontViewPose(state.grid);
+  let freecamPose: FreecamPose = frontViewPose(state.grid, camera.aspect);
   let freecamBounds: Bounds3 = GRAVEYARD_BOUNDS;
   const heldFreecamKeys = new Set<FreecamKeyFlag>();
   /** Look deltas from middle-drags since the last frame, radians. */
@@ -446,7 +447,7 @@ export function startApp(container: HTMLElement): AltarControls {
     clearFreecamInput();
     canvas.setCameraPose(null);
     canvas.setPaintingEnabled(true);
-    freecamPose = frontViewPose(state.grid);
+    freecamPose = frontViewPose(state.grid, camera.aspect);
     toolbar.setHint(null);
     toolbar.syncFreecam(freecamActive);
     updateEmptyHint();
