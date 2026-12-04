@@ -8,6 +8,7 @@
 //  - View direction: (-sin(yaw) cos(pitch), sin(pitch), -cos(yaw) cos(pitch)).
 //  - Horizontal right axis: (cos(yaw), 0, -sin(yaw)).
 
+import { solveFraming, VIEW_FRAMING } from '../render/scene/cameraFraming.js';
 import { clampGridSize } from './gridResize.js';
 
 /** Plain 3D vector; world axes are x right, y up, z toward the viewer (Three.js convention). */
@@ -179,47 +180,39 @@ export function step(
  */
 export const FRONT_VIEW_PITCH = -Math.PI / 3;
 
-/**
- * Reference horizontal half-angle tangent for framing: Canvas's 3D camera has a 34 degree
- * vertical FOV, so at a 4:3 landscape aspect the horizontal half-angle tangent is
- * tan(17 deg) * 4/3, about 0.408. The module cannot read the real aspect, so it frames for this
- * reference; narrower (portrait) viewports may crop the side edges. Tunable with part A.
- */
-const FRONT_VIEW_HALF_TAN = Math.tan((17 * Math.PI) / 180) * (4 / 3);
-
-/** Cells of empty margin kept on each side of the Altar in the Front_View. */
-const FRONT_VIEW_MARGIN = 1;
+/** Frame aspect used when the caller does not pass one (a 4:3 landscape frame). */
+export const FRONT_VIEW_DEFAULT_ASPECT = 4 / 3;
 
 /**
- * The Front_View pose for an Altar `gridSize` cells per side (Requirement 6.2): yaw 0, roll 0,
- * pitch 60 degrees below the horizon, looking at the Altar centre (the world origin) from the +z side.
+ * The Front_View pose for an Altar (Requirement 6.2): the same pose as Canvas's built-in 3D Tilt
+ * camera, so resetting Freecam and leaving Freecam land in the same place. Yaw 0, roll 0, pitch
+ * 60 degrees below the horizon (Canvas tilts TILT_DEG = 30 degrees from straight down).
  *
- * Framing: tiles are 1 world unit, so the Altar's half-width is `size / 2`. The camera sits at
- * distance `d = (size / 2 + FRONT_VIEW_MARGIN) / FRONT_VIEW_HALF_TAN` from the origin, back along
- * the view direction: position = (0, d * sin(60 deg), d * cos(60 deg)). That fits the Altar's
- * width plus a one-cell margin across the reference horizontal FOV at the Altar's centre depth;
- * at 60 degrees down the depth is foreshortened and fits the 34 degree vertical FOV.
- * For size 8: d ~ 12.3, position ~ (0, 10.6, 6.2); 16: d ~ 22.1, (0, 19.1, 11.1);
- * 32: d ~ 41.7, (0, 36.1, 20.9), all inside GRAVEYARD_BOUNDS.
+ * Framing comes from solveFraming in src/render/scene/cameraFraming.ts (part A, imported, not
+ * edited), the one source Canvas also uses since the custom-grid camera fix (#52): each axis is
+ * framed by its own size against `frameAspect`, and the camera is never further away than the
+ * older longer-side framing. The camera sits `distance` back along the view direction from the
+ * aim point (0, 0, targetZ): position = (0, d * cos(30 deg), targetZ + d * sin(30 deg)).
+ * For 16x16 at 16:9 that is about (0, 31.3, 18.9), Canvas's 16x16 pose.
  *
- * `gridSize` is a side length or a `{ width, height }` pair (the larger side is framed). Each
- * side goes through `clampGridSize`, so out-of-range values use the nearest of 8..32 and NaN uses
- * the default 16. The position is also clamped into GRAVEYARD_BOUNDS as a final guard.
+ * `gridSize` is a side length (a square grid) or a `{ width, height }` pair. Each side goes
+ * through `clampGridSize`, so out-of-range values use the nearest of 8..32 and NaN uses the
+ * default 16. `frameAspect` is the altar frame's width / height (Canvas's camera aspect); a value
+ * that is not a finite number above 0 uses FRONT_VIEW_DEFAULT_ASPECT. The position is clamped
+ * into GRAVEYARD_BOUNDS as a final guard.
  */
 export function frontViewPose(
   gridSize: number | { readonly width: number; readonly height: number },
+  frameAspect: number = FRONT_VIEW_DEFAULT_ASPECT,
 ): FreecamPose {
-  const size =
-    typeof gridSize === 'number'
-      ? clampGridSize(gridSize)
-      : Math.max(clampGridSize(gridSize.width), clampGridSize(gridSize.height));
-  const distance = (size / 2 + FRONT_VIEW_MARGIN) / FRONT_VIEW_HALF_TAN;
+  const columns = clampGridSize(typeof gridSize === 'number' ? gridSize : gridSize.width);
+  const rows = clampGridSize(typeof gridSize === 'number' ? gridSize : gridSize.height);
+  const aspect =
+    Number.isFinite(frameAspect) && frameAspect > 0 ? frameAspect : FRONT_VIEW_DEFAULT_ASPECT;
+  const { distance, targetZ } = solveFraming('3d', columns, rows, aspect);
+  const tilt = (VIEW_FRAMING['3d'].tiltDeg * Math.PI) / 180;
   const position = clampToBounds(
-    {
-      x: 0,
-      y: distance * Math.sin(-FRONT_VIEW_PITCH),
-      z: distance * Math.cos(-FRONT_VIEW_PITCH),
-    },
+    { x: 0, y: distance * Math.cos(tilt), z: targetZ + distance * Math.sin(tilt) },
     GRAVEYARD_BOUNDS,
   );
   return { position, yaw: 0, pitch: FRONT_VIEW_PITCH, roll: 0 };
