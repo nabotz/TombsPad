@@ -10,13 +10,13 @@ The work runs in this order:
 2. Pure modules with their property tests. They need nothing from other parts and run in Node without WebGL.
 3. The 3D tombstone model, built so it can be unit-tested against bare Three.js objects without a GPU.
 4. The Frame_Manager, the audio binding, the DOM Control_Overlay and the bootstrap.
-5. The Stage 1 to 4 prototype gates, each with the stage's own build tasks before it.
-6. Fallback and context loss.
-7. The two rollout PRs, each behind its gate.
+5. Prototype gates for Stages 1 through 3.
+6. Make `?hud=dom` usable before the separate desktop rollout PR, as agreed in [#42](https://github.com/nabotz/TombsPad/issues/42).
+7. Stage 4, context loss and restore, then the mobile gate and its separate rollout PR.
 
-All new code goes in `src/ui/three/`, and all new tests go in `tests/ui/three/` (part B, `zenquessence`). Part B may also edit `src/render/effects/bloom.ts` if needed (task 7.1). These tasks never edit `src/render/scene/**`, `src/audio/**`, `src/core/model/**`, `src/core/share/**` or `.kiro/ownership.json`. Each change those files need is a handoff request (section 1, task 6.12), listed in the design's [Needs from other parts](design.md#needs-from-other-parts). The four Shared_UI_Files (`src/ui/startApp.ts`, `src/ui/toolbar.ts`, `src/ui/spookyHudStyles.ts`, `src/ui/initialState.ts`) belong to sendori until nabotz's Ownership_Map_Change returns them after PR #33 merges. Every task that edits one of them is marked **[BLOCKED: ownership.json return after #33 (H3)]**. Such a task may start earlier only with sendori's written agreement on the PR (Requirement 2.6). `spookyHudStyles.ts` and `initialState.ts` are not edited at all: HUD_3D styles go in its own `src/ui/three/overlayStyles.ts`.
+After [#49](https://github.com/nabotz/TombsPad/pull/49), nabotz (part C) owns `src/ui/three/`, `tests/ui/three/`, and this spec. Zen owns the integration files `startApp.ts` and `toolbar.ts` and `src/render/effects/bloom.ts`. Sendori owns `Canvas.ts`, the rune palette and the audio subscription. Use the design's [Needs from other parts](design.md#needs-from-other-parts) to coordinate changes in those files. HUD_3D styles live in `src/ui/three/overlayStyles.ts`.
 
-Repo state at writing: local `feature/altar-update` HEAD `cd6a31a` (Canvas seams `setGridSize`, `setCameraPose`, `setPaintingEnabled`), with origin one commit ahead at `87eed7b` (sendori's `startApp` wiring for grid size and Freecam, and 8–32 share links). Pull `87eed7b` before task 8.1.
+Stage 1 uses the graveyard palette from [#35](https://github.com/nabotz/TombsPad/pull/35), the design reference from [#39](https://github.com/nabotz/TombsPad/pull/39), and the Canvas seams from [#45](https://github.com/nabotz/TombsPad/pull/45) and [#48](https://github.com/nabotz/TombsPad/pull/48). Zen wrote the Stage 1 `startApp.ts` integration in [#44](https://github.com/nabotz/TombsPad/pull/44). Reuse those commits with their author and ask him to review the integration against current `main`.
 
 Every task keeps `npm run lint`, `npm test`, `npm run build` and `git diff --check` green. Tasks marked with `*` are optional. Tasks 2.2, 2.6, 3.2 and 4.2 are required property tests, and task 15.2 is a required lifecycle test (Requirement 19.7).
 
@@ -24,13 +24,14 @@ Every task keeps `npm run lint`, `npm test`, `npm run build` and `git diff --che
 
 One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 update the status on their line.
 
-- H1 · `src/render/scene/Canvas.ts` · Frame_Manager seam (`setRenderManager`, `setAltarViewport`; `getDrawingBufferSize` not needed) plus `onContextLost`/`onContextRestored`, in the Frame_Manager_Canvas_PR after PR #33 and the Rune_Palette_Update · sendori · Posted https://github.com/nabotz/TombsPad/pull/33#issuecomment-7384579473 (2026-12-03)
+- H1 · `src/render/scene/Canvas.ts` · renderer ownership, altar viewport and context-loss hooks · sendori · Merged in #45 and #48.
 - H2 · `src/audio/` · `onChannelSettingsChange(listener): () => void` per Requirement 26 · sendori · Agreed by sendori in https://github.com/nabotz/TombsPad/pull/33#issuecomment-7383508584 (2026-12-03); no new comment needed; HUD_3D uses the temporary re-read adapter until it lands (task 13.1)
-- H3 · `.kiro/ownership.json` · Ownership_Map_Change returning the four Shared_UI_Files to part B after PR #33 · nabotz · Agreed (chat, 2026-12-03); recorded https://github.com/nabotz/TombsPad/pull/33#issuecomment-7384901326
-- H4 · `.kiro/specs/three-hud-mixer/tombspad-engraved-mixer.html` · commit the Design_Reference before stage 1 · nabotz · Agreed (chat, 2026-12-03); recorded in https://github.com/nabotz/TombsPad/pull/33#issuecomment-7384901326; commit pending
+- H3 · `.kiro/ownership.json` · return the shared UI files to part B and hand 3D HUD implementation to C · nabotz · Merged; final ownership recorded in #49.
+- H4 · `.kiro/specs/three-hud-mixer/tombspad-engraved-mixer.html` · Design_Reference before Stage 1 · nabotz · Merged in #39.
 - H5 · `src/ui/toolbar.ts`, `src/ui/startApp.ts` · agree who edits which part of the Grid Pattern wiring after the files return · sendori ↔ zenquessence · Posted https://github.com/nabotz/TombsPad/pull/33#issuecomment-7385019912 (2026-12-03)
 - H6 · Reference_Phone Device_Record · model, RAM, Android and Chrome versions; least powerful phone wins · team · Posted in https://github.com/nabotz/TombsPad/pull/33#issuecomment-7385019912 (2026-12-03); device details pending
-- H7 · `src/render/scene/runePalette.ts` · new note-glow mask export, only if task 6.8 finds one is needed · sendori · Provided as `drawRuneMask(path)` in PR #35 (2026-12-03); switch `runeGlyphs.ts` to it once #35 merges (task 6.8 had chosen drawRune alpha)
+- H7 · `src/render/scene/runePalette.ts` · note-glow mask export · sendori · `drawRuneMask(path)` merged in #35.
+- H8 · `src/ui/startApp.ts` · review the opt-in bootstrap and renderer integration on the current `main` · zenquessence · Original authored implementation carried over from #44.
 
 ## Tasks
 
@@ -338,15 +339,13 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
     - _Requirements: 1.13, 20.2_
 
 - [ ] 8. Stage 1: one renderer, one Pumpkin tombstone and the altar viewport
-  - [~] 8.1 **[BLOCKED: ownership.json return after #33 (H3); Design_Reference commit (H4)]** Hook HUD_3D into `startApp`
-    - Requires `87eed7b` pulled. Edit `src/ui/startApp.ts` only. After the canvas and bloom setup, call `startHud3d` with `canvas.getSceneHandles()`, the bloom setup and `reducedMotion`. When it returns a handle, replace the `canvas.setRenderOverride(() => bloom.render())` call (around line 72) with one that calls `hud.frame`, so altar, composite and UI share the existing `requestAnimationFrame` loop (around line 457)
-    - At the note call site that calls `toolbar.pulseChannel(note.critterType)` (around line 187), also call `hud?.pulse(note.critterType)`
-    - When the handle is `null`, keep every existing line unchanged so the altar output is identical
-    - May start before H3 lands only with sendori's written agreement on the PR (Requirement 2.6)
+  - [x] 8.1 Hook HUD_3D into `startApp` using Zen's integration from #44
+    - Start `startHud3d` behind `?hud=3d`, passing the scene handles and the existing reduced-motion and scale getters. With a HUD handle, connect its frame manager through the Canvas seams and draw through the existing animation loop.
+    - Forward sequencer note events to the HUD pin alongside the DOM mixer pulse. Use the classic renderer when startup resolves to DOM_HUD or the HUD cannot be initialized.
+    - Zen reviews the carried-over `startApp.ts` integration under H8. Browser acceptance is task 8.2.
     - _Requirements: 1.4, 1.5, 6.7, 12.2, 23.1, 2.6, 3.5_
 
   - [~] 8.2 Stage 1 gate checkpoint
-    - **[BLOCKED to start: Design_Reference commit (H4)]** (Requirement 23.14). **[BLOCKED to pass: sendori's Rune_Palette_Update merged]** (Requirement 23.17)
     - Run `npm run lint`, `npm test`, `npm run build` and `git diff --check`. Run `git log cd6a31a.. --format='%h %an' -- src/render/scene src/audio` and confirm no part B commit touches those folders
     - The user captures the Visual_Baseline from commit `9656fa6` (Play demo, default camera, mixer open) at a Desktop_Viewport and at 390×844, and names the commit and screenshots in `.kiro/specs/three-hud-mixer/verification-record.md`
     - With `?hud=3d`, the user compares framing, colour, bloom and Paint accuracy against the Visual_Baseline, and compares the rune glyphs and slot colours against the Rune_Palette_Update instead
@@ -412,7 +411,7 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
     - Edit `src/ui/three/overlayStyles.ts`: below 850 px the open Mixer_Panel sits inline below the altar at 285–300 px high, with the Altar_Area at 303 px or more. Channel buttons are 44×44 px or more, and the page has no horizontal scroll at 390 px
     - _Requirements: 15.2, 15.4, 15.10, 15.11_
 
-  - [~] 11.7 **[BLOCKED: ownership.json return after #33 (H3); Grid Pattern coordination (H5)]** Expose toolbar actions and the mixer state
+  - [~] 11.7 Expose toolbar actions and the mixer state with Zen (H5)
     - Edit `src/ui/toolbar.ts` only: add to the `Toolbar` interface a `hudActions()` returning the existing Play/Pause, tempo, scale, tool and rune handlers as the `HudActions` shape from task 11.4, plus `isMixerOpen()` and `onMixerToggle(cb)`. Keep every existing handler, class name and ARIA unchanged
     - May start before H3 lands only with sendori's written agreement on the PR (Requirement 2.6)
     - _Requirements: 13.2, 15.1, 15.2, 19.4, 2.6_
@@ -421,7 +420,7 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
     - Edit `src/ui/three/hud3d.ts`: pass all four channels and the control rack, mount the Rail below 850 px, take `HudActions` and the mixer open state from `options`, start the mixer closed below 850 px, and skip the Mixer_Area pass while it is closed
     - _Requirements: 14.1, 14.5, 15.1, 15.3, 6.5_
 
-  - [~] 11.9 **[BLOCKED: ownership.json return after #33 (H3); Grid Pattern coordination (H5)]** Pass toolbar actions from `startApp`
+  - [~] 11.9 Pass toolbar actions from `startApp` with Zen (H5, H8)
     - Edit `src/ui/startApp.ts` only: pass `toolbar.hudActions()`, `toolbar.isMixerOpen` and `toolbar.onMixerToggle` into `startHud3d`
     - May start before H3 lands only with sendori's written agreement on the PR (Requirement 2.6)
     - _Requirements: 13.2, 15.1, 2.6_
@@ -448,7 +447,7 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
     - Expose `frameManager` on the handle and add `takeRendererOwnership()`, which switches the Frame_Manager to `ownsSize: true`. Task 13.4 calls it
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.12, 4.2_
 
-  - [~] 13.4 **[BLOCKED: Frame_Manager_Canvas_PR (H1); ownership.json return after #33 (H3)]** Let the Frame_Manager own the renderer
+  - [~] 13.4 Verify the Frame_Manager renderer handoff started in #44
     - Edit `src/ui/startApp.ts` only: when HUD_3D is active, call `canvas.setRenderManager(hud.frameManager)` and then `hud.takeRendererOwnership()`
     - Feed `creatures.setParticlePixelsPerUnit` with `hud.altarViewportHeightBufferPx() / canvas.getViewportWorldHeight()`, replacing the canvas-height rule in `applyParticleScale` while HUD_3D is active
     - When HUD_3D is off, keep the existing path
@@ -463,7 +462,7 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
   - _Requirements: 23.9, 23.10, 23.11, 18.13, 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.8, 21.2_
 
 - [ ] 15. Fallback, context loss and opt-out
-  - [~] 15.1 **[BLOCKED: Frame_Manager_Canvas_PR (H1)]** Context loss and restore
+  - [~] 15.1 Context loss and restore using the Canvas hooks from H1
     - Edit `src/ui/three/hud3d.ts`: register `canvas.onContextLost` and `canvas.onContextRestored`. On loss, stop HUD_3D drawing, remove `tp-hud3d` so DOM_HUD shows within 1 s, and keep the overlay out of the tab order. On restore, call `frameManager.rebuildTargets()` and rebuild the engraving and rune textures, then return to HUD_3D only if it was enabled before the loss
     - Unregister both listeners on teardown. Never touch the Audio_State, the altar state, playback, tempo, scale or Undo
     - _Requirements: 19.2, 19.3, 19.5, 19.6, 19.10, 1.8_
@@ -488,7 +487,8 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 19.2, 19.3, 19.8, 19.9, 19.10_
 
-- [~] 17. **[BLOCKED: Stage 4 gate (task 14) and fallback checkpoint (task 16)]** Desktop_Rollout_Step
+- [~] 17. Desktop_Rollout_Step after the Stage 3 gate (task 12) and the desktop opt-out check
+  - Before this PR, verify that `?hud=dom` selects DOM_HUD regardless of the desktop default and that startup failures use DOM_HUD. Full context-loss recovery follows in tasks 15–16 per #42.
   - Its own PR. Edit `src/ui/three/rollout.ts` only: set `DESKTOP_ROLLOUT_MERGED = true`. Viewports at 850 px or wider then start in HUD_3D, while mobile stays on DOM_HUD
   - `resolveHudView` takes the rollout state as a parameter, so no test changes are needed
   - _Requirements: 1.6, 1.7, 1.8, 1.12, 1.14_
@@ -516,19 +516,17 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
 ## Notes
 
 - Tasks marked with `*` are optional. Required: property tests 2.2, 2.6, 3.2 and 4.2, and the lifecycle test 15.2.
-- Blocked tasks and what they wait for:
-  - H1: tasks 13.4 and 15.1.
-  - H2: task 13.1.
-  - H3: tasks 8.1, 11.7, 11.9 and 13.4.
-  - H4: task 8.1 and the start of the Stage 1 gate.
-  - H5: tasks 11.7 and 11.9.
-  - sendori's Rune_Palette_Update: passing the Stage 1 gate.
-  - The task 14 and 16 checkpoints: the rollout tasks.
+- Open handoffs:
+  - H2: audio subscription for task 13.1.
+  - H5: toolbar and Grid Pattern coordination for tasks 11.7 and 11.9.
+  - H6: physical phone details for task 18.
+  - H8: review of the `startApp.ts` integration carried over from #44.
+  - Task 12 and desktop opt-out: desktop rollout. Tasks 14, 16 and 18: mobile rollout.
 - `spookyHudStyles.ts` and `initialState.ts` are never edited. HUD_3D styles live in `src/ui/three/overlayStyles.ts`, and the 8–32 share range already landed in `87eed7b`.
-- **Raycast gap.** Once the shared canvas covers both the Altar_Area and the Mixer_Area, the Canvas raycast must map the pointer through the altar viewport (Requirements 5.6–5.8). The design's seam table does not list this. Task 1.1 raises it with sendori. If it needs a seam, it belongs in the Frame_Manager_Canvas_PR.
+- **Raycast.** The Frame_Manager integration passes the altar viewport to the Canvas seam from #45. Task 8.2 verifies picking after resize and scroll (Requirements 5.6–5.8).
 - **Stone colours.** `spookyStage.ts` exports only `STAGE_BACKGROUND`, so task 6.1 keeps its own copy of the three stone colours with a source comment. If sendori prefers an export, that is a new Needs_List entry.
 - **Design gaps filled.** `buttonPress.ts` (3.9), `visualState.ts` (4.4), `railGesture.ts` (4.6), `layoutAreas.ts` (7.4), `overlayStyles.ts` (7.7), `rail.ts` (11.5), `controlRack.ts` (11.1) and `rollout.ts` (3.4) are not named in `design.md`. They hold behaviour the design describes. The opt-out control and its `localStorage` key (15.3, 15.4) are a proposal to confirm with the user before rollout.
-- **Order versus the design's stage table.** Context-loss work (section 15) comes after the Stage 4 gate, as requested, and both rollout tasks wait for its checkpoint. The design lists fallback under stage 4 components.
+- **Rollout order.** Task 17 follows task 12 and the desktop opt-out check, independently of the later Stage 4 and fallback work. Task 19 follows Stage 4, fallback and the Mobile_Gate.
 - The Verification_Record lives in `.kiro/specs/three-hud-mixer/verification-record.md`, written by the user at each checkpoint.
 - Tasks that write the same file are in different waves.
 
@@ -560,16 +558,15 @@ One line per Needs_List entry (Requirement 24.3). Tasks 1.1–1.6 and 6.12 updat
     { "id": 20, "tasks": ["11.3", "11.8"] },
     { "id": 21, "tasks": ["11.9"] },
     { "id": 22, "tasks": ["12"] },
-    { "id": 23, "tasks": ["13.1", "13.3"] },
+    { "id": 23, "tasks": ["13.1", "13.3", "17"] },
     { "id": 24, "tasks": ["13.2", "13.4"] },
     { "id": 25, "tasks": ["14"] },
     { "id": 26, "tasks": ["15.1", "15.3"] },
     { "id": 27, "tasks": ["15.2", "15.4"] },
     { "id": 28, "tasks": ["16"] },
-    { "id": 29, "tasks": ["17"] },
-    { "id": 30, "tasks": ["18"] },
-    { "id": 31, "tasks": ["19"] },
-    { "id": 32, "tasks": ["20"] }
+    { "id": 29, "tasks": ["18"] },
+    { "id": 30, "tasks": ["19"] },
+    { "id": 31, "tasks": ["20"] }
   ]
 }
 ```

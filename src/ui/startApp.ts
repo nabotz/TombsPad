@@ -7,16 +7,25 @@
 import * as THREE from 'three';
 import { initCanvas } from '../render/scene/Canvas';
 import {
+  getAllChannelSettings,
   getAudioContext,
   getMasterVolume,
   getSampleLoadingStatus,
+  setChannelMuted,
+  setChannelOctave,
+  setChannelPan,
+  setChannelPreset,
+  setChannelReverbSend,
+  setChannelSolo,
+  setChannelVolume,
   setMasterVolume,
   startAudio,
 } from '../audio/AudioEngine';
+import { DEFAULT_CHANNEL_SETTINGS } from '../audio/presets.js';
 import { getBeatPhase, isPlaying, setGameState, setPlaying, setStepFn } from '../audio/scheduler';
 import { gridFramingScale } from '../render/scene/gridLayout';
-import { step } from '../core/model/index.js';
-import type { CritterId, Direction, State } from '../core/model/index.js';
+import { createInitialState, step } from '../core/model/index.js';
+import type { CritterId, CritterType, Direction, State } from '../core/model/index.js';
 import { removeCritterById } from '../core/critters/placement.js';
 import { CreatureRenderer } from '../render/creatures/CreatureRenderer.js';
 import { setupLighting } from '../render/effects/lighting.js';
@@ -24,7 +33,7 @@ import { setupBloom } from '../render/effects/bloom.js';
 import { createCritterPopover } from './critterPopover.js';
 import { bindCritterTool } from './critterTool.js';
 import { createDemoState } from './demoPattern.js';
-import { getExamplePaintings } from './examplePaintings.js';
+import { getExamplePaintingTemplates } from './examplePaintings.js';
 import {
   GRAVEYARD_BOUNDS,
   frontViewPose,
@@ -38,21 +47,20 @@ import type { Stash } from './gridResize.js';
 import { resolveInitialState } from './initialState.js';
 import { isScaleId, normalizeTempo } from './playbackSettings.js';
 import { buildShareUrl } from './shareUrl.js';
+import { SONG_TEMPLATES, buildSongTemplate } from './songTemplates.js';
+import type { TemplateMix } from './songTemplates.js';
 import { createStartOverlay } from './startOverlay.js';
 import type { StartOverlayHandle } from './startOverlay.js';
+import { startHud3d } from './three/hud3d.js';
 import { mountToolbar } from './toolbar.js';
 
 /** Largest particle/scene delta step per frame, so a background tab stays stable. */
 const MAX_FRAME_DT = 0.05;
 
-const AUDIO_HINT = 'Click anywhere to start the sound, or pick the demo groove in Examples.';
-const EMPTY_ALTAR_HINT = 'Altar is empty \u2014 paint runes or pick one from Examples.';
+const AUDIO_HINT = 'Click anywhere to start the sound.';
+const EMPTY_ALTAR_HINT = 'Paint note symbols or choose a template.';
 /** Shown in the toast's hint slot while Freecam is active. */
 const FREECAM_HINT = 'Freecam: WASD move, Q/E up/down, middle-drag to look, Esc to leave';
-/** First entry of the Examples picker: the same groove as the start card's Play demo. */
-const DEMO_EXAMPLE_NAME = 'Demo groove';
-/** Asked before an example replaces an altar that has painted cells or critters. */
-const REPLACE_ALTAR_QUESTION = 'Replace the current altar with this example?';
 /** Keys whose keydown is not a user activation (MDN, User activation), so cannot resume audio. */
 const NON_ACTIVATING_KEYS: ReadonlySet<string> = new Set([
   'Escape',
@@ -161,18 +169,83 @@ export function startApp(container: HTMLElement): AltarControls {
     keyIntensity: 1.46,
     keyPosition: { x: -6, y: 11, z: 5 },
   });
-  const bloom = setupBloom(renderer, scene, camera, {
-    strength: 0.45,
-    radius: 0.32,
-    threshold: 0.83,
-  });
+  const createClassicBloom = (): ReturnType<typeof setupBloom> =>
+    setupBloom(renderer, scene, camera, {
+      strength: 0.45,
+      radius: 0.32,
+      threshold: 0.83,
+    });
+  let bloom = createClassicBloom();
   canvas.setRenderOverride(() => bloom.render());
+  // A restored WebGL context starts from empty GPU state: build the DOM_HUD bloom composer anew
+  // (it takes the renderer's current size and pixel ratio), so bloom works after a restore with
+  // or without HUD_3D. Canvas runs this before it renders the restored frame.
+  canvas.onContextRestored(() => {
+    bloom.dispose();
+    bloom = createClassicBloom();
+  });
 
   const initial = resolveInitialState(window.location.hash);
-  let state: State = initial.state;
+  const demoPreview =
+    initial.source === 'new' && initial.reason === 'empty' ? createDemoState() : null;
+  const previewMix = demoPreview ? JSON.stringify(getAllChannelSettings()) : null;
+  let state: State = demoPreview ?? initial.state;
+  if (demoPreview) setPlaying(false);
   /** Cells and critters pushed out by a grid shrink. In memory only, for this tab (Req. 7.6). */
   let stash: Stash = EMPTY_STASH;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // HUD_3D (three-hud-mixer tasks 8.1 and 13.4). startHud3d returns null unless HUD_3D is
+  // selected and WebGL works. With a handle, the Frame_Manager owns the renderer:
+  // Canvas hands it over with setRenderManager, the
+  // Frame_Manager sizes the drawing buffer from the canvas (stretched over the stage and the dock)
+  // and draws the altar through its own bloom pass plus the UI_Scene. Every render goes through
+  // the Frame_Manager instead of bloom.render (never both). The reserve goes next to #tp-mixer,
+  // which the toolbar mounts in its dock rack. hud.teardown() runs the step registered below
+  // first, which gives the renderer back to Canvas and restores the classic bloom render.
+  const mixerHost = document.getElementById('tp-mixer')?.parentElement ?? null;
+  let hud = mixerHost
+    ? startHud3d({
+        sceneHandles: canvas.getSceneHandles(),
+        container,
+        mixerHost,
+        reducedMotion: () => reducedMotion.matches,
+        getScaleId: () => state.scaleId,
+        // Same follow-up as the DOM mixer's onChannelChange below (runs only after startup).
+        onChannelChange: () => {
+          syncAudioStatus();
+          window.setTimeout(syncAudioStatus, 200);
+          popover.refresh();
+        },
+      })
+    : null;
+  /** False between a WebGL context loss and its restore: the frame loop skips HUD_3D. */
+  let hudDrawing = true;
+  if (hud) {
+    const active = hud;
+    canvas.setRenderOverride(() => active.frame(performance.now()));
+    // Canvas stops resizing the renderer while a manager is set, so ownership follows at once.
+    canvas.setRenderManager(active.frameManager);
+    active.takeRendererOwnership();
+    // TODO(three-hud-mixer task 15.1): on loss, fall back to DOM_HUD within 1 s and return to
+    // HUD_3D after the restore. For now a loss only stops drawing HUD_3D until the restore.
+    const offContextLost = canvas.onContextLost(() => {
+      hudDrawing = false;
+    });
+    const offContextRestored = canvas.onContextRestored(() => {
+      active.frameManager.rebuildTargets();
+      hudDrawing = true;
+    });
+    active.addTeardownStep(() => {
+      hud = null;
+      canvas.setRenderOverride(() => bloom.render());
+      canvas.setAltarViewport(null);
+      // Refits like a resize: renderer.setSize to the stage, camera framing, onResize, render.
+      canvas.setRenderManager(null);
+      offContextLost();
+      offContextRestored();
+    });
+  }
 
   // Freecam. Only the camera moves: state, critters and Canvas's undo stack are never touched.
   let freecamActive = false;
@@ -208,7 +281,17 @@ export function startApp(container: HTMLElement): AltarControls {
   };
 
   const bufferSize = new THREE.Vector2();
+  /** Altar viewport height in buffer px the particle scale was last set from (HUD_3D only). */
+  let particleAltarHeight = 0;
+  // Pixels per world unit at the altar. The drawing buffer is the altar in DOM_HUD. With HUD_3D
+  // the buffer also covers the dock, so the altar viewport height is used instead (Req. 5.5).
   const applyParticleScale = (): void => {
+    const altarHeight = hud ? hud.altarViewportHeightBufferPx() : 0;
+    if (altarHeight > 0) {
+      particleAltarHeight = altarHeight;
+      creatures.setParticlePixelsPerUnit(altarHeight / canvas.getViewportWorldHeight());
+      return;
+    }
     renderer.getDrawingBufferSize(bufferSize);
     creatures.setParticlePixelsPerUnit(bufferSize.y / canvas.getViewportWorldHeight());
   };
@@ -328,6 +411,7 @@ export function startApp(container: HTMLElement): AltarControls {
       if (!reducedMotion.matches) creatures.triggerNoteEffect(note);
       canvas.triggerCellPulse(note.x, note.y);
       toolbar.pulseChannel(note.critterType);
+      hud?.pulse(note.critterType); // HUD_3D: light the channel's Pin (task 8.1)
     }
     if (isPlaying() && state.critters.length > 0) {
       toolbar.pulseBeat();
@@ -346,7 +430,7 @@ export function startApp(container: HTMLElement): AltarControls {
   // Clears the audio hint. While Freecam is active the hint slot holds the Freecam hint instead.
   const dismissHint = (): void => toolbar.setHint(freecamActive ? FREECAM_HINT : null);
 
-  // Applies a whole new State (Demo, an example) at its own grid size and clears the Stash
+  // Applies a whole new State at its own grid size and clears the Stash
   // (Requirement 7.7). restoreState clears Canvas's undo stack.
   // A new tune starts at the front view with painting on, so Freecam ends first.
   // CreatureRenderer keeps an existing mesh when a critter id comes back, and preset ids start at
@@ -472,14 +556,17 @@ export function startApp(container: HTMLElement): AltarControls {
     return input;
   };
 
-  // Held keys count only while Freecam is active, and not while typing in a form field. Keys
-  // with Ctrl, Meta or Alt are shortcuts, not moves. Nothing is prevented, so with Freecam off
-  // every key behaves as before. keyup always releases, even inside a field.
+  const canStartFreecamFromInput = (): boolean => import.meta.env.DEV && hud !== null;
+
+  // The preview can enter Freecam on the first movement key. Preserve shortcuts and form input.
   window.addEventListener('keydown', (event) => {
-    if (!freecamActive) return;
     const flag = FREECAM_KEYS.get(event.code);
     if (flag === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isTextEntryTarget(event.target)) return;
+    if (event.defaultPrevented || event.isComposing || isTextEntryTarget(event.target)) return;
+    if (!freecamActive) {
+      if (event.repeat || !canStartFreecamFromInput()) return;
+      enterFreecam();
+    }
     heldFreecamKeys.add(flag);
   });
   window.addEventListener('keyup', (event) => {
@@ -489,18 +576,14 @@ export function startApp(container: HTMLElement): AltarControls {
   // A key released while the tab is in the background never sends keyup.
   window.addEventListener('blur', clearFreecamInput);
 
-  /** The start card, while this launch shows one (set in the start-card branch below). */
-  let startCard: StartOverlayHandle | null = null;
-
   // Esc closes the topmost thing first, one layer per press:
-  //  1. the start card: modal, and its own listener starts blank (Freecam cannot be on then);
-  //  2. the More sheet: its document listener runs before this window listener and marks the key
+  //  1. the More sheet: its document listener runs before this window listener and marks the key
   //     handled with preventDefault;
-  //  3. the Inspector, while Freecam is on (with Freecam off, Esc leaves it alone as before);
-  //  4. Freecam itself (Requirement 6.2).
+  //  2. the Inspector, while Freecam is on (with Freecam off, Esc leaves it alone as before);
+  //  3. Freecam itself (Requirement 6.2).
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
-    if (!freecamActive || startCard?.isVisible() === true) return;
+    if (!freecamActive) return;
     event.preventDefault();
     if (!popover.element.hidden) {
       popover.focusCritter(null);
@@ -513,18 +596,37 @@ export function startApp(container: HTMLElement): AltarControls {
   // to the left) and dragging up looks up (pitch is positive up). Canvas ignores the press
   // because painting is off. preventDefault stops the browser's middle-click autoscroll.
   const canvasElement = renderer.domElement;
-  canvasElement.addEventListener('pointerdown', (event) => {
-    if (!freecamActive || event.button !== MIDDLE_BUTTON) return;
-    event.preventDefault();
-    lookPointerId = event.pointerId;
-    lookLastX = event.clientX;
-    lookLastY = event.clientY;
-    try {
-      canvasElement.setPointerCapture(event.pointerId);
-    } catch {
-      // Throws for an inactive pointer id; the drag still works inside the canvas.
-    }
-  });
+  canvasElement.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.button !== MIDDLE_BUTTON) return;
+      if (!freecamActive) {
+        if (!canStartFreecamFromInput() || event.buttons !== MIDDLE_BUTTON_BIT) return;
+        // The renderer also covers the mixer. Start a camera drag only from the altar.
+        const altar = container.getBoundingClientRect();
+        if (
+          event.clientX < altar.left ||
+          event.clientX >= altar.right ||
+          event.clientY < altar.top ||
+          event.clientY >= altar.bottom
+        ) {
+          return;
+        }
+        enterFreecam();
+      }
+      event.preventDefault();
+      lookPointerId = event.pointerId;
+      lookLastX = event.clientX;
+      lookLastY = event.clientY;
+      try {
+        canvasElement.setPointerCapture(event.pointerId);
+      } catch {
+        // Throws for an inactive pointer id; the drag still works inside the canvas.
+      }
+    },
+    // Enter Freecam before Canvas handles the press as a paint or critter action.
+    { capture: true },
+  );
   canvasElement.addEventListener('pointermove', (event) => {
     if (event.pointerId !== lookPointerId) return;
     if ((event.buttons & MIDDLE_BUTTON_BIT) === 0) {
@@ -559,42 +661,67 @@ export function startApp(container: HTMLElement): AltarControls {
     }
   };
 
-  // Share fallback: the clipboard API is missing outside a secure context and can also refuse.
-  const showCopyField = (url: string): void => {
-    toolbar.setCopyField(url);
-    toolbar.setMessage('Copy the link below.', 'info');
-  };
-
-  // Examples picker entries: the demo groove first, then the example paintings. Each entry
-  // builds its State when picked.
-  const pickerEntries: ReadonlyArray<{ readonly name: string; build(): State }> = [
-    { name: DEMO_EXAMPLE_NAME, build: createDemoState },
-    ...getExamplePaintings().map((example) => ({ name: example.name, build: () => example.state })),
+  const pickerEntries: ReadonlyArray<{
+    readonly name: string;
+    readonly group: string;
+    readonly mix: TemplateMix;
+    build(): State;
+  }> = [
+    ...[{ name: 'Demo Groove', build: createDemoState }, ...getExamplePaintingTemplates()].map(
+      (entry) => ({ ...entry, group: 'TombsPad Originals', mix: DEFAULT_CHANNEL_SETTINGS }),
+    ),
+    ...SONG_TEMPLATES.map((song) => ({
+      name: `${song.name} — ${song.composer}`,
+      group: 'Public Domain Songs',
+      mix: song.mix,
+      build: () => buildSongTemplate(song),
+    })),
   ];
 
-  /**
-   * Loading discards the current altar and the Stash, and Canvas's undo cannot bring either back,
-   * so ask when either holds work (cells set aside by a shrink count too).
-   */
-  const confirmReplace = (): boolean =>
-    (!hasAnyContent(state) && stash.cells.length === 0 && stash.critters.length === 0) ||
-    window.confirm(REPLACE_ALTAR_QUESTION);
-
-  // Loads a whole new altar and starts playing. No page reload: that would bring back the start
-  // card and need another audio gesture.
-  const playLoadedAltar = (next: State, message: string): void => {
-    void unlockAndPreload();
-    dismissHint();
-    loadState(next);
-    setPlaying(true);
-    toolbar.syncDawControls(); // the new tempo, scale and Play state
-    toolbar.setCopyField(null);
-    toolbar.setMessage(message, 'success');
-    writeShareHash(); // so Share and a refresh keep it
+  let welcome: StartOverlayHandle | undefined;
+  const confirmReplace = (question: string): boolean => {
+    const stashIsEmpty = stash.cells.length === 0 && stash.critters.length === 0;
+    const untouchedPreview =
+      demoPreview &&
+      state.grid === demoPreview.grid &&
+      state.critters === demoPreview.critters &&
+      state.tempo === demoPreview.tempo &&
+      state.scaleId === demoPreview.scaleId &&
+      JSON.stringify(getAllChannelSettings()) === previewMix;
+    return (
+      (stashIsEmpty && (!hasAnyContent(state) || !!untouchedPreview)) || window.confirm(question)
+    );
   };
 
-  // The start card's Play demo. It skips the confirm: the start card's altar is always empty.
-  const runLoadDemo = (): void => playLoadedAltar(createDemoState(), 'Demo loaded.');
+  const loadAltar = (next: State, mix?: TemplateMix): void => {
+    setPlaying(false);
+    dismissHint();
+    loadState(next);
+    if (mix) {
+      for (const type of Object.keys(mix) as CritterType[]) {
+        const channel = mix[type];
+        // Changing a preset sets its default octave and reverb.
+        setChannelPreset(type, channel.presetId);
+        setChannelOctave(type, channel.octave);
+        setChannelReverbSend(type, channel.reverbSend);
+        setChannelVolume(type, channel.volume);
+        setChannelPan(type, channel.pan);
+        setChannelMuted(type, channel.muted);
+        setChannelSolo(type, channel.solo);
+      }
+    }
+    toolbar.syncDawControls();
+    syncAudioStatus();
+    toolbar.setMessage(null);
+    welcome?.dismiss();
+  };
+
+  const setTransportPlaying = (playing: boolean): void => {
+    void unlockAndPreload();
+    dismissHint();
+    setPlaying(playing);
+    if (playing) welcome?.dismiss();
+  };
 
   toolbar.connect(canvas, critterTool, {
     getTempo: () => state.tempo,
@@ -611,11 +738,7 @@ export function startApp(container: HTMLElement): AltarControls {
       setGameState(state);
     },
     getPlaying: () => isPlaying(),
-    setPlaying: (nextPlaying) => {
-      void unlockAndPreload();
-      dismissHint();
-      setPlaying(nextPlaying);
-    },
+    setPlaying: setTransportPlaying,
     getMasterVolume: () => getMasterVolume(),
     setMasterVolume: (volume) => setMasterVolume(volume),
     getCameraMode: () => canvas.getCameraMode(),
@@ -628,40 +751,15 @@ export function startApp(container: HTMLElement): AltarControls {
     },
     // applyGridSize ends with toolbar.syncGridSize from state.grid, also when nothing changed.
     onGridSizeChange: (width, height) => applyGridSize(clampGridSize(width), clampGridSize(height)),
-    examples: pickerEntries.map((entry) => entry.name),
-    // Every entry, the demo groove included, runs the old Demo path: confirm, load, play, hash.
-    loadExample: (index) => {
-      if (!Number.isInteger(index) || index < 0 || index >= pickerEntries.length) return;
+    templates: pickerEntries,
+    loadTemplate: (index) => {
       const entry = pickerEntries[index];
-      if (!confirmReplace()) return;
-      playLoadedAltar(entry.build(), `Loaded example: ${entry.name}`);
+      if (!entry || !confirmReplace('Replace the current altar with this template?')) return;
+      loadAltar(entry.build(), entry.mix);
+      toolbar.setMessage(`Loaded ${entry.name}`, 'success');
+      writeShareHash();
     },
-    copyShareLink: () => {
-      const url = writeShareHash();
-      if (url === null) {
-        toolbar.setCopyField(null);
-        toolbar.setMessage('Could not build a share link.', 'error');
-        return false;
-      }
-      // Typed as always present, but undefined outside a secure context.
-      const clipboard = navigator.clipboard as Clipboard | undefined;
-      if (!clipboard || typeof clipboard.writeText !== 'function') {
-        showCopyField(url);
-        return false;
-      }
-      // Called synchronously in the Share click, so the write runs within the user gesture.
-      return clipboard.writeText(url).then(
-        () => {
-          toolbar.setCopyField(null);
-          toolbar.setMessage('Link copied', 'success');
-          return true;
-        },
-        () => {
-          showCopyField(url);
-          return false;
-        },
-      );
-    },
+    createShareLink: writeShareHash,
     onAudition: () => {
       audioUnlocked = true;
       dismissHint();
@@ -685,81 +783,24 @@ export function startApp(container: HTMLElement): AltarControls {
     },
   });
 
-  // Escape is not a user activation, so starting with it can leave the AudioContext suspended.
-  // The next activating key press resumes it, as main.ts's first pointerdown does for a click.
-  const resumeAudioOnKey = (event: KeyboardEvent): void => {
-    if (NON_ACTIVATING_KEYS.has(event.key)) return;
-    document.removeEventListener('keydown', resumeAudioOnKey);
-    void unlockAndPreload(); // idempotent: a no-op when audio is already running
-    dismissHint();
-  };
-
-  // Haunted Start Card on clean new launch; skipped automatically when opening a share link.
-  if (initial.source === 'new' && initial.reason === 'empty') {
-    // Every route below runs inside its click/keydown handler, so startAudio() gets the gesture.
-    // Registered only here, so a key pressed while the card is up cannot start sound by itself.
-    const closeStart = (): void => {
-      window.removeEventListener('keydown', onStartKey);
-      document.addEventListener('keydown', resumeAudioOnKey);
-      toolbar.focusFirstControl();
-    };
-    const beginDemo = (): void => {
-      closeStart();
-      runLoadDemo();
-    };
-    const beginBlank = (): void => {
-      closeStart();
-      // The modal card blocks the Freecam button, so this is a no-op guard for AltarControls.
-      leaveFreecam();
-      // Start blank keeps the new, empty altar but clears the Stash (Requirement 7.7).
-      stash = EMPTY_STASH;
-      if (sizeAltar(state.grid.width, state.grid.height)) {
-        canvas.restoreState({ grid: state.grid });
-      }
-      toolbar.syncGridSize(state.grid.width, state.grid.height);
-      void unlockAndPreload();
-      dismissHint();
-      updateEmptyHint();
-    };
-    const startOverlay = createStartOverlay({ onPlayDemo: beginDemo, onStartBlank: beginBlank });
-    startCard = startOverlay;
-    const backdrop = startOverlay.element;
-    const startButtons = Array.from(backdrop.querySelectorAll('button'));
-    // A click on the dim area around the card starts blank, like the card's own button.
-    backdrop.addEventListener('click', (event) => {
-      if (event.target !== backdrop) return;
-      startOverlay.dismiss();
-      beginBlank();
+  if (demoPreview) {
+    welcome = createStartOverlay({
+      onPlayDemo: () => {
+        setTransportPlaying(true);
+        toolbar.syncDawControls();
+        toolbar.focusFirstControl();
+      },
+      onStartBlank: () => {
+        if (!confirmReplace('Replace the current altar with a blank one?')) return;
+        loadAltar(createInitialState());
+        const url = new URL(window.location.href);
+        url.hash = '';
+        window.history.replaceState(null, '', url);
+        updateEmptyHint();
+        toolbar.focusFirstControl();
+      },
     });
-    // Escape starts blank. Enter on a focused card button clicks it natively; elsewhere it plays
-    // the demo. Tab stays inside the card (aria-modal).
-    function onStartKey(event: KeyboardEvent): void {
-      if (!startOverlay.isVisible()) return;
-      const focused = startButtons.indexOf(document.activeElement as HTMLButtonElement);
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        startOverlay.dismiss();
-        beginBlank();
-      } else if (event.key === 'Enter' && focused === -1 && !event.isComposing) {
-        // Cancel Enter's default action, which would click the Play button closeStart focuses.
-        event.preventDefault();
-        startOverlay.dismiss();
-        beginDemo();
-      } else if (event.key === 'Tab') {
-        const last = startButtons.length - 1;
-        let next = -1;
-        if (focused === -1) next = 0;
-        else if (event.shiftKey && focused === 0) next = last;
-        else if (!event.shiftKey && focused === last) next = 0;
-        if (next !== -1) {
-          event.preventDefault();
-          startButtons[next]?.focus();
-        }
-      }
-    }
-    window.addEventListener('keydown', onStartKey);
-    toolbar.getOverlayElement().appendChild(backdrop);
-    startButtons[0]?.focus();
+    toolbar.addWelcome(welcome.element);
   } else {
     if (initial.source === 'new' && initial.reason !== undefined && initial.reason !== 'empty') {
       toolbar.setMessage(
@@ -768,6 +809,12 @@ export function startApp(container: HTMLElement): AltarControls {
       );
     }
     toolbar.setHint(AUDIO_HINT);
+    const resumeAudioOnKey = (event: KeyboardEvent): void => {
+      if (NON_ACTIVATING_KEYS.has(event.key)) return;
+      document.removeEventListener('keydown', resumeAudioOnKey);
+      void unlockAndPreload();
+      dismissHint();
+    };
     document.addEventListener('keydown', resumeAudioOnKey);
     document.addEventListener(
       'pointerdown',
@@ -780,7 +827,7 @@ export function startApp(container: HTMLElement): AltarControls {
   }
 
   // A share link pasted into the address bar of an open tab only changes the hash; reload so
-  // resolveInitialState reads it. Share and examples use replaceState, which fires no hashchange.
+  // resolveInitialState reads it. Share and templates use replaceState, which fires no hashchange.
   window.addEventListener('hashchange', () => location.reload());
 
   const toast = container.querySelector<HTMLElement>('.tp-toast');
@@ -817,7 +864,22 @@ export function startApp(container: HTMLElement): AltarControls {
     const topSafe = toast && !toast.hidden ? toast.offsetTop + toast.offsetHeight + 8 : 8;
     popover.updatePosition(camera, container.clientWidth, container.clientHeight, topSafe, 8);
 
-    bloom.render();
+    // HUD_3D draws altar, bloom composite and UI in this same frame (tasks 8.1, 13.4). The
+    // Frame_Manager syncs first, so the altar rect Canvas frames and picks with, and the particle
+    // scale, match the viewport this frame draws. setAltarViewport never renders.
+    if (hud) {
+      if (hudDrawing) {
+        const altar = hud.syncLayout();
+        if (altar) {
+          canvas.setAltarViewport({ x: altar.x, y: altar.y, width: altar.w, height: altar.h });
+        }
+        // onResize covers a new altar size; this also covers a pixel-ratio change.
+        if (hud.altarViewportHeightBufferPx() !== particleAltarHeight) applyParticleScale();
+        hud.frame(now);
+      }
+    } else {
+      bloom.render();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

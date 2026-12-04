@@ -189,7 +189,7 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     r.octaveSelect.disabled = isKit;
     r.octaveSelect.value = isKit ? '' : String(ch.octave);
     r.octaveSelect.title = isKit
-      ? 'Drum and effect kits play one sound per rune, so octave does not apply'
+      ? 'Drum and effect kits play one sound per note symbol, so octave does not apply'
       : octaveTitle(type);
     r.volume.setValue(ch.volume);
     r.reverb.setValue(ch.reverbSend);
@@ -238,9 +238,9 @@ export function createDawMixer(options: DawMixerOptions): DawMixerHandle {
     const previewBtn = document.createElement('button');
     previewBtn.type = 'button';
     previewBtn.className = 'tp-ch-btn tp-ch-audition chip';
-    previewBtn.textContent = 'Audition';
+    previewBtn.textContent = 'Preview';
     previewBtn.title = `Play a sample of the ${meta.title} sound`;
-    previewBtn.setAttribute('aria-label', `Audition ${meta.title} instrument`);
+    previewBtn.setAttribute('aria-label', `Preview ${meta.title} instrument`);
     previewBtn.addEventListener('click', () => {
       options.onAudition?.();
       void previewInstrument(meta.type, options.getScaleId(), 0);

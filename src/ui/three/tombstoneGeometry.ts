@@ -19,33 +19,33 @@ import * as THREE from 'three';
  */
 
 /** Outer width of the body at its straight sides. */
-export const TOMBSTONE_BODY_WIDTH = 1;
+export const TOMBSTONE_BODY_WIDTH = 2.18;
 /** Height of the top of the straight sides, where each shoulder curve starts. */
 export const TOMBSTONE_SIDE_HEIGHT = 2.5;
 /** Height of the shoulder points, where the head arch starts. */
 export const TOMBSTONE_SHOULDER_HEIGHT = 2.68;
 /** Horizontal distance from each outer side in to its shoulder point. */
-export const TOMBSTONE_SHOULDER_INSET = 0.16;
+export const TOMBSTONE_SHOULDER_INSET = 0.28;
 /** Rise of the head arch's crown above the shoulder points. */
 export const TOMBSTONE_HEAD_ARCH = 0.26;
 /** Outer height of the body, base to crown. */
 export const TOMBSTONE_BODY_HEIGHT = TOMBSTONE_SHOULDER_HEIGHT + TOMBSTONE_HEAD_ARCH;
 /** Bevel on the body edges (Requirement 7.2: at most 0.06). Matches the graves. */
-export const TOMBSTONE_BEVEL_SIZE = 0.04;
-export const TOMBSTONE_BEVEL_THICKNESS = 0.045;
+export const TOMBSTONE_BEVEL_SIZE = 0.06;
+export const TOMBSTONE_BEVEL_THICKNESS = 0.055;
 /** Extrusion depth of the body, not counting the bevel on the front and back. */
-export const TOMBSTONE_BODY_DEPTH = 0.18;
+export const TOMBSTONE_BODY_DEPTH = 0.28;
 /** Front-to-back thickness of the body including both bevels; the back face is at -this. */
 export const TOMBSTONE_BODY_TOTAL_DEPTH = TOMBSTONE_BODY_DEPTH + 2 * TOMBSTONE_BEVEL_THICKNESS;
 
 /** Outer width and height of the plinth. */
-export const PLINTH_WIDTH = 1.2;
-export const PLINTH_HEIGHT = 0.2;
+export const PLINTH_WIDTH = TOMBSTONE_BODY_WIDTH + 0.26;
+export const PLINTH_HEIGHT = 0.24;
 /** How far the plinth sticks out in front of (and behind) the body. */
-export const PLINTH_OVERHANG = 0.08;
+export const PLINTH_OVERHANG = 0.14;
 /** Bevel on the plinth edges (Requirement 7.2: at most 0.06). */
-export const PLINTH_BEVEL_SIZE = 0.03;
-export const PLINTH_BEVEL_THICKNESS = 0.03;
+export const PLINTH_BEVEL_SIZE = 0.045;
+export const PLINTH_BEVEL_THICKNESS = 0.04;
 /** Front-to-back thickness of the plinth including both bevels; the back face is at -this. */
 export const PLINTH_TOTAL_DEPTH = TOMBSTONE_BODY_TOTAL_DEPTH + 2 * PLINTH_OVERHANG;
 /** Extrusion depth of the plinth, not counting the bevel on the front and back. */
@@ -136,6 +136,64 @@ export function getTombstoneBodyGeometry(): THREE.ExtrudeGeometry {
     TOMBSTONE_BEVEL_THICKNESS,
   );
   return bodyGeometry;
+}
+
+/** Front slab with openings through the mesh for the recessed controls. */
+export function createTombstoneFaceGeometry(
+  openings: readonly { x: number; y: number; w: number; h: number }[],
+): THREE.ExtrudeGeometry {
+  const shape = createTombstoneProfile();
+  for (const { x, y, w, h } of openings) {
+    const left = x - w / 2;
+    const right = x + w / 2;
+    const bottom = y - h / 2;
+    const top = y + h / 2;
+    const corner = Math.min(0.048, h / 3, w / 3);
+    const hole = new THREE.Path();
+    hole.moveTo(left + corner, bottom);
+    hole.lineTo(right - corner, bottom);
+    hole.quadraticCurveTo(right, bottom, right, bottom + corner);
+    hole.lineTo(right, top - corner);
+    hole.quadraticCurveTo(right, top, right - corner, top);
+    hole.lineTo(left + corner, top);
+    hole.quadraticCurveTo(left, top, left, top - corner);
+    hole.lineTo(left, bottom + corner);
+    hole.quadraticCurveTo(left, bottom, left + corner, bottom);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+  const geometry = extrude(shape, 0.11, 0.035, 0.042);
+  const positions = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  // The flat lids use the carved texture. Leave the extruded bevel and recess wall UVs intact.
+  for (const { start, count, materialIndex } of geometry.groups) {
+    if (materialIndex !== 0) continue;
+    for (let i = start; i < start + count; i++) {
+      uv.setXY(
+        i,
+        0.5 + positions.getX(i) / TOMBSTONE_BODY_WIDTH,
+        positions.getY(i) / TOMBSTONE_BODY_HEIGHT,
+      );
+    }
+  }
+  const colors = new Float32Array(positions.count * 3);
+  const tint = new THREE.Color();
+  const wornCrown = new THREE.Color().setRGB(1.18, 1.13, 1.07);
+  const moss = new THREE.Color().setRGB(0.69, 0.83, 0.59);
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const crown = THREE.MathUtils.smoothstep(y, 1.7, 2.8);
+    const foot = 1 - THREE.MathUtils.smoothstep(y, 0.05, 0.65);
+    const edge = THREE.MathUtils.smoothstep(Math.abs(x), 0.42, 1.05);
+    tint
+      .setRGB(1, 1, 1)
+      .lerp(wornCrown, crown)
+      .lerp(moss, foot * edge);
+    tint.toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
 }
 
 /** The shared plinth geometry, built once and cached. */

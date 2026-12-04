@@ -60,6 +60,8 @@ const CSS = `
   --tp-muted: #bfb9c4;
   --tp-amber: #e6b885;
   --tp-ivory: #efe1ce;
+  --tp-mixer-label: #e0cdb7;
+  --tp-mixer-text: #e1d3c1;
   --tp-display: 'Cinzel', serif;
   --tp-gutter: clamp(12px, 2.8vw, 40px);
   --tp-slate: linear-gradient(157deg, #3e343cdc, #26212aee 48%, #1c1722f4), var(--tp-grain) center / 96px;
@@ -362,7 +364,7 @@ const CSS = `
   max-width: 154px;
 }
 
-.tp-hud-overlay .tp-examples {
+.tp-hud-overlay .tp-templates {
   max-width: 150px;
 }
 
@@ -386,24 +388,6 @@ const CSS = `
   color: #ffc98c;
   background-color: #3a2c26;
   border-color: #e0a060;
-}
-
-/* Share fallback: a selectable link just under the toast. */
-.tp-share-field {
-  position: absolute;
-  z-index: 2;
-  top: 46px;
-  left: 12px;
-  width: min(420px, calc(100% - 24px));
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--tp-ivory);
-  background: var(--tp-inset);
-  border: 1px solid var(--tp-edge);
-  border-radius: 3px;
-  box-shadow: var(--tp-well);
 }
 
 .tp-toast,
@@ -777,6 +761,10 @@ const CSS = `
   border-color: #685765;
 }
 
+.tp-hud-overlay .tp-ch-actions .tp-ch-btn:not([aria-pressed='true']) {
+  color: var(--tp-mixer-text);
+}
+
 .tp-hud-overlay .tp-ch-btn:hover {
   border-color: #a08e96;
   background-color: #51424d;
@@ -817,11 +805,11 @@ const CSS = `
   min-width: 0;
 }
 
-.tp-hud-overlay .tp-ch-select {
+.tp-hud-overlay .tp-ch-select.well {
   width: 100%;
   min-height: 28px;
-  padding-inline: 6px;
-  color: var(--tp-text);
+  padding-inline: 9px;
+  color: var(--tp-mixer-text);
   font-size: 12px;
 }
 
@@ -829,13 +817,13 @@ const CSS = `
 .tp-ch-instrument {
   font-size: 11px;
   font-weight: 560;
-  color: #f1eae6;
+  color: var(--tp-mixer-label);
   text-shadow: 0 1px 0 #0c090f99;
 }
 
 .tp-ch-instrument {
   display: grid;
-  gap: 3px;
+  gap: 5px;
 }
 
 .tp-ch-octave {
@@ -848,7 +836,7 @@ const CSS = `
 .tp-hud-overlay .tp-ch-oct {
   min-height: 26px;
   padding: 2px 5px;
-  color: var(--tp-text);
+  color: var(--tp-mixer-text);
   font: 550 12px/1 var(--tp-ui);
   font-variant-numeric: tabular-nums;
 }
@@ -864,7 +852,7 @@ const CSS = `
   grid-template-columns: auto minmax(0, 1fr) 4ch;
   align-items: center;
   gap: 7px;
-  color: #f1eae6;
+  color: var(--tp-mixer-label);
   font-size: 11px;
   font-weight: 560;
   text-shadow: 0 1px 0 #0c090f99;
@@ -875,7 +863,7 @@ const CSS = `
 }
 
 .tp-ch-value {
-  color: var(--tp-ivory);
+  color: var(--tp-mixer-text);
   font: 600 11px/1.2 var(--tp-ui);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -883,7 +871,7 @@ const CSS = `
 
 .tp-ch-fader {
   grid-template: auto 1fr auto / 1fr;
-  gap: 3px;
+  gap: 5px;
   justify-items: center;
 }
 
@@ -968,42 +956,168 @@ const CSS = `
   padding: 2px 6px;
 }
 
-.tp-start-backdrop {
-  position: fixed;
-  z-index: 4;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: #0a0910b8;
-}
-
-.tp-start-card {
-  width: min(100%, 400px);
-  padding: 22px;
-  background: var(--tp-slate) var(--tp-face);
-  border: 1px solid var(--tp-edge);
-  border-radius: 6px;
-  box-shadow: var(--tp-housing), 0 16px 50px #090810;
-}
-
-.tp-start-card h2 {
-  margin: 0;
-  color: var(--tp-ivory);
-  font: 600 40px/1 var(--tp-display);
-  letter-spacing: -0.022em;
-  text-shadow: 0 -1px #161020, 0 2px 3px #140e1a;
-}
-
-.tp-start-sub {
-  margin: 12px 0 18px;
+.tp-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  padding: 4px var(--tp-gutter) 8px;
   color: var(--tp-muted);
+}
+
+.tp-welcome p {
+  margin: 0;
+  text-align: center;
 }
 
 .tp-start-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+}
+
+@media (min-width: 1200px) and (max-height: 800px) {
+  .tp-hud-overlay {
+    grid-template-rows: auto minmax(210px, 1fr) auto;
+  }
+}
+
+.tp-dialog {
+  width: min(var(--tp-dialog-width, 664px), calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  color: var(--tp-text);
+  background: var(--tp-slate) var(--tp-face);
+  border: 1px solid var(--tp-edge);
+  border-radius: 6px;
+  box-shadow: var(--tp-housing), 0 12px 32px #08060bd9;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tp-dialog::backdrop {
+  background: #0a0910bf;
+}
+
+.tp-dialog-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  background: var(--tp-slate) var(--tp-face);
+  box-shadow: inset 0 -1px var(--tp-edge);
+}
+
+.tp-dialog-header h2 {
+  margin: 0;
+  color: var(--tp-ivory);
+  font: 600 clamp(19px, 3vw, 25px)/1.2 var(--tp-display);
+}
+
+.tp-dialog-header button {
+  min-width: 52px;
+  min-height: 44px;
+}
+
+.tp-guide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 20px 24px 24px;
+}
+
+.tp-guide-body h3 {
+  margin: 0 0 8px;
+  color: var(--tp-amber);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.tp-guide-body :is(ol, dl) {
+  margin: 0;
+}
+
+.tp-guide-body ol {
+  padding-inline-start: 20px;
+}
+
+.tp-guide-body :is(li + li, dd + dt) {
+  margin-block-start: 8px;
+}
+
+.tp-guide-body :is(dt, strong) {
+  font-weight: 600;
+}
+
+.tp-guide-body dd {
+  margin: 0;
+  color: var(--tp-muted);
+}
+
+.tp-share-dialog {
+  --tp-dialog-width: 520px;
+}
+
+.tp-share-body {
+  display: grid;
+  gap: 8px;
+  padding: 20px 24px 16px;
+}
+
+.tp-share-body label {
+  font-weight: 600;
+}
+
+.tp-share-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.tp-share-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--tp-ivory);
+  background: var(--tp-inset);
+  border: 1px solid var(--tp-edge);
+  border-radius: 4px;
+  box-shadow: var(--tp-well);
+}
+
+.tp-share-row button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.tp-share-status {
+  min-height: 1.45em;
+  margin: 0;
+  color: var(--tp-muted);
+}
+
+@media (max-width: 580px) {
+  .tp-dialog-header {
+    padding-inline: 16px;
+  }
+
+  .tp-guide-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .tp-share-body {
+    padding-inline: 16px;
+  }
 }
 
 /* Desktop: a stone left panel holds the tools, the 4x2 rune keys and the Mixer toggle. */

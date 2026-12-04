@@ -6,15 +6,20 @@
  * - `resolveHudView(search, viewportClass(innerWidth), rollout flags)` picks the view. For DOM_HUD
  *   it returns null before any UI_Scene, Tombstone_View or Control_Overlay exists.
  * - Without WebGL it returns null, logs one warning per session and leaves DOM_HUD untouched.
- * - Otherwise it builds the stage 1 HUD: the UI_Scene (Pumpkin only), the altar and Mixer_Area
- *   Layout_Areas, the Frame_Manager (`ownsSize: false`, Canvas.ts keeps the canvas size), the
+ * - Otherwise it builds the opt-in HUD: the UI_Scene, the altar and Mixer_Area
+ *   Layout_Areas, the Frame_Manager (`ownsSize: false` until `takeRendererOwnership`), the
  *   audio binding and the Control_Overlay. Only after everything is built does it inject the
  *   HUD_3D styles and add `tp-hud3d` to `body`. If a step throws, everything built so far is
  *   disposed and DOM_HUD stays as it was.
  *
- * The caller drives drawing: task 8.1 hands `hud.frame(now)` to `canvas.setRenderOverride`.
- * `teardown()` removes the class, the styles and the reserve element and disposes everything,
- * so DOM_HUD comes back exactly as before.
+ * The caller drives drawing: task 8.1 hands `hud.frame(now)` to `canvas.setRenderOverride`, and
+ * task 13.4 hands the renderer over with `canvas.setRenderManager(hud.frameManager)` followed by
+ * `hud.takeRendererOwnership()`. From then on the Frame_Manager sizes the drawing buffer from the
+ * canvas element's CSS box, which overlayStyles.ts stretches over the stage and the bottom dock,
+ * so the Mixer_Area lies inside the canvas and its UI pass is drawn. Each frame the caller runs
+ * `syncLayout()` and gives its altar rect to `canvas.setAltarViewport`, then `frame(now)`.
+ * `teardown()` runs the caller's `addTeardownStep` steps first, then removes the class, the
+ * styles and the reserve element and disposes everything, so DOM_HUD comes back as before.
  *
  * Nothing here writes the Audio_State, the altar state or playback. Settings change only through
  * the overlay's `AudioActions`, which call the existing AudioEngine setters (Requirement 18.9).
@@ -22,17 +27,19 @@
  * Every DOM and WebGL access happens inside functions, so the module imports cleanly in Node.
  */
 
-import type * as THREE from 'three';
+import type { Camera, Scene, WebGLRenderer } from 'three';
 import { getInstrumentPreset } from '../../audio/presets.js';
-import type { CritterType, ScaleId } from '../../core/model/index.js';
+import { DEFAULT_SCALE_ID, type CritterType, type ScaleId } from '../../core/model/index.js';
 import { createAltarPass } from './altarPass.js';
 import { createAudioActions, createRefreshQueue, createSettingsSource } from './audioBinding.js';
 import type { FrameScheduler } from './audioBinding.js';
-import { createFrameManager } from './FrameManager.js';
+import { createFrameManager, type FrameManager } from './FrameManager.js';
 import { resolveHudView, viewportClass } from './hudMode.js';
 import { createLayoutArea } from './layoutAreas.js';
-import { createControlOverlay, STAGE1_CONTROLS } from './overlay.js';
+import { CHANNEL_TITLES, createControlOverlay, mixerControls } from './overlay.js';
+import type { Rect } from './viewport.js';
 import {
+  CANVAS_BELOW_VAR,
   HUD3D_CLASS,
   injectHud3dStyles,
   MIXER_RESERVE_CLASS,
@@ -40,8 +47,9 @@ import {
   removeHud3dStyles,
 } from './overlayStyles.js';
 import { DESKTOP_ROLLOUT_MERGED, MOBILE_ROLLOUT_MERGED } from './rollout.js';
+import { classifyGesture, neighbourChannel, swipeDirection } from './railGesture.js';
 import { createUiScene } from './uiScene.js';
-import { buildVisualState } from './visualState.js';
+import { buildVisualState, CHANNEL_ORDER, channelControlId } from './visualState.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -49,9 +57,9 @@ import { buildVisualState } from './visualState.js';
 
 /** The shape `canvas.getSceneHandles()` returns in `src/render/scene/Canvas.ts`. */
 export interface Hud3dSceneHandles {
-  readonly scene: THREE.Scene;
-  readonly camera: THREE.PerspectiveCamera;
-  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: Scene;
+  readonly camera: Camera;
+  readonly renderer: WebGLRenderer;
 }
 
 /** Startup inputs, injectable for tests (task 7.10). Each one defaults to the browser value. */
@@ -84,13 +92,18 @@ export interface Hud3dOptions {
   /** Shared WebGL canvas; default `sceneHandles.renderer.domElement`. */
   readonly canvas?: Element;
   /**
+   * The element the canvas covers once the Frame_Manager owns the renderer: the stage plus the
+   * bottom dock. Default: `container.parentElement` (`.tp-hud-overlay` in toolbar.ts).
+   */
+  readonly coverElement?: Element | null;
+  /**
    * Element that receives the Mixer_Area reserve, which in turn hosts the Control_Overlay. The
    * reserve goes right after `#tp-mixer` when that is a child of this element, else at its end.
    */
   readonly mixerHost: HTMLElement;
   /** Default: `(prefers-reduced-motion: reduce)`. */
   readonly reducedMotion?: () => boolean;
-  /** Current scale, for Audition (task 9.3). Unused by the stage 1 controls. */
+  /** Current scale for Audition. */
   readonly getScaleId?: () => ScaleId;
   /** Runs after an Instrument change, as in `dawMixer.ts` (Requirement 18.7). */
   readonly onChannelChange?: (type: CritterType) => void;
@@ -105,6 +118,28 @@ export interface Hud3dOptions {
 }
 
 export interface Hud3dHandle {
+  /**
+   * The Frame_Manager, for `canvas.setRenderManager` (it has `renderFrame()` and `syncSizes()`).
+   * Task 13.3 (minimal part needed by 13.4).
+   */
+  readonly frameManager: FrameManager;
+  /**
+   * Switch the Frame_Manager to `ownsSize: true` and re-sync on window resizes (the stage, which
+   * Canvas.ts observes, may keep its size when only the dock changes). Call right after
+   * `canvas.setRenderManager(hud.frameManager)`. Idempotent; no-op after teardown.
+   */
+  takeRendererOwnership(): void;
+  /**
+   * Stretch the canvas over the stage and the dock (the `CANVAS_BELOW_VAR` property), sync the
+   * Frame_Manager and return the altar rect in canvas CSS px for `canvas.setAltarViewport`.
+   * Call once per frame before `frame()`. Null after teardown.
+   */
+  syncLayout(): Rect | null;
+  /**
+   * Run `step` first on teardown, before the HUD's own cleanups (so the caller can hand the
+   * renderer back to Canvas.ts before the Frame_Manager is disposed). Ignored after teardown.
+   */
+  addTeardownStep(step: () => void): void;
   /**
    * Draw one frame: refit the UI_Camera if the Mixer_Area resized, drain the settings queue,
    * build and apply the visual state, sync and position the overlay, then render through the
@@ -153,7 +188,7 @@ function warnStartFailure(reason: unknown): void {
 }
 
 /** The renderer's context exists and is not lost; else a throwaway canvas gets a WebGL context. */
-function defaultHasWebGL(renderer: THREE.WebGLRenderer | undefined): boolean {
+function defaultHasWebGL(renderer: WebGLRenderer | undefined): boolean {
   try {
     const gl = renderer?.getContext();
     if (gl && !gl.isContextLost()) return true;
@@ -185,11 +220,16 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
   const env = options.env ?? {};
   const search = env.search ?? location.search;
   const width = env.innerWidth ?? innerWidth;
-  const view = resolveHudView(search, viewportClass(width), {
-    desktopMerged: DESKTOP_ROLLOUT_MERGED,
-    mobileMerged: MOBILE_ROLLOUT_MERGED,
-    optedOut: env.optedOut ?? false,
-  });
+  const view = resolveHudView(
+    search,
+    viewportClass(width),
+    {
+      desktopMerged: DESKTOP_ROLLOUT_MERGED,
+      mobileMerged: MOBILE_ROLLOUT_MERGED,
+      optedOut: env.optedOut ?? false,
+    },
+    import.meta.env.DEV,
+  );
   if (view === 'dom') return null;
 
   const { sceneHandles } = options;
@@ -222,27 +262,37 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
     const canvas = options.canvas ?? renderer.domElement;
     const doc = options.mixerHost.ownerDocument;
 
-    // Mixer_Area reserve with the overlay host inside it.
-    const reserve = doc.createElement('div');
+    const reserve = doc.createElement('section');
     reserve.className = MIXER_RESERVE_CLASS;
+    reserve.setAttribute('aria-label', 'Mixer channels');
+    const picker = doc.createElement('div');
+    picker.className = 'tp-h3-picker';
+    picker.setAttribute('role', 'group');
+    picker.setAttribute('aria-label', 'Select a mixer channel');
+    const field = doc.createElement('div');
+    field.className = 'tp-h3-field';
+    field.id = 'tp-h3-channel-controls';
     const overlayHost = doc.createElement('div');
     overlayHost.className = OVERLAY_HOST_CLASS;
-    reserve.append(overlayHost);
+    field.append(overlayHost);
+    reserve.append(picker, field);
     const domMixer = Array.from(options.mixerHost.children).find((c) => c.id === 'tp-mixer');
     if (domMixer) domMixer.after(reserve);
     else options.mixerHost.append(reserve);
     cleanups.push(() => reserve.remove());
 
+    let mode = viewportClass(width);
+    let activeChannel: CritterType = 'ghost';
     const ui = f.createUiScene({
-      channels: ['pumpkin'],
+      channels: CHANNEL_ORDER,
       viewport: { w: 1, h: 1 },
-      mode: viewportClass(width),
+      mode,
     });
     cleanups.push(() => ui.dispose());
 
     const altarArea = f.createLayoutArea('altar', options.container, canvas);
     cleanups.push(() => altarArea.dispose());
-    const mixerArea = f.createLayoutArea('mixer', reserve, canvas);
+    const mixerArea = f.createLayoutArea('mixer', field, canvas);
     cleanups.push(() => mixerArea.dispose());
 
     const frameManager = f.createFrameManager(
@@ -252,7 +302,14 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
         uiCamera: ui.camera,
         createAltarPass: () =>
           f.createAltarPass({ renderer, scene: altarScene, camera: worldCamera }),
+        // Stage 1 starts without size ownership; takeRendererOwnership (task 13.4) switches it.
         ownsSize: false,
+        // The canvas element's own CSS box, which overlayStyles.ts stretches over stage + dock.
+        containerSize: () => {
+          const box = canvas.getBoundingClientRect();
+          return { width: box.width, height: box.height };
+        },
+        devicePixelRatio: () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1),
       },
       [altarArea, mixerArea],
     );
@@ -274,10 +331,73 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
       actions,
       source,
       anchors: () => ui.anchors(),
-      controls: STAGE1_CONTROLS,
+      controls: mixerControls({
+        isKit,
+        inspect: (type) => doc.getElementById(`tp-ch-${type}`)?.click(),
+        audition: (mixer, type) => {
+          void mixer.audition(type, options.getScaleId?.() ?? DEFAULT_SCALE_ID);
+        },
+      }),
       now,
     });
     cleanups.push(() => overlay.dispose());
+
+    const picks = new Map<CritterType, HTMLButtonElement>();
+    const selectChannel = (type: CritterType): void => {
+      if (type === activeChannel) return;
+      const focused = (doc.activeElement as HTMLElement | null)?.dataset.controlId;
+      const previous = activeChannel;
+      activeChannel = type;
+      ui.layout(mode, CHANNEL_ORDER.indexOf(type));
+      for (const [channel, button] of picks) {
+        button.setAttribute('aria-pressed', String(channel === type));
+        button.setAttribute('aria-current', String(channel === type));
+      }
+      overlay.position();
+      if (focused?.startsWith(`${previous}:`)) {
+        const control = channelControlId(type, focused.slice(previous.length + 1));
+        const target = overlay.element(control);
+        if (target instanceof HTMLSelectElement && target.disabled) {
+          picks.get(type)?.focus({ preventScroll: true });
+        } else {
+          target?.focus({ preventScroll: true });
+        }
+      }
+    };
+    for (const channel of CHANNEL_ORDER) {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.textContent = CHANNEL_TITLES[channel];
+      button.setAttribute('aria-pressed', String(channel === activeChannel));
+      button.setAttribute('aria-current', String(channel === activeChannel));
+      button.setAttribute('aria-controls', field.id);
+      button.addEventListener('click', () => selectChannel(channel));
+      picker.append(button);
+      picks.set(channel, button);
+    }
+    let swipe: { id: number; x: number; y: number } | null = null;
+    field.addEventListener('pointerdown', (event) => {
+      if (
+        mode !== 'mobile' ||
+        event.pointerType !== 'touch' ||
+        (event.target instanceof Element && event.target.closest('.tp-h3-control'))
+      )
+        return;
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      field.setPointerCapture(event.pointerId);
+    });
+    field.addEventListener('pointercancel', () => {
+      swipe = null;
+    });
+    field.addEventListener('pointerup', (event) => {
+      if (swipe?.id !== event.pointerId) return;
+      const dx = event.clientX - swipe.x;
+      const dy = event.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) >= 40 && classifyGesture('gap', dx, dy) === 'rail-swipe') {
+        selectChannel(neighbourChannel(activeChannel, swipeDirection(dx)));
+      }
+    });
 
     // Adapter: `OverlayTransient.pinAt` is typed read-only for its readers; the overlay creates it
     // as a plain mutable record and leaves it to the bootstrap to fill.
@@ -293,10 +413,65 @@ export function startHud3d(options: Hud3dOptions): Hud3dHandle | null {
     let lastW = -1;
     let lastH = -1;
     let alive = true;
+    let owning = false;
+
+    // How far the cover element reaches below the stage, written to the canvas as a CSS px value.
+    const cover = options.coverElement ?? options.container.parentElement;
+    const canvasStyle = (canvas as Partial<HTMLElement>).style;
+    let lastBelow = -1;
+    cleanups.push(() => canvasStyle?.removeProperty(CANVAS_BELOW_VAR));
+    const syncCanvasCover = (): void => {
+      if (!cover || !canvasStyle) return;
+      const coverBottom = Math.max(
+        cover.getBoundingClientRect().bottom,
+        field.getBoundingClientRect().bottom,
+      );
+      const below = Math.max(
+        0,
+        Math.ceil(coverBottom - options.container.getBoundingClientRect().bottom),
+      );
+      if (below === lastBelow) return;
+      lastBelow = below;
+      canvasStyle.setProperty(CANVAS_BELOW_VAR, `${below}px`);
+    };
 
     return {
+      frameManager,
+
+      takeRendererOwnership(): void {
+        if (!alive || owning) return;
+        owning = true;
+        syncCanvasCover();
+        frameManager.setOwnsSize(true);
+        if (typeof window !== 'undefined') {
+          const onWindowResize = (): void => {
+            syncCanvasCover();
+            frameManager.syncSizes();
+          };
+          window.addEventListener('resize', onWindowResize, { passive: true });
+          cleanups.push(() => window.removeEventListener('resize', onWindowResize));
+        }
+        frameManager.syncSizes();
+      },
+
+      syncLayout(): Rect | null {
+        if (!alive) return null;
+        if (owning) syncCanvasCover();
+        frameManager.syncSizes();
+        return altarArea.fullRect();
+      },
+
+      addTeardownStep(step: () => void): void {
+        if (alive) cleanups.push(step);
+      },
+
       frame(nowMs: number): void {
         if (!alive) return;
+        const nextMode = viewportClass(env.innerWidth ?? innerWidth);
+        if (mode !== nextMode) {
+          mode = nextMode;
+          ui.layout(mode, CHANNEL_ORDER.indexOf(activeChannel));
+        }
         const full = mixerArea.fullRect();
         if (full.w !== lastW || full.h !== lastH) {
           lastW = full.w;
