@@ -23,6 +23,8 @@ import { createDawMixer, type DawMixerHandle } from './dawMixer.js';
 import { GRID_SIZE_MAX, GRID_SIZE_MIN } from './gridResize.js';
 import { createGuide } from './guide.js';
 import { createInstrumentNotesDialog } from './instrumentNotes.js';
+import { createPresetExportDialog, createPresetImportDialog } from './presetDialogs.js';
+import type { PresetKind, ProjectPreset } from './presetFiles.js';
 import { createShareDialog } from './shareDialog.js';
 import { injectSpookyHudStyle } from './spookyHudStyles.js';
 import type { CritterToolHandle, CritterToolMode } from './critterTool.js';
@@ -65,6 +67,9 @@ export interface DawControls {
   /** Loads the entry at `index`; startApp validates it and may ask before replacing work. */
   loadTemplate(index: number): void;
   createShareLink(): string | null;
+  getPreset(kind: PresetKind): ProjectPreset;
+  hasAltarWork(): boolean;
+  applyPreset(preset: ProjectPreset): void;
   onAudition?: () => void;
   onChannelChange?: (type: CritterType) => void;
   onInspectChannel?: (type: CritterType) => void;
@@ -427,10 +432,33 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   guideButton.setAttribute('aria-controls', guide.id);
   guideButton.addEventListener('click', () => guide.showModal());
 
+  const presetImport = createPresetImportDialog(
+    () => daw?.hasAltarWork() ?? false,
+    (preset) => daw?.applyPreset(preset),
+  );
+  const presetExport = createPresetExportDialog((kind) => {
+    if (!daw) throw new Error('The altar is still loading.');
+    return daw.getPreset(kind);
+  });
+  const presetButtons = [
+    { name: 'Import', dialog: presetImport },
+    { name: 'Export', dialog: presetExport },
+  ].map(({ name, dialog }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', dialog.element.id);
+    button.addEventListener('click', () => {
+      if (daw) dialog.show();
+    });
+    return button;
+  });
+
   const projectGroup = document.createElement('div');
   projectGroup.className = 'tp-project-controls';
   projectGroup.id = 'tp-project-group';
-  projectGroup.append(templateSelect, guideButton, shareButton);
+  projectGroup.append(templateSelect, guideButton, ...presetButtons, shareButton);
 
   // Camera cluster in the dock's right-hand rack: Freecam and the grid size at every width, plus
   // 3D Tilt below 1200 px (placeViewToggle puts it first).
@@ -441,7 +469,7 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   cameraControls.append(freecamButton, gridWidthField.field, gridHeightField.field);
 
   // Phones: one disclosure button reveals the same projectGroup node set; CSS moves its box.
-  const MORE_TIP = 'More: show or hide Templates, Guide, and Share.';
+  const MORE_TIP = 'More project controls';
   const moreButton = document.createElement('button');
   moreButton.type = 'button';
   moreButton.className = 'tp-more';
@@ -465,7 +493,14 @@ export function mountToolbar(container: HTMLElement): Toolbar {
     if (focusWasInside) moreButton.focus();
   });
   document.addEventListener('pointerdown', (event) => {
-    if (guide.open || share.element.open || !isMoreOpen()) return;
+    if (
+      !isMoreOpen() ||
+      guide.open ||
+      share.element.open ||
+      presetImport.element.open ||
+      presetExport.element.open
+    )
+      return;
     if (event.target instanceof Node && topHud.contains(event.target)) return;
     setMoreOpen(false);
   });
@@ -772,7 +807,16 @@ export function mountToolbar(container: HTMLElement): Toolbar {
   bottomWrap.appendChild(dock);
 
   container.replaceWith(overlay);
-  overlay.append(topRow, container, bottomWrap, guide, share.element, notes.element);
+  overlay.append(
+    topRow,
+    container,
+    bottomWrap,
+    guide,
+    share.element,
+    notes.element,
+    presetImport.element,
+    presetExport.element,
+  );
 
   function setMessage(text: string | null, tone: ToastTone = 'error'): void {
     if (toastClearTimer !== null) {

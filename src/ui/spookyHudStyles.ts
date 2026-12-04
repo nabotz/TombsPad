@@ -1110,6 +1110,73 @@ const CSS = `
   color: var(--tp-muted);
 }
 
+.tp-preset-dialog {
+  --tp-dialog-width: 520px;
+}
+
+.tp-preset-body {
+  display: grid;
+  gap: 8px;
+  padding: 16px 24px 20px;
+}
+
+.tp-preset-body label {
+  font-weight: 600;
+}
+
+.tp-preset-body input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--tp-edge);
+  border-radius: 4px;
+  color: var(--tp-text);
+  background: var(--tp-inset);
+  font: inherit;
+  font-size: 16px;
+}
+
+.tp-preset-body button,
+.tp-preset-body input::file-selector-button {
+  min-height: 44px;
+  justify-self: start;
+}
+
+.tp-preset-preview,
+.tp-preset-export-option {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 4px;
+  background: var(--tp-inset);
+}
+
+.tp-preset-preview :is(h3, p, dl, dd),
+.tp-preset-export-option p,
+.tp-preset-status {
+  margin: 0;
+}
+
+.tp-preset-preview h3 {
+  color: var(--tp-ivory);
+  font-size: 16px;
+}
+
+.tp-preset-preview dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 16px;
+}
+
+.tp-preset-status {
+  color: var(--tp-muted);
+}
+
+.tp-preset-status:empty {
+  display: none;
+}
+
 .tp-notes-dialog {
   --tp-dialog-width: 600px;
 }
@@ -1185,7 +1252,8 @@ const CSS = `
   }
 
   .tp-share-body,
-  .tp-notes-body {
+  .tp-notes-body,
+  .tp-preset-body {
     padding-inline: 16px;
   }
 
@@ -1326,7 +1394,7 @@ const CSS = `
   }
 }
 
-@media (max-width: 950px) {
+@media (max-width: 1050px) {
   .tp-top-hud {
     grid-template-columns: auto 1fr;
     padding-block: 8px;
