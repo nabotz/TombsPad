@@ -29,7 +29,7 @@ import {
   type SampleLoadStatus,
 } from './sampleLoader';
 import { colorToNote, midiToHz } from '../core/scale';
-import type { ColorIndex, CritterType, ScaleId } from '../core/model';
+import type { ColorIndex, CritterType, NoteEvent, ScaleId } from '../core/model';
 
 export type { ChannelSettings, InstrumentPreset } from './presets';
 export type { SampleLoadStatus };
@@ -37,6 +37,7 @@ export { INSTRUMENT_PRESETS, getInstrumentPreset, getKitColorLabel } from './pre
 export { getSampleLoadingStatus };
 
 const CRITTER_TYPES: readonly CritterType[] = ['ghost', 'pumpkin', 'bat', 'spider'];
+const RETRIGGER_FADE_SEC = 0.015;
 
 // ---------------------------------------------------------------------------
 // Module-level audio graph & mixer state
@@ -61,6 +62,7 @@ const channelBuses = new Map<CritterType, ChannelBus>();
 const periodicWaves = new WeakMap<AudioContext, Map<string, PeriodicWave>>();
 const noiseBuffers = new WeakMap<AudioContext, AudioBuffer>();
 const kitTakeToggle = new Map<string, number>();
+const noteOutputs = new Map<string, GainNode>();
 
 const channelSettings: Record<CritterType, ChannelSettings> = {
   ghost: { ...DEFAULT_CHANNEL_SETTINGS.ghost },
@@ -217,7 +219,7 @@ function playSynthVoice(
   hz: number,
   startTime: number,
   destination: AudioNode,
-): void {
+): OscillatorNode {
   const stopTime = startTime + spec.hold + spec.release;
   const wave = getOrCreatePeriodicWave(audioCtx, spec.harmonics);
 
@@ -267,32 +269,27 @@ function playSynthVoice(
     return osc;
   };
 
-  if (spec.detuneCents && spec.detuneCents > 0) {
-    const primary = spawnOsc(spec.detuneCents);
-    spawnOsc(-spec.detuneCents);
-    if (spec.vibratoCents && spec.vibratoHz) {
-      attachVibrato(audioCtx, primary, spec.vibratoCents, spec.vibratoHz, startTime, stopTime);
-    }
-  } else {
-    const primary = spawnOsc(0);
-    if (spec.fmRatio && spec.fmIndex) {
-      const mod = audioCtx.createOscillator();
-      mod.type = 'sine';
-      mod.frequency.setValueAtTime(hz * spec.fmRatio, startTime);
-      const modGain = audioCtx.createGain();
-      modGain.gain.setValueAtTime(hz * spec.fmIndex, startTime);
-      modGain.gain.exponentialRampToValueAtTime(
-        Math.max(1, hz * spec.fmIndex * 0.2),
-        startTime + Math.max(0.05, spec.decay),
-      );
-      mod.connect(modGain);
-      modGain.connect(primary.frequency);
-      mod.start(startTime);
-      mod.stop(stopTime + 0.02);
-    }
-    if (spec.vibratoCents && spec.vibratoHz) {
-      attachVibrato(audioCtx, primary, spec.vibratoCents, spec.vibratoHz, startTime, stopTime);
-    }
+  const detune = spec.detuneCents ?? 0;
+  const primary = spawnOsc(detune > 0 ? detune : 0);
+  if (detune > 0) {
+    spawnOsc(-detune);
+  } else if (spec.fmRatio && spec.fmIndex) {
+    const mod = audioCtx.createOscillator();
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(hz * spec.fmRatio, startTime);
+    const modGain = audioCtx.createGain();
+    modGain.gain.setValueAtTime(hz * spec.fmIndex, startTime);
+    modGain.gain.exponentialRampToValueAtTime(
+      Math.max(1, hz * spec.fmIndex * 0.2),
+      startTime + Math.max(0.05, spec.decay),
+    );
+    mod.connect(modGain);
+    modGain.connect(primary.frequency);
+    mod.start(startTime);
+    mod.stop(stopTime + 0.02);
+  }
+  if (spec.vibratoCents && spec.vibratoHz) {
+    attachVibrato(audioCtx, primary, spec.vibratoCents, spec.vibratoHz, startTime, stopTime);
   }
 
   if (spec.noiseMix && spec.noiseMix > 0) {
@@ -305,6 +302,7 @@ function playSynthVoice(
       envGain,
     );
   }
+  return primary;
 }
 
 function attachVibrato(
@@ -362,7 +360,7 @@ function playSampleBufferVoice(
   maxDurationSec: number,
   startTime: number,
   destination: AudioNode,
-): void {
+): AudioBufferSourceNode {
   const source = audioCtx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.setValueAtTime(playbackRate, startTime);
@@ -381,6 +379,7 @@ function playSampleBufferVoice(
   env.connect(destination);
   source.start(startTime);
   source.stop(startTime + dur + 0.02);
+  return source;
 }
 
 function playPresetAt(
@@ -391,7 +390,7 @@ function playPresetAt(
   octaveShift: number,
   startTime: number,
   destination: AudioNode,
-): void {
+): AudioScheduledSourceNode | null {
   if (preset.kind === 'kit' && preset.kit) {
     const slot = preset.kit[colorIndex] ?? preset.kit[0];
     const toggleKey = `${preset.id}:${colorIndex}`;
@@ -403,14 +402,13 @@ function playPresetAt(
     const buf = getSampleBuffer(primaryPath) ?? getSampleBuffer(secondaryPath);
 
     if (buf) {
-      playSampleBufferVoice(audioCtx, buf, 1.0, 0.74, 1.6, startTime, destination);
-      return;
+      return playSampleBufferVoice(audioCtx, buf, 1.0, 0.74, 1.6, startTime, destination);
     }
 
     // Trigger lazy download of both takes and play synthesized percussion immediately.
     void loadSampleBuffer(audioCtx, primaryPath);
     void loadSampleBuffer(audioCtx, secondaryPath);
-    playSynthVoice(
+    return playSynthVoice(
       audioCtx,
       {
         ...preset.synth,
@@ -424,11 +422,10 @@ function playPresetAt(
       startTime,
       destination,
     );
-    return;
   }
 
   const baseMidi = colorToNote(scaleId, colorIndex);
-  if (baseMidi === null) return;
+  if (baseMidi === null) return null;
   const targetMidi = resolveTargetMidi(baseMidi, octaveShift);
 
   if (preset.kind === 'sample' && preset.samples && preset.samples.length > 0) {
@@ -436,13 +433,20 @@ function playPresetAt(
     const buf = getSampleBuffer(sample.path);
     if (buf) {
       const maxDur = preset.category === 'harmony' || preset.id === 'whisper-choir' ? 1.5 : 1.1;
-      playSampleBufferVoice(audioCtx, buf, playbackRate, 0.68, maxDur, startTime, destination);
-      return;
+      return playSampleBufferVoice(
+        audioCtx,
+        buf,
+        playbackRate,
+        0.68,
+        maxDur,
+        startTime,
+        destination,
+      );
     }
     void preloadPresetSamples(audioCtx, preset);
   }
 
-  playSynthVoice(audioCtx, preset.synth, midiToHz(targetMidi), startTime, destination);
+  return playSynthVoice(audioCtx, preset.synth, midiToHz(targetMidi), startTime, destination);
 }
 
 // ---------------------------------------------------------------------------
@@ -454,7 +458,7 @@ function playPresetAt(
  * falling back cleanly to synthesized audio whenever samples are loading or synth-only.
  */
 export function triggerNote(
-  note: { x: number; y: number; colorIndex: ColorIndex; critterType: CritterType },
+  note: Omit<NoteEvent, 'critterId'> & Partial<Pick<NoteEvent, 'critterId'>>,
   scaleId: ScaleId,
   scheduledTime?: number,
 ): void {
@@ -468,7 +472,35 @@ export function triggerNote(
   if (!destination) return;
 
   const t = scheduledTime ?? ctx.currentTime;
-  playPresetAt(ctx, preset, note.colorIndex, scaleId, ch.octave, t, destination);
+  if (note.critterId === undefined) {
+    playPresetAt(ctx, preset, note.colorIndex, scaleId, ch.octave, t, destination);
+    return;
+  }
+
+  // Match only repeats of this critter's current sound. Chords and other critters can ring out.
+  const tuning = preset.kind === 'kit' ? '' : `${scaleId}:${ch.octave}`;
+  const key = `${note.critterType}:${note.critterId}:${preset.id}:${tuning}:${note.colorIndex}`;
+  const output = ctx.createGain();
+  const voice = playPresetAt(ctx, preset, note.colorIndex, scaleId, ch.octave, t, output);
+  if (!voice) return;
+  output.connect(destination);
+
+  // Use a separate gain so this fade can multiply an envelope that is already running.
+  const previous = noteOutputs.get(key);
+  if (previous) {
+    const fadeAt = Math.max(t, ctx.currentTime);
+    previous.gain.setValueAtTime(1, fadeAt);
+    previous.gain.linearRampToValueAtTime(0, fadeAt + RETRIGGER_FADE_SEC);
+  }
+  noteOutputs.set(key, output);
+  voice.addEventListener(
+    'ended',
+    () => {
+      output.disconnect();
+      if (noteOutputs.get(key) === output) noteOutputs.delete(key);
+    },
+    { once: true },
+  );
 }
 
 /** Resume the AudioContext (user gesture) and preload all active channel samples. */
