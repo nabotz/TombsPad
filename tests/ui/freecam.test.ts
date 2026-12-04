@@ -62,15 +62,20 @@ describe('frontViewPose', () => {
     }
   });
 
-  it('stays inside GRAVEYARD_BOUNDS for every size from 8 to 32 and every aspect', () => {
+  it('never needs the GRAVEYARD_BOUNDS clamp for sizes 8 to 32 at any aspect', () => {
+    // The pose is clamped into the bounds, so check the unclamped Canvas pose instead: if a size
+    // ever lands outside, the clamp would bind and the reset would no longer match Canvas.
     const { min, max } = GRAVEYARD_BOUNDS;
     for (let w = 8; w <= 32; w += 4) {
       for (let h = 8; h <= 32; h += 4) {
         for (const aspect of ASPECTS) {
-          const { x, y, z } = frontViewPose({ width: w, height: h }, aspect).position;
-          expect(
-            x >= min.x && x <= max.x && y >= min.y && y <= max.y && z >= min.z && z <= max.z,
-          ).toBe(true);
+          const want = canvasPose(w, h, aspect);
+          expect(want.y >= min.y && want.y <= max.y && want.z >= min.z && want.z <= max.z).toBe(
+            true,
+          );
+          const { position } = frontViewPose({ width: w, height: h }, aspect);
+          expect(position.y).toBeCloseTo(want.y, 9);
+          expect(position.z).toBeCloseTo(want.z, 9);
         }
       }
     }
